@@ -1,0 +1,31 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom (by request)",
+  "axes": "light+dark/grotesk-sans/chromatic-olive",
+  "hero": "none (app screen)",
+  "nav": "sticky 56px top bar + 260/64px collapsible sidebar, drawer below 1280",
+  "footer": "none (console); thin status bar (map)",
+  "imagery": "the product itself: register table and 3D city",
+  "photos": [],
+  "entry": "/preview/admin, /preview/map",
+  "fingerprint": "graphite zinc neutrals, olive hue 124 signal, Geist + Plex Arabic + Geist Mono, 8/12 radii, borders before shadows",
+  "sections": [
+   "navbar",
+   "sidebar",
+   "buildings list (KPI, quick filters, table with inline rows)",
+   "building panel accordion",
+   "command palette",
+   "3D map chrome with bottom sheet"
+  ],
+  "signature": "the damage register table and the 3D city answering it",
+  "waived": [
+   "39b"
+  ],
+  "prompt": "Aleppo heritage asset and damage register console and public 3D map; modern tech dashboard, olive accent, light and dark equal",
+  "date": "2026-11-28"
+ }
+]

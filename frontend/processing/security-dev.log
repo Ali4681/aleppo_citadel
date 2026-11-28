@@ -1,0 +1,37 @@
+▲ Next.js 16.4.3 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 394ms
+✓ Running next.config.ts took 37ms
+Creating turbopack project { dir: 'D:\\aleppo_map2', testMode: true }
+
+ GET /aleppo-3d 200 in 322ms (next.js: 169ms, application-code: 154ms)
+ GET / 200 in 62ms (next.js: 9ms, application-code: 53ms)
+ GET /aleppo-3d 200 in 36ms (next.js: 1.1ms, application-code: 35ms)
+✓ Compiled in 64ms
+ GET /aleppo-3d 200 in 36ms (next.js: 1.5ms, application-code: 34ms)
+ GET /aleppo-3d 200 in 66ms (next.js: 4ms, application-code: 62ms)
+✓ Compiled in 79ms
+✓ Compiled in 67ms
+ GET /aleppo-3d 200 in 50ms (next.js: 3ms, application-code: 47ms)
+✓ Compiled in 52ms
+ GET /aleppo-3d 200 in 45ms (next.js: 1.8ms, application-code: 43ms)
+✓ Compiled in 9ms
+✓ Compiled in 7ms
+ GET /aleppo-3d 200 in 38ms (next.js: 1.3ms, application-code: 37ms)
+✓ Compiled in 37ms
+ GET / 200 in 28ms (next.js: 1.3ms, application-code: 27ms)
+ GET /aleppo-3d 200 in 43ms (next.js: 3ms, application-code: 40ms)
+ GET /aleppo-3d 200 in 34ms (next.js: 1.0ms, application-code: 33ms)
+ GET /aleppo-3d 200 in 36ms (next.js: 1.0ms, application-code: 35ms)
+✓ Compiled in 58ms
+ GET /aleppo-3d 200 in 48ms (next.js: 3ms, application-code: 45ms)
+ GET /aleppo-3d 200 in 38ms (next.js: 1.5ms, application-code: 36ms)
+ GET /aleppo-3d 200 in 33ms (next.js: 0.9ms, application-code: 32ms)
+ GET / 200 in 25ms (next.js: 1.0ms, application-code: 24ms)
+✓ Compiled in 69ms
+ GET /aleppo-3d 200 in 36ms (next.js: 1.0ms, application-code: 35ms)
+ GET /aleppo-3d 200 in 117ms (next.js: 6ms, application-code: 111ms)
+ GET / 200 in 27ms (next.js: 0.9ms, application-code: 26ms)
+ GET /aleppo-3d 200 in 31ms (next.js: 0.7ms, application-code: 30ms)
+ GET / 200 in 26ms (next.js: 0.9ms, application-code: 26ms)

@@ -1,0 +1,48 @@
+{
+  "source_id": "w1095630265",
+  "basis": "User correction: in front of the stair foot and to its right when facing the castle. Display adjustment, not surveyed coordinates.",
+  "offsets_metres": {
+    "in_front": 25,
+    "right": 35
+  },
+  "ground": 0,
+  "target_projected": [
+    334622.0137274842,
+    4007306.541420209
+  ],
+  "target_legacy": [
+    1400.7016876503303,
+    934.5577999922749
+  ],
+  "delta_scene": [
+    -48.34709280519746,
+    0,
+    149.96728538069874
+  ],
+  "presets": {
+    "1": [
+      {
+        "file": "buildings-0004.bin",
+        "start": 55098,
+        "count": 1572,
+        "sha256": "843a7bc1fe76d41ac94a535ef9068f270d00629ae07089e609828f51b847a7ae"
+      }
+    ],
+    "2": [
+      {
+        "file": "buildings-0004.bin",
+        "start": 26454,
+        "count": 732,
+        "sha256": "62560b6cb07891fdd59641cd2ef1d22cd90aef0f1089bde446c82638cef77ce1"
+      }
+    ],
+    "5": [
+      {
+        "file": "buildings-0004.bin",
+        "start": 9696,
+        "count": 258,
+        "sha256": "0b037f9fbdca40ba8f59d17ef71fa3f9bff66af9959f6eb79c07c653143188f1"
+      }
+    ]
+  }
+}

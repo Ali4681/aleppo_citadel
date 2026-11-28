@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "accuracy": "Generic photographed material samples, not photographs or a survey of Aleppo Citadel.",
+  "materials": {
+    "stone": {
+      "asset": "sandstone_blocks_05",
+      "source": "https://polyhaven.com/a/sandstone_blocks_05",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "resolution": "2k",
+      "tile_metres": [
+        3,
+        3
+      ],
+      "files": {
+        "basecolor": {
+          "file": "sandstone_blocks_05-2k-basecolor.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_diff_2k.jpg",
+          "bytes": 2302231,
+          "sha256": "46c0be03ddf94e2eee4cc4ce3aa5526dedfcb85f41e78ea95017640164596602",
+          "source_md5": "486e2b51beffc6c050d1e2b25fa47cbd"
+        },
+        "normal": {
+          "file": "sandstone_blocks_05-2k-normal.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_nor_gl_2k.jpg",
+          "bytes": 4187323,
+          "sha256": "df63ca75c87476f8ba0c6a3fab3fb841d590da2e5877a753815f20e1f091da1e",
+          "source_md5": "d4d54c89dce5e682e12e38f71db3820d"
+        },
+        "arm": {
+          "file": "sandstone_blocks_05-2k-arm.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_arm_2k.jpg",
+          "bytes": 562341,
+          "sha256": "ce5206714ea29d9719fe478659b4373568ed28193e74795c99411a931ef4c320",
+          "source_md5": "887ad0057682f01bf2705d4d1134c866"
+        }
+      }
+    },
+    "earth": {
+      "asset": "brown_mud_dry",
+      "source": "https://polyhaven.com/a/brown_mud_dry",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "resolution": "1k",
+      "tile_metres": [
+        1.299996018409729,
+        1.299996018409729
+      ],
+      "files": {
+        "basecolor": {
+          "file": "brown_mud_dry-1k-basecolor.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_diff_1k.jpg",
+          "bytes": 920456,
+          "sha256": "a56281b644de614787340f3db45e28d2f72ec32fc19a442f99002bae0ab11398",
+          "source_md5": "0c0ad82fec60f091690c69c23657cb74"
+        },
+        "normal": {
+          "file": "brown_mud_dry-1k-normal.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_nor_gl_1k.jpg",
+          "bytes": 1539092,
+          "sha256": "4dd82ecb3e810d4de49d34c7d6cc30152129434a58b3bd786bc9952bc8874877",
+          "source_md5": "a842517bea5187ccbceb69fd26629d1e"
+        },
+        "arm": {
+          "file": "brown_mud_dry-1k-arm.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_arm_1k.jpg",
+          "bytes": 242778,
+          "sha256": "4521708cf2976046be3c8f968c5e64e32aa269f5fb9d04b2360269f9f49b9861",
+          "source_md5": "937b4aa85665324b811deb7a2b787ffd"
+        }
+      }
+    }
+  }
+}

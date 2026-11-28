@@ -1,0 +1,57 @@
+/* Hallmark · base layer for Graphite & Olive (see the tokens.css stamp) · the rules the Floor already decided */
+
+*, *::before, *::after { box-sizing: border-box; }
+/* Console pages scroll the document (the navbar is sticky); map pages fill the viewport and never scroll. */
+html, body { overflow-x: clip; margin: 0; min-block-size: 100%; }
+html:has(.map-root-shell, main.map-root), html:has(.map-root-shell, main.map-root) body { block-size: 100%; overflow: clip; }
+button, input, select, textarea { font: inherit; color: inherit; }
+canvas { display: block; }
+bdi { unicode-bidi: isolate; }
+:root { scrollbar-color: var(--color-border-strong) var(--color-bg); scroll-padding-top: calc(var(--navbar-h) + var(--space-4)); }
+:root body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-14);
+  line-height: var(--leading-14);
+  font-weight: var(--weight-regular);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--color-accent);
+}
+:where(:root) ::selection { background: var(--color-selection); color: var(--color-text); }
+:where(:root) :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+:where(:root) a { color: var(--color-accent-text); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+:where(:root) :where(h1, h2, h3) { font-family: var(--font-ui); font-weight: var(--weight-medium); overflow-wrap: break-word; min-inline-size: 0; text-wrap: balance; margin: 0; }
+:where(:root) p { text-wrap: pretty; }
+:where(:root) :where(code, kbd, samp, pre) { font-family: var(--font-mono); }
+:where(:root) :where(input[type='checkbox'], input[type='radio'], input[type='range']) { accent-color: var(--color-accent); }
+
+/* hidden always wins over a component's display value (filters panel, collapsible regions, drawers). */
+:root [hidden] { display: none !important; }
+
+/* Damage swatches, chips and meters: a 40% text-coloured edge keeps every step at 4:1 or better on both surfaces. */
+:root .damage-edge { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 40%, transparent); }
+
+.map-root h1{font-size:var(--text-20);margin:0 0 var(--space-3)}
+.map-root p{font-size:var(--text-14);line-height:var(--leading-14);margin:var(--space-2) 0}
+.map-root .muted{color:var(--color-text-muted)}
+.map-root #hud input[type=range],.map-root #utility-panel input[type=range]{inline-size:100%}
+.map-root,.map-root-shell{inline-size:100%;block-size:100%;overflow:hidden}
+
+#hud{position:fixed;inset-block-start:var(--space-4);inset-inline-start:var(--space-4);inline-size:300px;padding:var(--space-4);background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop)}
+#credit{position:fixed;inset-block-end:var(--space-2);inset-inline-end:var(--space-3);font-size:var(--text-12);color:var(--color-text-muted)}
+
+/* Theme switch: a short colour cross-fade, only when the user changes the theme and only without reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-transition, html.theme-transition *, html.theme-transition *::before, html.theme-transition *::after {
+    transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), fill var(--dur-base) var(--ease-out), stroke var(--dur-base) var(--ease-out) !important;
+  }
+}
+
+/* Damage colours are identical in both themes; a 40% text-coloured edge keeps the palest and darkest steps visible on both surfaces. */
+.map-root .info-damage-level i, .map-root .info-damage-meter span, .map-root .legend-damage .legend-swatch, .map-root .legend-damage-bar {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 40%, transparent);
+}

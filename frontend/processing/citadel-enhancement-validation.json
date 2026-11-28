@@ -1,0 +1,43 @@
+{
+  "reviewed_on": "2026-11-08",
+  "originals_preserved_sha256": {
+    "public/citadel/citadel.glb": "c6a80fd3f8c0ee4cca64291bfeccdbe71c87eb842a464700224a355b2323fccc",
+    "public/citadel/citadel.json": "9f907f827ec6a5d4f0e781ad9a028e2ac1683356084eb20e826295964efed402",
+    "public/models/aleppo-citadel.glb": "0bacf34670d058d4f7c61b5aa35538def292adf33dcb5b50bcf144a127891f2a",
+    "Aleppo_Castle-6f129c1d/Aleppo_Castle.gltf": "3a1fef5c39dfa4ba78707d87b894650fc08680b623df1bf8d27b3b74bac57e5f",
+    "qgis/01_OsmQuery_Point.geojson": "8a389d30cb8377ab71568f960c5f8d654f5361623ae19403eb17999dbcc16f4e",
+    "qgis/02_OsmQuery_LineString.geojson": "67d740314b0bc7d034750f48d606f0b596cefb6ac6cb87dc11459140680a9798",
+    "qgis/03_OsmQuery_MultiPolygon.geojson": "fadf0d90b1351873ec4421bcbe3a4f30bc1ad862967861e3422c00c426008aee",
+    "qgis/04_building_MultiPolygon.geojson": "e3add432d2c21b5ffe4934da150fb5cd0fb446e0b2afda1ce481e6d4e615ce79"
+  },
+  "asset": "enhanced-8cd9ba91b42d.glb",
+  "bytes": 6117580,
+  "triangles": 77076,
+  "mesh_count": 2,
+  "generation_seconds": 0.841,
+  "source_geometry_checks": {
+    "stone": {
+      "triangles": 56861,
+      "triangle_positions_sha256": "d74787af11c964ffc578e77379f48b87269efb07a374c8953dd02c82b0229845"
+    },
+    "earth": {
+      "triangles": 20215,
+      "triangle_positions_sha256": "817c5d3679c08d3c47cb6c07e4a4d8e49af533b603ccf886d6d3e766f67cac8d"
+    }
+  },
+  "current_condition_verified": false,
+  "city_presets": {
+    "1": {
+      "processed_buildings": 16016,
+      "voxels": 7984607
+    },
+    "2": {
+      "processed_buildings": 16016,
+      "voxels": 998056
+    },
+    "5": {
+      "processed_buildings": 16016,
+      "voxels": 105889
+    }
+  }
+}

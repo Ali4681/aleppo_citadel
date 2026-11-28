@@ -1,0 +1,24 @@
+{
+  "source": "ar",
+  "default": "ar",
+  "cookie": "locale",
+  "locales": [
+    {
+      "code": "ar",
+      "endonym": "العربية",
+      "dir": "rtl",
+      "intl": "ar-u-nu-latn",
+      "scripts": ["Arabic"],
+      "status": "beta"
+    },
+    {
+      "code": "en",
+      "endonym": "English",
+      "dir": "ltr",
+      "intl": "en-GB-u-nu-latn",
+      "scripts": ["Latin"],
+      "status": "beta",
+      "allowIdentical": []
+    }
+  ]
+}

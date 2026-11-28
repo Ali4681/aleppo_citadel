@@ -1,0 +1,182 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { can, inScope, type Actor, type RequestActor } from '../access/access.js';
+import { ASSESSMENT_FIELDS, type AssessableType } from '../access/catalog.js';
+import { AssetsService, geometry, scoped, transformData, withoutHiddenNotes, type GeometryKind } from '../assets/assets.service.js';
+import { AssessmentChangesDto, AssessmentQueryDto, CreateAssessmentDto, RejectAssessmentDto, UpdateAssessmentDto } from './assessments.dto.js';
+
+type Delegate = { findFirst: (args: unknown) => Promise<Record<string, unknown> | null>; update: (args: unknown) => Promise<Record<string, unknown>> };
+const GEOMETRY: Record<AssessableType, GeometryKind[]> = { building: ['Polygon', 'MultiPolygon'], road: ['LineString', 'MultiLineString'], networkNode: ['Point'], networkSegment: ['LineString', 'MultiLineString'] };
+const NOT_FOUND: Record<AssessableType, string> = { building: 'Building not found.', road: 'Road not found.', networkNode: 'Network node not found.', networkSegment: 'Network segment not found.' };
+const PEOPLE = { author: { select: { id: true, name: true, email: true } }, reviewer: { select: { id: true, name: true, email: true } } } as const;
+
+/**
+ * Damage assessments: a field engineer proposes changes to a record in their neighbourhoods; the record itself is
+ * not touched until a reviewer approves. draft → submitted → approved (applied to the record) or rejected (with a
+ * reason; the author may then edit and resubmit). Each step is written to the change log with the actor's roles.
+ */
+@Injectable()
+export class AssessmentsService {
+  constructor(private readonly prisma: PrismaService, private readonly assets: AssetsService) {}
+
+  private model(type: AssessableType, tx: Prisma.TransactionClient = this.prisma): Delegate {
+    return (type === 'building' ? tx.building : type === 'road' ? tx.road : type === 'networkNode' ? tx.networkNode : tx.networkSegment) as unknown as Delegate;
+  }
+
+  /** The record, if it exists and lies in the actor's neighbourhoods. */
+  private async record(type: AssessableType, id: string, actor: Actor, tx?: Prisma.TransactionClient) {
+    const item = await this.model(type, tx).findFirst({ where: { id, deletedAt: null } });
+    if (!item || !inScope(actor, item.district as string | null)) throw new NotFoundException(NOT_FOUND[type]);
+    return item;
+  }
+
+  /** Only the fields the record type allows, with a valid location. Unknown fields are refused with their names. */
+  private clean(type: AssessableType, changes: AssessmentChangesDto) {
+    const values = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+    const refused = Object.keys(values).filter((key) => !ASSESSMENT_FIELDS[type].includes(key));
+    if (refused.length) throw new ForbiddenException({ message: `An assessment cannot change these fields: ${refused.join(', ')}.`, code: 'FIELD_FORBIDDEN', fields: refused });
+    if (!Object.keys(values).length) throw new BadRequestException('An assessment needs at least one change.');
+    if (values.geometry) geometry(values.geometry, GEOMETRY[type]);
+    return JSON.parse(JSON.stringify(values)) as Record<string, unknown>;
+  }
+
+  private async own(id: string, actor: Actor) {
+    const assessment = await this.prisma.assessment.findUnique({ where: { id } });
+    if (!assessment || assessment.authorId !== actor.id) throw new NotFoundException('Assessment not found.');
+    return assessment;
+  }
+
+  /** Values of the changed fields as the record holds them now (shown next to the proposal). */
+  private baseline(record: Record<string, unknown>, changes: Record<string, unknown>) {
+    return JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(changes).map((key) => [key, record[key] ?? null])))) as Prisma.InputJsonValue;
+  }
+
+  private async assertNoOpenAssessment(type: AssessableType, entityId: string, exceptId?: string) {
+    const open = await this.prisma.assessment.findFirst({ where: { entityType: type, entityId, status: 'SUBMITTED', ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+    if (open) throw new ConflictException({ message: 'This record already has an assessment waiting for review.', code: 'ASSESSMENT_PENDING', assessmentId: open.id });
+  }
+
+  async create(dto: CreateAssessmentDto, actor: Actor, request: RequestActor) {
+    const record = await this.record(dto.entityType, dto.entityId, actor);
+    const changes = this.clean(dto.entityType, dto.changes);
+    if (dto.submit) await this.assertNoOpenAssessment(dto.entityType, dto.entityId);
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.assessment.create({
+        data: {
+          entityType: dto.entityType, entityId: dto.entityId, buildingId: dto.entityType === 'building' ? dto.entityId : null, district: (record.district as string | null) ?? null,
+          changes: changes as Prisma.InputJsonValue, authorId: actor.id,
+          ...(dto.submit ? { status: 'SUBMITTED' as const, submittedAt: new Date(), baseline: this.baseline(record, changes) } : {}),
+        },
+        include: PEOPLE,
+      });
+      if (dto.submit) await this.assets.audit(dto.entityType, dto.entityId, 'SUBMIT', this.baseline(record, changes), { assessmentId: created.id, changes: summarize(changes) }, request, tx);
+      return created;
+    });
+  }
+
+  /** The author edits their own draft or rejected assessment; a rejected one returns to draft until resubmitted. */
+  async update(id: string, dto: UpdateAssessmentDto, actor: Actor, request: RequestActor) {
+    const assessment = await this.own(id, actor);
+    if (assessment.status !== 'DRAFT' && assessment.status !== 'REJECTED') throw new ConflictException({ message: 'Only drafts and rejected assessments can be edited.', code: 'ASSESSMENT_LOCKED' });
+    const type = assessment.entityType as AssessableType;
+    const record = await this.record(type, assessment.entityId, actor);
+    const changes = dto.changes ? this.clean(type, dto.changes) : (assessment.changes as Record<string, unknown>);
+    if (dto.submit) await this.assertNoOpenAssessment(type, assessment.entityId, id);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.assessment.update({
+        where: { id },
+        data: {
+          changes: changes as Prisma.InputJsonValue, district: (record.district as string | null) ?? null,
+          ...(dto.submit ? { status: 'SUBMITTED' as const, submittedAt: new Date(), baseline: this.baseline(record, changes), rejectionReason: null, reviewerId: null, reviewedAt: null } : { status: 'DRAFT' as const }),
+        },
+        include: PEOPLE,
+      });
+      if (dto.submit) await this.assets.audit(type, assessment.entityId, 'SUBMIT', this.baseline(record, changes), { assessmentId: id, changes: summarize(changes), resubmitted: assessment.status === 'REJECTED' }, request, tx);
+      return updated;
+    });
+  }
+
+  submit(id: string, actor: Actor, request: RequestActor) { return this.update(id, { submit: true }, actor, request); }
+
+  /** The author discards their own draft. Submitted and reviewed assessments stay for the record. */
+  async discard(id: string, actor: Actor) {
+    const assessment = await this.own(id, actor);
+    if (assessment.status !== 'DRAFT') throw new ConflictException({ message: 'Only drafts can be discarded.', code: 'ASSESSMENT_LOCKED' });
+    await this.prisma.assessment.delete({ where: { id } });
+    return { id, deleted: true };
+  }
+
+  private async reviewable(id: string, actor: Actor) {
+    const assessment = await this.prisma.assessment.findUnique({ where: { id } });
+    if (!assessment || !inScope(actor, assessment.district)) throw new NotFoundException('Assessment not found.');
+    if (assessment.status !== 'SUBMITTED') throw new ConflictException({ message: 'This assessment is not waiting for review.', code: 'ASSESSMENT_NOT_SUBMITTED' });
+    if (assessment.authorId === actor.id) throw new ForbiddenException({ message: 'You cannot review your own assessment.', code: 'OWN_ASSESSMENT' });
+    return assessment;
+  }
+
+  /** Applies the proposed changes to the record, in one transaction with the status change and the change log. */
+  async approve(id: string, actor: Actor, request: RequestActor) {
+    const assessment = await this.reviewable(id, actor);
+    const type = assessment.entityType as AssessableType;
+    const changes = assessment.changes as Record<string, unknown>;
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.model(type, tx).findFirst({ where: { id: assessment.entityId, deletedAt: null } });
+      if (!before) throw new ConflictException({ message: 'The record was deleted after this assessment was submitted.', code: 'RECORD_GONE' });
+      const after = await this.model(type, tx).update({ where: { id: assessment.entityId }, data: transformData(changes, GEOMETRY[type]) });
+      const reviewed = await tx.assessment.update({ where: { id }, data: { status: 'APPROVED', reviewerId: actor.id, reviewedAt: new Date() }, include: PEOPLE });
+      await this.assets.audit(type, assessment.entityId, 'APPROVE', before, { ...after, assessmentId: id, authorId: assessment.authorId }, request, tx);
+      return reviewed;
+    });
+  }
+
+  async reject(id: string, dto: RejectAssessmentDto, actor: Actor, request: RequestActor) {
+    const assessment = await this.reviewable(id, actor);
+    return this.prisma.$transaction(async (tx) => {
+      const reviewed = await tx.assessment.update({ where: { id }, data: { status: 'REJECTED', reviewerId: actor.id, reviewedAt: new Date(), rejectionReason: dto.reason }, include: PEOPLE });
+      await this.assets.audit(assessment.entityType as AssessableType, assessment.entityId, 'REJECT', null, { assessmentId: id, authorId: assessment.authorId, reason: dto.reason }, request, tx);
+      return reviewed;
+    });
+  }
+
+  /**
+   * Reviewers (assessments.approve) see every assessment in their neighbourhoods except drafts; everyone else sees
+   * only their own. Lists carry the photo count instead of the photos.
+   */
+  async list(query: AssessmentQueryDto, actor: Actor) {
+    const mine = query.mine || !can(actor, 'assessments.approve');
+    const base: Prisma.AssessmentWhereInput = {
+      ...(query.status ? { status: query.status } : {}), ...(query.entityType ? { entityType: query.entityType } : {}), ...(query.entityId ? { entityId: query.entityId } : {}),
+      ...(mine ? { authorId: actor.id } : { status: query.status && query.status !== 'DRAFT' ? query.status : { not: 'DRAFT' } }),
+    };
+    const where = (mine ? base : scoped(base as Record<string, unknown>, actor)) as Prisma.AssessmentWhereInput;
+    const [rows, total] = await Promise.all([
+      this.prisma.assessment.findMany({ where, include: { ...PEOPLE, building: { select: { id: true, name: true, nameAr: true, externalId: true, district: true, damagePercent: true } } }, orderBy: [{ submittedAt: { sort: query.status === 'SUBMITTED' ? 'asc' : 'desc', nulls: 'last' } }, { updatedAt: 'desc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.prisma.assessment.count({ where }),
+    ]);
+    return { data: rows.map((row) => ({ ...row, changes: summarize(row.changes as Record<string, unknown>) })), meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } };
+  }
+
+  async get(id: string, actor: Actor) {
+    const assessment = await this.prisma.assessment.findUnique({ where: { id }, include: PEOPLE });
+    const visible = assessment && (assessment.authorId === actor.id || (can(actor, 'assessments.approve') && assessment.status !== 'DRAFT' && inScope(actor, assessment.district)));
+    if (!visible) throw new NotFoundException('Assessment not found.');
+    const record = await this.model(assessment.entityType as AssessableType).findFirst({ where: { id: assessment.entityId } });
+    return { ...assessment, record: record ? withoutHiddenNotes(record, actor) : null };
+  }
+
+  /** Counters for the sidebar badge and the "My submissions" tabs. */
+  async counts(actor: Actor) {
+    const [pending, mine] = await Promise.all([
+      can(actor, 'assessments.approve') ? this.prisma.assessment.count({ where: scoped({ status: 'SUBMITTED' }, actor) as Prisma.AssessmentWhereInput }) : Promise.resolve(0),
+      this.prisma.assessment.groupBy({ by: ['status'], where: { authorId: actor.id }, _count: { _all: true } }),
+    ]);
+    return { pending, mine: Object.fromEntries(['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'].map((status) => [status, mine.find((row) => row.status === status)?._count._all ?? 0])) };
+  }
+}
+
+/** The change set without photo data (lists and the change log keep the count, not megabytes of images). */
+function summarize(changes: Record<string, unknown>) {
+  if (!Array.isArray(changes.photos)) return changes;
+  return { ...changes, photos: (changes.photos as unknown[]).length };
+}

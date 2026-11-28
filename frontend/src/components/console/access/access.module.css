@@ -1,0 +1,85 @@
+/* Hallmark · Access pages (no access, roles, security log, settings, review) · tokens from src/app/tokens.css */
+
+.noAccess { display: grid; justify-items: start; gap: var(--space-3); max-inline-size: 560px; margin: var(--space-8) auto; padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
+.noAccess h1 { font: var(--weight-medium) var(--text-20) / var(--leading-20) var(--font-ui); }
+.noAccess p { margin: 0; color: var(--color-text-muted); font-size: var(--text-14); line-height: var(--leading-14); }
+.noAccessMark { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); background: var(--color-surface-2, var(--color-bg)); color: var(--color-text-muted); }
+
+/* Permission checklist, grouped by area */
+.areas { display: grid; gap: var(--space-4); }
+.area { display: grid; gap: var(--space-2); padding: 0; margin: 0; border: 0; }
+.area legend { padding: 0; margin-block-end: var(--space-1); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text-muted); text-transform: none; }
+.permission { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); align-items: start; padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; }
+.permission:hover { background: var(--color-hover, var(--color-bg)); }
+.permission input { margin-block-start: 2px; accent-color: var(--color-accent); }
+.permission small { grid-column: 2; color: var(--color-text-muted); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-mono); }
+.permission[data-locked='true'] { cursor: default; opacity: .8; }
+
+.roleCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.roleCard { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
+.roleCard h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); }
+.roleCard p { margin: 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.roleMeta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--color-text-muted); font-size: var(--text-13); }
+.roleActions { display: flex; gap: var(--space-2); margin-block-start: var(--space-1); }
+
+/* Neighbourhood multi-select in the user slide-over */
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-1); max-block-size: 220px; overflow: auto; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.choice { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-14); cursor: pointer; }
+.choice input { accent-color: var(--color-accent); }
+.choices[aria-disabled='true'] { opacity: .55; }
+
+.secret { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--color-border-strong, var(--color-border)); border-radius: var(--radius-md); font: var(--weight-medium) var(--text-16) / 1 var(--font-mono); letter-spacing: .04em; }
+
+/* Assessment review: approved value against the proposal */
+.diff { inline-size: 100%; border-collapse: collapse; font-size: var(--text-14); }
+.diff th, .diff td { padding: var(--space-2); border-block-end: 1px solid var(--color-border); text-align: start; vertical-align: top; }
+.diff thead th { color: var(--color-text-muted); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.diff td[data-changed='true'] { color: var(--color-text); font-weight: var(--weight-medium); }
+.photos { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.photo { position: relative; inline-size: 96px; block-size: 72px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-border); }
+.photo img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.photo button { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; }
+.reason { padding: var(--space-3); border-inline-start: 3px solid var(--color-danger); border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--text-14); line-height: var(--leading-14); }
+.reason strong { display: block; margin-block-end: var(--space-1); font-size: var(--text-13); color: var(--color-text-muted); }
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-14); cursor: pointer; }
+.toggle input { accent-color: var(--color-accent); }
+
+.reportGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
+.report { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
+.report h2 { display: flex; align-items: center; gap: var(--space-2); font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); }
+.report p { margin: 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+
+.settingsGrid { display: grid; gap: var(--space-5); }
+.policy { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); margin: 0; }
+.policy div { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.policy dt { color: var(--color-text-muted); font-size: var(--text-13); }
+.policy dd { margin: var(--space-1) 0 0; font: var(--weight-medium) var(--text-20) / 1 var(--font-mono); }
+.inlineForm { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
+.inlineForm > div { flex: 1 1 200px; }
+
+/* Role permissions: one table, grouped by area, a checkbox per row and per group */
+.permTable { display: grid; gap: var(--space-3); }
+.permHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.permHead h3 { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); }
+.permHead p { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.permTools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.permTotal { margin-inline-end: var(--space-2); color: var(--color-text-muted); font-size: var(--text-13); font-variant-numeric: tabular-nums; }
+.permScroll { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: clip; }
+.perms { inline-size: 100%; border-collapse: collapse; font-size: var(--text-14); }
+.perms th, .perms td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--color-border); text-align: start; vertical-align: middle; }
+.perms thead th { background: var(--color-hover); color: var(--color-text-muted); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.perms tbody:last-child tr:last-child :is(td, th) { border-block-end: 0; }
+.permCheck { inline-size: 44px; text-align: center !important; }
+.permCheck input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--color-accent); cursor: pointer; vertical-align: middle; }
+.permArea :is(td, th) { background: var(--color-bg); }
+.permArea th { font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text); }
+.permArea th > span:first-child { margin-inline-end: var(--space-2); }
+.permAreaCount { color: var(--color-text-muted); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
+.permRow { cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.permRow:hover :is(td, th) { background: var(--color-hover); }
+.permRow[data-checked='true'] :is(td, th) { background: var(--color-accent-tint); }
+.permRow label { cursor: pointer; color: var(--color-text); }
+.permRow[data-locked='true'], .permRow[data-locked='true'] label { cursor: default; }
+.permKey { color: var(--color-text-muted); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-mono); }
+@media (max-width: 599px) { .perms th:nth-child(3), .perms td:nth-child(3) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .permRow { transition: none; } }

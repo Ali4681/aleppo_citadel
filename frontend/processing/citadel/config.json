@@ -1,0 +1,20 @@
+{
+  "mound_id": "w311591335",
+  "wall_id": "w172282698",
+  "bridge_id": "w172282701",
+  "gatehouse_id": "w219387102",
+  "bridge_tower_id": "w315851701",
+  "mosque_id": "w1141755722",
+  "plateau_height": 40,
+  "wall_height": 8,
+  "wall_thickness": 3,
+  "bridge_width": 5,
+  "bridge_top_height": 20,
+  "bridge_piers": 8,
+  "gate_base": 20,
+  "fallback_building_height": 6,
+  "minaret_height": 22,
+  "terrain_step": 3,
+  "texture_size": 1024,
+  "interpretation": "Approximate exterior reconstruction; mapped horizontal footprints, published approximate hill height, estimated vertical and architectural details. Not a current-condition survey."
+}

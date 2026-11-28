@@ -1,0 +1,10 @@
+▲ Next.js 16.4.0 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 443ms
+✓ Running next.config.ts took 31ms
+Creating turbopack project { dir: 'D:\\aleppo_map2', testMode: true }
+
+ GET /aleppo-3d 200 in 344ms (next.js: 193ms, application-code: 151ms)
+ GET /aleppo-3d 200 in 30ms (next.js: 1.1ms, application-code: 29ms)
+[?25h

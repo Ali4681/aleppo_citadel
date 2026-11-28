@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "source_id": "r71855",
+  "name": "الجامع الكبير — الجامع الأموي بحلب",
+  "asset": "mosque.glb",
+  "crs": "EPSG:32637",
+  "anchor_projected": [
+    334301.22927500546,
+    4007625.395756821
+  ],
+  "anchor_lonlat": [
+    37.15695843481463,
+    36.19927315386286
+  ],
+  "bounds_local": [
+    [
+      -55.30716711137211,
+      0.0,
+      -43.525776679161936
+    ],
+    [
+      46.11846971750492,
+      45.125,
+      35.515025024302304
+    ]
+  ],
+  "glb_bytes": 2368256,
+  "sha256": "939db4fa8cc517d18d0d90beb91a852c68320e5252c21bbf16491aaeef547902",
+  "triangles": 32948,
+  "meshes": 9,
+  "footprint_area": 4387.661389519653,
+  "courtyard_area": 3396.14691321381,
+  "courtyard_bounds_projected": [
+    334254.5140549095,
+    4007609.267586985,
+    334331.22756333946,
+    4007655.790599057
+  ],
+  "footprint_projected": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [
+            334245.9221078941,
+            4007590.140808864
+          ],
+          [
+            334246.12194001523,
+            4007662.1603859495
+          ],
+          [
+            334275.7142423889,
+            4007662.152738642
+          ],
+          [
+            334275.75295401877,
+            4007668.9215335003
+          ],
+          [
+            334347.34774472297,
+            4007668.7817189186
+          ],
+          [
+            334347.19789877883,
+            4007589.880731797
+          ],
+          [
+            334245.9221078941,
+            4007590.140808864
+          ]
+        ],
+        [
+          [
+            334254.5140549095,
+            4007654.121557356
+          ],
+          [
+            334255.55028003355,
+            4007609.267586985
+          ],
+          [
+            334331.22756333946,
+            4007610.936651329
+          ],
+          [
+            334330.1909506805,
+            4007655.790599057
+          ],
+          [
+            334254.5140549095,
+            4007654.121557356
+          ]
+        ]
+      ]
+    ]
+  },
+  "configuration": {
+    "source_id": "r71855",
+    "documented_state": "Historical appearance in the 1999–2002 archives reproduced in the supplied 2017 paper",
+    "estimated_parameters_metres": {
+      "roof_height": 9.5,
+      "arcade_spring": 4.0,
+      "arcade_apex": 7.4,
+      "minaret_height": 45,
+      "minaret_width": 5.8,
+      "large_fountain_radius": 3.8,
+      "small_fountain_radius": 2.2
+    },
+    "arcade_bays": {
+      "south": 15,
+      "north": 15,
+      "east": 9,
+      "west": 9
+    },
+    "floor_image_rotation_degrees": 180,
+    "interpretation": "Mapped footprint and courtyard; source orthophoto pattern and original reference images. Architectural heights, bay counts, relief, fountain placement, floor-image orientation and unseen details are interpretive; this is not a surveyed reconstruction or a representation of current condition."
+  },
+  "openings": [
+    {
+      "side": "west",
+      "openings": 9,
+      "cross_section_area": 237.31978485851988
+    },
+    {
+      "side": "south",
+      "openings": 15,
+      "cross_section_area": 401.324043470267
+    },
+    {
+      "side": "east",
+      "openings": 9,
+      "cross_section_area": 237.3196986370347
+    },
+    {
+      "side": "north",
+      "openings": 15,
+      "cross_section_area": 401.3215992116646
+    }
+  ],
+  "fountains_projected": [
+    [
+      334276.7609723542,
+      4007636.2509339866
+    ],
+    [
+      334276.7609723542,
+      4007627.876791814
+    ]
+  ],
+  "minaret_projected": [
+    334250.2221078941,
+    4007658.2215335
+  ],
+  "voxel_replacements": {
+    "1": [
+      {
+        "file": "buildings-0000.bin",
+        "start": 0,
+        "count": 4470,
+        "sha256": "1fdfa764cd0f502281b16b5d109d63bc0e26c24ab6e2b4c4730c6217f06596c0"
+      }
+    ],
+    "2": [
+      {
+        "file": "buildings-0000.bin",
+        "start": 0,
+        "count": 2280,
+        "sha256": "a4dc5793ee1f2403d7998d4c63a4fd159e10c1b206b1da4182402ea28281886d"
+      }
+    ],
+    "5": [
+      {
+        "file": "buildings-0000.bin",
+        "start": 0,
+        "count": 894,
+        "sha256": "fbf1eca7cdd15d3f9fc99e2ad6faf21e5c9404cb83a3fa94f3be172f784b64fe"
+      }
+    ]
+  },
+  "reference": {
+    "document": "reference.pdf",
+    "pages": 7,
+    "embedded_images": 22,
+    "source_sha256": "98ad04caf63f48a6ed7d48f36e3ab4d51548c4f29ab2d2561a20ba453a6b7c58",
+    "doi": "10.5194/isprs-archives-XLII-2-W5-295-2017"
+  },
+  "provenance": {
+    "mapped": "OSM r71855 exterior, courtyard hole, metre scale and geographic registration.",
+    "original_document": "All seven pages, extracted text and embedded source images; original floor orthophoto used as paving texture.",
+    "estimated": "Mapped footprint and courtyard; source orthophoto pattern and original reference images. Architectural heights, bay counts, relief, fountain placement, floor-image orientation and unseen details are interpretive; this is not a surveyed reconstruction or a representation of current condition.",
+    "state": "Historical appearance in the 1999–2002 archives reproduced in the supplied 2017 paper"
+  },
+  "duration_seconds": 6.208
+}

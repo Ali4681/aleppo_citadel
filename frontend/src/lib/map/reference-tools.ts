@@ -1,0 +1,306 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {createMapInterface} from './interface';
+import {mountViewerInterface} from './viewer-interface';
+import {viewerIconMarkup} from './viewer-icons';
+import {forwardLabelWheel} from './label-wheel';
+import {featureName,tagKey,tagValue,matchesFeatureQuery} from './locale';
+import {createUtilityModels} from './utility-models';
+import {mountNetworkPanel} from './network-panel';
+import {NETWORKS,NETWORK_KINDS,kindOf} from './networks';
+import type {NetworkEdge,NetworkKind,NetworkNode} from './networks';
+import {mapSession} from './map-session';
+import {referenceElevation,referenceMatrix} from './reference-frame';
+import {readCafePlacement} from './cafe-placement';
+import type {ReferenceManifest} from './reference-frame';
+import {getTags,coordinatesFlat,polygonsOf,linesOf} from './types';
+import {DAMAGE_LABEL,DAMAGE_LEVELS,damageColor,damageGradientCss,damageLevel,damageShade,parseDamagePercent} from '../damage';
+import {SCENE} from './scene-palette';
+import {attr,el,label,text} from '@/i18n/dom';
+import {t,dataLabel,type MessageKey} from '@/i18n/translate';
+import {formatCurrency,formatPercent,toLatinDigits} from '@/i18n/format';
+import {directionOf} from '@/i18n/registry';
+import {getLanguage,subscribeLanguage} from '@/i18n/state';
+import type {Feature,FeatureCollection,Tags} from './types';
+
+/** Categories that get a service marker and a map label; their names come from osm.value.* in the packs. */
+const SERVICES=new Set(['place_of_worship','marketplace','school','restaurant','fuel','bicycle_parking','hospital','hotel','museum','viewpoint','platform','stop_position','park','garden','cemetery','sauna','stadium','swimming_pool','monument','archaeological_site','ruins','tower','suburb','neighbourhood']);
+// The site scan already depicts these towers; avoid covering it with duplicate coloured extrusions.
+const SCANNED_TOWERS=new Set(['w219387102','w315851701']);
+/** Legend rows: message key, swatch token (tokens.css --scene-* / --damage-historic) and swatch shape. */
+const LEGEND:[MessageKey,string,string][]=[['map.legend.residential','--scene-residential','legend-building'],['map.legend.darkStone','--scene-dark-stone','legend-building'],['map.legend.worship','--scene-worship','legend-building'],['map.legend.markets','--scene-market','legend-building'],['map.legend.fortifications','--scene-fortification','legend-building'],['map.legend.historicDamage','--damage-historic','legend-building'],['map.legend.asphalt','--scene-asphalt','legend-road'],['map.legend.alleys','--scene-alley','legend-alley'],['map.legend.coveredRoofs','--scene-covered-roof',''],['map.legend.water','--scene-water',''],['map.legend.parks','--scene-green',''],['map.legend.cemeteries','--scene-cemetery',''],['map.legend.rock','--scene-rock',''],['map.legend.trees','--scene-tree','legend-tree'],['map.legend.walls','--scene-fortification','legend-wall'],['map.legend.services','--scene-service','legend-service'],['map.legend.selected','--scene-selection','legend-ring']];
+/** Search aliases for the Great Mosque, whose source record has no usable name tag. Matching data, not display text. */
+const GREAT_MOSQUE_ALIASES='الجامع الكبير جامع حلب الكبير الجامع الأموي great mosque umayyad mosque'; // i18n-ignore
+
+type Entity={feature:Feature;tags:Tags;category:string;x:number;y:number;ground:number;height:number;bounds:number[];position:THREE.Vector3;label?:HTMLButtonElement};
+type Options={root:HTMLElement;scene:THREE.Scene;camera:THREE.Camera;canvas:HTMLCanvasElement;origin:[number,number];registration:ReferenceManifest;geographicBounds:[number,number,number,number];signal:AbortSignal;buildingCount:number;requestDraw:()=>void;focus:(position:[number,number,number],distance?:number)=>void;setCutaway:(enabled:boolean)=>void;setHeight:(factor:number)=>void;setShadows:(enabled:boolean)=>void;solidObjects:()=>THREE.Object3D[];roadsVisible:()=>boolean;buildingsVisible:()=>boolean;setBuildingsVisible:(visible:boolean)=>void;groundVisible:()=>boolean;greenVisible:()=>boolean};
+
+const hasName=(t:Tags)=>Boolean(t.name||t['name:ar']||t['name:en']);
+const NETWORK_LABEL:Record<NetworkKind,MessageKey>={electricity:'utilities.network.electricity',sewer:'utilities.network.sewer',telephone:'utilities.network.telephone',water:'utilities.network.water'};
+/** Name shown on labels, titles and search results, in the current language. */
+function displayName(entity:Entity){
+  const tags=entity.tags;
+  if(hasName(tags))return featureName(tags);
+  if(SERVICES.has(entity.category))return dataLabel('osm.value',entity.category);
+  if(tags.building)return tags.building!=='yes'?dataLabel('osm.value',tags.building):t('map.info.unnamedBuilding');
+  return tags.highway?dataLabel('osm.value',tags.highway):String(entity.feature.id);
+}
+
+export async function mountReferenceTools(options:Options) {
+  const {root,scene,camera,canvas,origin,registration,geographicBounds,signal,requestDraw}=options;
+  const listeners:(()=>void)[]=[];
+  const read=async(path:string,json=true)=>{const response=await fetch(path,{signal});if(!response.ok)throw new Error(`${path}: HTTP ${response.status}`);return json?response.json():response.arrayBuffer();};
+  const [source,roads,trees]=await Promise.all([read('/old/details.geojson'),read('/old/roads.geojson'),read('/old/trees.bin',false)]) as [FeatureCollection,FeatureCollection,ArrayBuffer];
+  signal.throwIfAborted();
+  const meta=registration.reference_meta;
+  const session=mapSession();
+  const bbox=geographicBounds.join(',');
+  const managedUtilityFeatures:Feature[]=[];
+  let sampleNetworks=false;
+  // Networks come from the database, signed in and limited to the person's neighbourhoods.
+  const networksLoaded=session.fetch(`/networks/geojson?bbox=${bbox}`,signal).then(async response=>{if(!response.ok)return;const data=await response.json() as FeatureCollection;for(const feature of data.features){managedUtilityFeatures.push(feature);if(feature.properties?.sampleData)sampleNetworks=true;}}).catch(error=>{if(signal.aborted)throw error;});
+  try {
+    const response=await session.fetch(`/map/assets.geojson?bbox=${bbox}${session.includePending?'&includePending=true':''}`,signal);
+    if(response.ok){
+      const managed=await response.json() as FeatureCollection;
+      const byId=new Map(source.features.map(feature=>[String(feature.id||''),feature]));
+      const roadIds=new Set(roads.features.map(feature=>String(feature.id||'')));
+      const additions:Feature[]=[];
+      for(const update of managed.features){
+        if(update.properties?.kind==='network'){
+          const tags={...((update.properties.tags&&typeof update.properties.tags==='object')?update.properties.tags as Record<string,unknown>:{})};
+          source.features.push({...update,properties:{...update.properties,tags}});
+          continue;
+        }
+        if(update.properties?.kind==='road'){
+          const tags={...((update.properties.tags&&typeof update.properties.tags==='object')?update.properties.tags as Record<string,unknown>:{})};
+          const mapFeature={...update,properties:{...update.properties,tags}};
+          source.features.push(mapFeature);
+          const id=String(update.id||'');
+          if(id&&!roadIds.has(id)){roads.features.push(mapFeature);roadIds.add(id);}
+          else if(id){const index=roads.features.findIndex(feature=>String(feature.id||'')===id);if(index>=0)roads.features[index]=mapFeature;}
+          continue;
+        }
+        if(update.properties?.kind!=='building')continue;
+        const id=String(update.id||'');if(!id)continue;
+        // A recorded damage percentage paints the building with its damage-scale step; at 0% or unassessed, a chosen displayColor wins.
+        const color=damageColor(update.properties.damagePercent)??String(update.properties.displayColor||'');
+        const damagePercent=parseDamagePercent(update.properties.damagePercent);
+        const editorNote=String(update.properties.editorNote||'');
+        const repairCost=update.properties.repairCost==null||update.properties.repairCost===''?null:Number(update.properties.repairCost),costCurrency=String(update.properties.costCurrency||'USD');
+        // Managed names: the English field when present, otherwise Arabic (featureName reads name:en / name:ar).
+        const names={...(update.properties.name?{'name:en':String(update.properties.name)}:{}),...(update.properties.nameAr?{'name:ar':String(update.properties.nameAr)}:{})};
+        const existing=byId.get(id);
+        if(existing){const tags=getTags(existing.properties);Object.assign(tags,names);if(/^#[0-9a-f]{6}$/i.test(color))tags['building:colour']=color;if(editorNote)tags['editor:note']=editorNote;existing.properties={...existing.properties,cityAssetId:String(update.properties.assetId||''),damagePercent,repairCost,costCurrency,tags};}
+        else {const tags:Record<string,unknown>={...((update.properties.tags&&typeof update.properties.tags==='object')?update.properties.tags as Record<string,unknown>:{}),...names};if(/^#[0-9a-f]{6}$/i.test(color))tags['building:colour']=color;if(editorNote)tags['editor:note']=editorNote;additions.push({...update,properties:{...update.properties,cityAssetId:String(update.properties.assetId||''),damagePercent,repairCost,costCurrency,tags}});}
+      }
+      source.features.push(...additions);
+    }
+  } catch(error) { if(signal.aborted)throw error; }
+  await networksLoaded;
+  const cafePlacement=await readCafePlacement(signal);
+  signal.throwIfAborted();
+  const elevation=referenceElevation(source,meta);
+  const legacy=new THREE.Scene();legacy.name='reference-data-overlays';legacy.matrixAutoUpdate=false;legacy.matrix.copy(referenceMatrix(registration.registration.matrix,origin));scene.add(legacy);
+  const ui=document.createElement('div');ui.className='map-root voxel-map-tools';ui.style.cssText='position:absolute;inset:0;pointer-events:none;background:transparent;z-index:6';
+  ui.innerHTML='<div id="hud"><h2></h2><p id="counts"></p><button id="hud-close" type="button"></button><label for="height"><span data-i18n="map.hud.height"></span> <span id="factor">1.0×</span></label><input id="height" type="range" min="0.3" max="2" step="0.1" value="1"><p class="muted"><span data-i18n="map.hud.controls"></span><br><span data-i18n="map.hud.hint"></span></p><div id="search-slot"><input id="search"><div id="results"></div></div></div><button id="hud-open" type="button" aria-controls="hud" style="display:none"></button><details id="legend"><summary data-i18n="map.legend.title"></summary><div id="legend-items"></div><p data-i18n="map.legend.note"></p></details><div id="labels"></div><aside id="info" style="display:none"></aside><span id="status"></span><div id="credit" data-i18n="map.footer.credit"></div>';
+  // Layout only: colours, type and theme come from interface.css and VoxelCity.module.css (tokens).
+  const css=document.createElement('style');css.textContent='.voxel-map-tools>*{pointer-events:auto}.voxel-map-tools #labels{pointer-events:none;z-index:2}.voxel-map-tools .map-label{position:absolute;max-inline-size:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;pointer-events:auto;transform:translate(-50%,-100%)}.voxel-map-tools #hud,.voxel-map-tools #hud-open{position:fixed}.voxel-map-tools #legend{position:fixed;max-block-size:55vh;overflow:auto;z-index:4}.voxel-map-tools #legend-items{display:flex;flex-wrap:wrap;gap:12px}.voxel-map-tools .legend-item{display:inline-flex;align-items:center;gap:6px}.voxel-map-tools .legend-swatch{display:inline-block;inline-size:15px;block-size:12px;border-radius:2px}.voxel-map-tools #info{position:fixed;overflow:auto;z-index:7}.voxel-map-tools #results button{display:block;inline-size:100%;text-align:start;border:0;cursor:pointer}.voxel-map-tools #names-toggle{inline-size:100%}@media(max-width:760px){.voxel-map-tools:has(#utility-panel[open]) #legend{display:none}.voxel-map-tools:has(#legend[open]) #utility-panel:not([open]){display:none}}';
+  // .building-edit-button is styled with the other map panels in VoxelCity.module.css (DESIGN.md tokens).
+  ui.append(css);root.append(ui);
+  const find=<T extends HTMLElement=HTMLElement>(id:string)=>ui.querySelector<T>('#'+id)!;
+  const hud=find('hud'),info=find('info'),labels=find('labels'),results=find('results');
+  attr(info,'aria-label','map.info.label');
+  // DESIGN.md §11, §12: the building panel minimises to its header and is a bottom sheet on phones; the legend is a chip.
+  const cleanupSheet=mountInfoSheet(info);
+  {const summary=find('legend').querySelector('summary')!;summary.removeAttribute('data-i18n');summary.innerHTML=`${viewerIconMarkup('legend')}<span data-i18n="console.map.legendChip"></span><i class="legend-chip-bar" aria-hidden="true"></i>`;
+    const chipBar=summary.querySelector<HTMLElement>('.legend-chip-bar')!;const paintChip=()=>{chipBar.style.background=damageGradientCss(directionOf(getLanguage())==='ltr'?'left':'right');};paintChip();listeners.push(subscribeLanguage(paintChip));}
+  const cleanupLabelWheel=forwardLabelWheel(labels,canvas);
+  const search=find<HTMLInputElement>('search');let names=true,services=true,heightFactor=1,cutaway=false,disposed=false;
+  const closeHud=find<HTMLButtonElement>('hud-close'),openHud=find<HTMLButtonElement>('hud-open');
+  hud.prepend(closeHud);
+  closeHud.onclick=()=>{hud.hidden=true;openHud.style.display='block';openHud.setAttribute('aria-expanded','false');};
+  openHud.onclick=()=>{hud.hidden=false;openHud.style.display='none';openHud.setAttribute('aria-expanded','true');};
+  const legendItems=find('legend-items');
+  {const scale=el('div',undefined,undefined,'legend-damage');scale.setAttribute('role','group');
+    const heading=el('strong','map.legend.damageTitle');heading.id='legend-damage-title';scale.setAttribute('aria-labelledby',heading.id);
+    const bar=el('div',undefined,undefined,'legend-damage-bar');bar.setAttribute('aria-hidden','true');
+    const paintBar=()=>{bar.style.background=damageGradientCss(directionOf(getLanguage())==='ltr'?'left':'right');};paintBar();
+    const list=document.createElement('ul');
+    for(const level of DAMAGE_LEVELS){if(!level.color)continue;const item=document.createElement('li');const swatch=el('span',undefined,undefined,'legend-swatch');swatch.style.background=damageShade((level.min+level.max)/2);
+      const range=el('bdi',level.min===level.max?'damage.range.single':'damage.range.span',{min:level.min,max:level.max},'legend-range');
+      item.append(swatch,range,el('span',DAMAGE_LABEL[level.tone]));list.append(item);}
+    scale.append(heading,bar,list);legendItems.before(scale);
+    listeners.push(subscribeLanguage(paintBar));}
+  for(const [name,token,shape] of LEGEND){const item=el('span',undefined,undefined,'legend-item');const swatch=el('span',undefined,undefined,'legend-swatch '+shape);swatch.style.setProperty('--swatch',`var(${token})`);swatch.setAttribute('aria-hidden','true');item.append(swatch,el('span',name));legendItems.append(item);}
+  const toggle=(name:MessageKey,checked:boolean,apply:(value:boolean)=>void)=>{const label=el('label',undefined,undefined,'toggle');const input=document.createElement('input');input.type='checkbox';input.checked=checked;input.onchange=()=>{apply(input.checked);requestDraw();};label.append(input,el('span',name));hud.append(label);return input;};
+  const serviceGroup=new THREE.Group(),landGroup=new THREE.Group(),greenGroup=new THREE.Group(),treeGroup=new THREE.Group(),roadGroup=new THREE.Group();legacy.add(serviceGroup,landGroup,greenGroup,treeGroup,roadGroup);
+  toggle('map.hud.services',true,value=>{services=value;serviceGroup.visible=value;});
+  toggle('map.hud.shadows',true,value=>options.setShadows(value));
+  const namesButton=el('button','map.hud.hideNames');namesButton.type='button';namesButton.id='names-toggle';namesButton.setAttribute('aria-pressed','true');const setNames=(value:boolean)=>{names=value;text(namesButton,names?'map.hud.hideNames':'map.hud.showNames');namesButton.setAttribute('aria-pressed',String(names));update();requestDraw();};namesButton.onclick=()=>setNames(!names);hud.append(namesButton);
+  const world=(x:number,y:number,z:number)=>new THREE.Vector3(x,z,-y).applyMatrix4(legacy.matrix);
+  const project=(p:number[])=>new THREE.Vector2((p[0]-meta.lon0)*meta.kx,(p[1]-meta.lat0)*meta.ky);
+  const entities:Entity[]=[];const named:Entity[]=[];const points:THREE.Vector3[]=[];const managedNetworkNodes:NetworkNode[]=[];const managedNetworkEdges:NetworkEdge[]=[];const customBuildingBatches=new Map<string,THREE.BufferGeometry[]>();
+  for(const feature of source.features){const geometry=feature.geometry;if(!geometry)continue;const coords=coordinatesFlat(geometry.coordinates);if(!coords.length)continue;
+    let x=0,y=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const coordinate of coords){const p=project(coordinate);x+=p.x;y+=p.y;minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
+    const geo=coordinatesFlat(geometry.coordinates);const [minLon,minLat,maxLon,maxLat]=geographicBounds;let geoMinLon=Infinity,geoMinLat=Infinity,geoMaxLon=-Infinity,geoMaxLat=-Infinity;for(const coordinate of geo){geoMinLon=Math.min(geoMinLon,coordinate[0]);geoMaxLon=Math.max(geoMaxLon,coordinate[0]);geoMinLat=Math.min(geoMinLat,coordinate[1]);geoMaxLat=Math.max(geoMaxLat,coordinate[1]);}if(geoMaxLon<minLon||geoMinLon>maxLon||geoMaxLat<minLat||geoMinLat>maxLat)continue;
+    x/=coords.length;y/=coords.length;
+    const t=getTags(feature.properties),category=t.amenity||t.tourism||t.public_transport||t.historic||t.leisure||t.place||(t.man_made==='tower'?'tower':'')||t.healthcare||'';
+    let ground=elevation(x,y)>0?40:0;
+    const h=parseFloat(t.height)||parseFloat(t['building:levels'])*3.2||(t.building?10:0);
+    if(t.full_id===cafePlacement.source_id){
+      const [newX,newY]=cafePlacement.target_legacy,dx=newX-x,dy=newY-y;
+      minX+=dx;maxX+=dx;minY+=dy;maxY+=dy;x=newX;y=newY;ground=cafePlacement.ground;
+    }
+    const entity:Entity={feature,tags:t,category,x,y,ground,height:h,bounds:[minX,minY,maxX,maxY],position:world(x,y,ground+h+4)};entities.push(entity);
+    const customColor=String(t['building:colour']||'');
+    if(t.building&&!SCANNED_TOWERS.has(String(t.full_id))&&/^#[0-9a-f]{6}$/i.test(customColor)){for(const rings of polygonsOf(geometry)){if(!rings[0]?.length)continue;const shape=new THREE.Shape(rings[0].map(project));for(const hole of rings.slice(1))shape.holes.push(new THREE.Path(hole.map(project)));const overlay=new THREE.ExtrudeGeometry(shape,{depth:Math.max(h,2),bevelEnabled:false});overlay.rotateX(-Math.PI/2);overlay.translate(0,ground+.2,0);const batch=customBuildingBatches.get(customColor)||[];batch.push(overlay);customBuildingBatches.set(customColor,batch);}}
+    if(hasName(t)||SERVICES.has(category)){const label=document.createElement('button');label.className='map-label'+(SERVICES.has(category)?' is-service':'');label.tabIndex=-1;label.onclick=()=>select(entity);labels.append(label);entity.label=label;named.push(entity);}
+    if(SERVICES.has(category))points.push(new THREE.Vector3(x,ground+2,-y));
+  }
+  /** Label text and tooltip in the current language (re-run on every language switch). */
+  const renderLabels=()=>{for(const entity of named){entity.label!.textContent=displayName(entity);entity.label!.title=SERVICES.has(entity.category)?dataLabel('osm.value',entity.category):t('map.info.landmark');}};
+  renderLabels();
+  for(const feature of managedUtilityFeatures){const geometry=feature.geometry,props=feature.properties;if(!geometry)continue;const kind=kindOf(props.utilityType),spec=NETWORKS[kind];if(props.kind==='network-node'){if(geometry.type!=='Point')continue;const p=project(geometry.coordinates),sourceNode=String(props.nodeKind||'').toUpperCase();const nodeType:NetworkNode['nodeType']=kind==='water'?(sourceNode==='HYDRANT'?'junction':'valve'):kind==='sewer'?'manhole':kind==='electricity'?(sourceNode==='TRANSFORMER'?'transformer':'pole'):'pole';const attributes=(props.attributes&&typeof props.attributes==='object'?props.attributes:{}) as Record<string,unknown>;const storedType=String(attributes.visualNodeType||'');const depth=Number.isFinite(Number(attributes.depthM))?Number(attributes.depthM):kind==='water'?1.35:kind==='sewer'?2.6:0;managedNetworkNodes.push({id:String(feature.id||''),kind,point:[p.x,p.y],depth,height:spec.height,connections:Number(attributes.connections)||0,nodeType:(['pole','transformer','manhole','valve','junction'].includes(storedType)?storedType:nodeType) as NetworkNode['nodeType'],sample:Boolean(props.sampleData)});}else if(props.kind==='network-segment'){const attributes=(props.attributes&&typeof props.attributes==='object'?props.attributes:{}) as Record<string,unknown>;const depth=Number.isFinite(Number(props.depthMeters))&&props.depthMeters!=null?Number(props.depthMeters):kind==='water'?1.35:kind==='sewer'?2.6:0,level=spec.overhead?spec.height:-depth;const fromLevel=Number.isFinite(Number(attributes.fromLevelM))?Number(attributes.fromLevelM):level,toLevel=Number.isFinite(Number(attributes.toLevelM))?Number(attributes.toLevelM):level;for(const line of linesOf(geometry)){for(let index=1;index<line.length;index++){const from=project(line[index-1]),to=project(line[index]),length=from.distanceTo(to);if(!length)continue;managedNetworkEdges.push({id:`${String(feature.id||'segment')}:${index}`,kind,from:[from.x,from.y],to:[to.x,to.y],fromHeight:fromLevel,toHeight:toLevel,depth,height:spec.height,diameterMm:Number(props.diameterMm)||150,length,road:String(props.name||''),status:props.status==='UNDER_MAINTENANCE'?'maintenance':'normal',attributes:{...((attributes.attributes&&typeof attributes.attributes==='object')?attributes.attributes as Record<string,string|number>:{}),...(props.material&&!(attributes.attributes as Record<string,unknown>|undefined)?.material?{material:String(props.material)}:{}),...(props.voltageKv?{voltageKv:Number(props.voltageKv)}:{})},sample:Boolean(props.sampleData)});}}}}
+  // Networks sit beside the service markers, not inside them, so hiding services leaves the networks on the map.
+  const managedNetworkModels=createUtilityModels({edges:managedNetworkEdges,nodes:managedNetworkNodes});legacy.add(managedNetworkModels.group);
+  const overlayGroup=new THREE.Group();overlayGroup.name='building-colour-overlays';legacy.add(overlayGroup);
+  const cleanupNetworkPanel=mountNetworkPanel(ui,{models:managedNetworkModels,present:new Set<NetworkKind>([...managedNetworkEdges,...managedNetworkNodes].map(item=>item.kind)),label:NETWORK_LABEL,
+    namesVisible:()=>names,setNamesVisible:setNames,buildingsVisible:options.buildingsVisible,setBuildingsVisible:visible=>{options.setBuildingsVisible(visible);overlayGroup.visible=visible;},requestDraw});
+  {const present=new Set<NetworkKind>(managedNetworkEdges.map(edge=>edge.kind));
+    if(present.size){const block=el('div',undefined,undefined,'legend-networks');const head=el('strong','access.map.networksTitle');block.append(head);
+      if(sampleNetworks){const badge=el('span','access.sample.badge',undefined,'sample-badge');badge.setAttribute('role','note');head.after(badge);}
+      for(const kind of NETWORK_KINDS){if(!present.has(kind))continue;const item=el('span',undefined,undefined,'legend-item');const swatch=el('span',undefined,undefined,'legend-swatch legend-road');swatch.style.setProperty('--swatch',NETWORKS[kind].color);swatch.setAttribute('aria-hidden','true');item.append(swatch,el('span',NETWORK_LABEL[kind]));block.append(item);}
+      if(sampleNetworks)block.append(el('p','access.sample.note',undefined,'legend-note'));
+      if(session.can('export')&&session.can('networks.view')){const exportButton=el('button','access.map.exportNetworks',undefined,'legend-export');exportButton.setAttribute('type','button');exportButton.onclick=()=>void session.download('/networks/export.geojson','aleppo-utility-networks.geojson').catch(()=>{exportButton.dataset.failed='true';});block.append(exportButton);}
+      legendItems.after(block);}}
+  if(session.can('assessments.approve')){const pending=toggle('access.map.includePending',session.includePending,value=>{const url=new URL(window.location.href);if(value)url.searchParams.set('pending','1');else url.searchParams.delete('pending');window.location.replace(url);});pending.id='include-pending';}
+  for(const [color,batch] of customBuildingBatches){const geometry=mergeGeometries(batch);batch.forEach(item=>item.dispose());if(geometry){const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));mesh.castShadow=true;mesh.receiveShadow=true;overlayGroup.add(mesh);}}
+  const serviceGeometry=new THREE.SphereGeometry(1.5,8,6),serviceMaterial=new THREE.MeshBasicMaterial({color:SCENE.service});
+  const markers=new THREE.InstancedMesh(serviceGeometry,serviceMaterial,points.length);const matrix=new THREE.Matrix4();points.forEach((p,i)=>markers.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z)));serviceGroup.add(markers);
+  const selection=new THREE.Mesh(new THREE.RingGeometry(4,5,32),new THREE.MeshBasicMaterial({color:SCENE.selection,side:THREE.DoubleSide,depthTest:false}));selection.rotation.x=-Math.PI/2;selection.visible=false;selection.renderOrder=10;legacy.add(selection);
+  function select(entity:Entity){selected=entity;const model=root.querySelector<HTMLDetailsElement>('[data-voxel-model-panel]');if(model)model.open=false;info.replaceChildren();info.style.display='block';const title=document.createElement('h2');title.textContent=displayName(entity);
+    const close=document.createElement('button');close.type='button';close.className='info-close';label(close,'map.info.close');close.innerHTML=viewerIconMarkup('close');close.onclick=()=>{info.style.display='none';selection.visible=false;requestDraw();};
+    const go=document.createElement('button');go.type='button';go.className='info-go';go.innerHTML=viewerIconMarkup('pin');go.append(el('span','map.info.go'));go.onclick=()=>{const p=world(entity.x,entity.y,entity.ground+entity.height*heightFactor);options.focus(p.toArray() as [number,number,number],140);};
+    const edit=document.createElement('button');edit.type='button';edit.className='building-edit-button';edit.innerHTML=viewerIconMarkup('edit');edit.append(el('span','map.info.edit'));edit.style.display=entity.tags.building&&window.parent!==window?'block':'none';edit.onclick=()=>{const externalId=entity.tags.osm_type&&entity.tags.osm_id?`${entity.tags.osm_type}/${entity.tags.osm_id}`:String(entity.feature.id||'');window.parent.postMessage({type:'ALEPPO_BUILDING_EDIT_REQUEST',buildingId:String(entity.feature.properties?.cityAssetId||''),externalId},window.location.origin);};
+    const note=el('p','map.info.sourceNote',undefined,'info-note');
+    const id=el('p',undefined,undefined,'info-id');id.dir='ltr';id.textContent=String(entity.feature.id||'');const table=document.createElement('table');table.className='info-tags';
+    for(const [key,value] of Object.entries(entity.tags)){const row=table.insertRow();row.dataset.sourceKey=key;row.dataset.sourceValue=value;row.insertCell().textContent=tagKey(key);row.insertCell().textContent=tagValue(key,value,entity.tags);}
+    const percent=parseDamagePercent(entity.feature.properties?.damagePercent);let damageBlock:HTMLElement|undefined;
+    const rawCost=entity.feature.properties?.repairCost,cost=rawCost==null||rawCost===''||!Number.isFinite(Number(rawCost))?null:Number(rawCost);
+    if(entity.tags.building&&(percent!==null||cost!==null)){damageBlock=document.createElement('section');damageBlock.className='info-damage';}
+    if(damageBlock&&percent!==null){const level=damageLevel(percent);damageBlock.dataset.damagePercent=String(percent);damageBlock.dataset.tone=level.tone;
+      const head=el('div',undefined,undefined,'info-damage-head');const name=el('span',undefined,undefined,'info-damage-level');const chip=document.createElement('i');chip.style.background=damageColor(percent)||'transparent';name.append(chip,el('span',DAMAGE_LABEL[level.tone]));
+      const value=el('bdi',undefined,undefined,'info-damage-value');value.textContent=formatPercent(Math.round(percent));head.append(name,value);
+      const meter=el('div',undefined,undefined,'info-damage-meter');meter.setAttribute('role','meter');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.setAttribute('aria-valuenow',String(Math.round(percent)));attr(meter,'aria-label','map.info.damage');attr(meter,'aria-valuetext','damage.valueText',{percent:formatPercent(Math.round(percent)),level:t(DAMAGE_LABEL[level.tone])});const fill=document.createElement('span');fill.style.inlineSize=`${percent}%`;fill.style.background=damageColor(percent)||'transparent';meter.append(fill);
+      damageBlock.append(head,meter,el('small','map.info.damageCaption'));}
+    if(damageBlock&&cost!==null){const currency=String(entity.feature.properties?.costCurrency||'USD');const row=el('div',undefined,undefined,'info-cost');row.dataset.repairCost=String(cost);const amount=el('bdi',undefined,undefined,'info-cost-value');amount.dir='ltr';amount.textContent=formatCurrency(cost,currency);row.append(el('span','map.info.repairCost'),amount);damageBlock.append(row);}
+    const actions=el('div',undefined,undefined,'info-actions');actions.append(go,edit);
+    let target:HTMLElement=info;
+    {
+      // Header (name, minimise, close) above a body; the grip resizes the bottom sheet on phones.
+      const entityKey=String(entity.feature.id||entity.tags.full_id||displayName(entity));
+      if(info.dataset.entity!==entityKey){info.dataset.entity=entityKey;info.dataset.minimized='false';info.dataset.sheet='half';}
+      const grip=document.createElement('button');grip.type='button';grip.className='info-grip';label(grip,'console.map.sheet');grip.innerHTML='<span aria-hidden="true"></span>';
+      const minimize=document.createElement('button');minimize.type='button';minimize.className='info-minimize';
+      const syncMinimize=()=>{const minimized=info.dataset.minimized==='true';minimize.innerHTML=viewerIconMarkup(minimized?'chevronDown':'chevronUp');label(minimize,minimized?'console.map.expand':'console.map.minimize');minimize.setAttribute('aria-expanded',String(!minimized));minimize.setAttribute('aria-controls','info-body');};
+      minimize.onclick=()=>{info.dataset.minimized=info.dataset.minimized==='true'?'false':'true';if(info.dataset.minimized==='true')info.dataset.sheet='peek';else if(info.dataset.sheet==='peek')info.dataset.sheet='half';syncMinimize();};syncMinimize();
+      const head=el('div',undefined,undefined,'info-head'),tools=el('div',undefined,undefined,'info-head-actions');tools.append(minimize,close);head.append(title,tools);
+      const body=el('div',undefined,undefined,'info-body');body.id='info-body';info.append(grip,head,body);target=body;
+    }
+    target.append(...(damageBlock?[damageBlock]:[]),actions);if(entity.tags['editor:note']){const editorNote=el('section',undefined,undefined,'info-editor-note');editorNote.dataset.editorNote='true';const body=document.createElement('p');body.textContent=toLatinDigits(entity.tags['editor:note']);editorNote.append(el('h3','map.info.editorNote',undefined,'info-section-title'),body);target.append(editorNote);}
+    {const source=document.createElement('details');source.className='info-source';source.append(el('summary','map.info.sourceData'),table,id,note);target.append(source);}
+    selection.position.set(entity.x,entity.ground+.3,-entity.y);selection.visible=true;requestDraw();
+    target.append(el('p','map.info.localeNote'));
+    if(entity.tags.full_id===cafePlacement.source_id){const correction=el('p','map.info.cafeCorrection');correction.dataset.cafePlacement='corrected';target.append(correction);}
+  }
+  let searchTimer:ReturnType<typeof setTimeout>|undefined;
+  const runSearch=()=>{results.replaceChildren();const query=search.value.trim().toLowerCase();if(!query)return;const matches=entities.filter(e=>matchesFeatureQuery(e.tags,query,String(e.feature.id))||((e.tags.wikidata==='Q1481968'||e.tags.full_id==='r71855')&&GREAT_MOSQUE_ALIASES.includes(query)));results.append(el('p','map.header.resultsSummary',{count:matches.length,shown:Math.min(30,matches.length)}));for(const entity of matches.slice(0,30)){const button=document.createElement('button');button.textContent=displayName(entity);button.onclick=()=>select(entity);results.append(button);}};
+  search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(runSearch,150);};
+  const landBatches=new Map<string,THREE.BufferGeometry[]>();
+  for(const entity of entities){const t=entity.tags;if(t.building)continue;let color:string|undefined;
+    if(t.natural==='water'||t.water||t.waterway==='riverbank'||t.leisure==='swimming_pool'||t.amenity==='fountain')color=SCENE.water;
+    else if(['park','garden','pitch','playground','golf_course'].includes(t.leisure)||['grass','forest','meadow','village_green','orchard'].includes(t.landuse)||['wood','scrub','grassland'].includes(t.natural))color=SCENE.green;
+    else if(t.natural==='bare_rock')color=SCENE.rock;else if(t.landuse==='cemetery')color=SCENE.cemetery;else if(t.highway==='pedestrian'||t.amenity==='marketplace')color=SCENE.pedestrianArea;
+    if(!color)continue;for(const rings of polygonsOf(entity.feature.geometry)){if(!rings[0]?.length)continue;const shape=new THREE.Shape(rings[0].map(project));for(const hole of rings.slice(1))shape.holes.push(new THREE.Path(hole.map(project)));const geometry=new THREE.ShapeGeometry(shape);geometry.rotateX(-Math.PI/2);geometry.translate(0,.12,0);const batch=landBatches.get(color)||[];batch.push(geometry);landBatches.set(color,batch);}
+  }
+  for(const [color,batch] of landBatches){const merged=mergeGeometries(batch);batch.forEach(g=>g.dispose());if(merged){const mesh=new THREE.Mesh(merged,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mesh.receiveShadow=true;(color===SCENE.green?greenGroup:landGroup).add(mesh);}}
+  const treeData=new DataView(trees);if(trees.byteLength%12)throw new Error('Invalid reference trees');const treeCount=trees.byteLength/12;
+  const trunkShape=new THREE.CylinderGeometry(.25,.4,1,7);trunkShape.translate(0,.5,0);
+  const trunks=new THREE.InstancedMesh(trunkShape,new THREE.MeshStandardMaterial({color:SCENE.trunk,roughness:1}),treeCount);
+  const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:SCENE.tree,roughness:1}),treeCount*3);
+  const dummy=new THREE.Object3D();for(let i=0;i<treeCount;i++){const x=treeData.getFloat32(i*12,true),y=treeData.getFloat32(i*12+4,true),h=treeData.getFloat32(i*12+8,true);dummy.position.set(x,0,-y);dummy.scale.set(1,h*.65,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);for(let j=0;j<3;j++){const a=j*Math.PI*2/3;dummy.position.set(x+Math.cos(a)*.5,h*(.55+j*.1),-y+Math.sin(a)*.5);dummy.scale.set(2+h*.4,h*.5,2+h*.4);dummy.updateMatrix();crowns.setMatrixAt(i*3+j,dummy.matrix);}}
+  trunks.castShadow=crowns.castShadow=true;trunks.receiveShadow=crowns.receiveShadow=true;treeGroup.add(trunks,crowns);
+  // Street surfaces and markings use the same source highway/bridge/tunnel tags.
+  const roadVertices:number[]=[],roadColors:number[]=[],dashes:number[]=[],arrowVertices:number[]=[];
+  const widths:Record<string,number>={motorway:12,trunk:12,primary:11,secondary:9,tertiary:7.5,residential:6,unclassified:6,living_street:4,service:4,pedestrian:3.8,footway:2.2,path:2.2,steps:2.2,cycleway:2.5,corridor:2.2};
+  const quad=(a:THREE.Vector2,b:THREE.Vector2,width:number,z:number,color:string)=>{const d=b.clone().sub(a),n=new THREE.Vector2(-d.y,d.x).normalize().multiplyScalar(width/2);const corners=[a.clone().add(n),a.clone().sub(n),b.clone().sub(n),b.clone().add(n)];const rgb=new THREE.Color(color);for(const i of [0,1,2,0,2,3]){roadVertices.push(corners[i].x,z,-corners[i].y);roadColors.push(rgb.r,rgb.g,rgb.b);}};
+  for(const feature of roads.features){const t=getTags(feature.properties),width=widths[t.highway]??(t.highway?4:0);if(!width)continue;const z=t.bridge==='yes'?3:t.tunnel&&t.tunnel!=='no'?-3:.08;for(const line of linesOf(feature.geometry)){for(let i=1;i<line.length;i++){const a=project(line[i-1]),b=project(line[i]),length=a.distanceTo(b);if(!length)continue;quad(a,b,width+.45,z-.02,SCENE.curb);quad(a,b,width,z,width>4?SCENE.asphalt:SCENE.alley);if(t.covered==='yes')quad(a,b,width,z+4.2,SCENE.coveredRoof);const direction=b.clone().sub(a).normalize();if(width>5.5){for(let at=0;at<length;at+=7){const x=a.clone().addScaledVector(direction,at),y=a.clone().addScaledVector(direction,Math.min(length,at+3));dashes.push(x.x,z+.03,-x.y,y.x,z+.03,-y.y);}}if(['yes','1','-1'].includes(t.oneway)&&length>10){const v=direction.clone().multiplyScalar(t.oneway==='-1'?-1:1),p=a.clone().lerp(b,.5),n=new THREE.Vector2(-v.y,v.x);for(const q of [p.clone().addScaledVector(v,1.2),p.clone().addScaledVector(v,-.8).addScaledVector(n,.6),p.clone().addScaledVector(v,-.8).addScaledVector(n,-.6)])arrowVertices.push(q.x,z+.04,-q.y);}}}}
+  const roadGeometry=new THREE.BufferGeometry();roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));roadGeometry.setAttribute('color',new THREE.Float32BufferAttribute(roadColors,3));roadGeometry.computeVertexNormals();roadGroup.add(new THREE.Mesh(roadGeometry,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));
+  roadGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(dashes,3)),new THREE.LineBasicMaterial({color:SCENE.roadMark})));
+  roadGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(arrowVertices,3)),new THREE.MeshBasicMaterial({color:SCENE.roadMark,side:THREE.DoubleSide})));
+  text(find('counts'),'map.hud.counts',{buildings:options.buildingCount,trees:treeCount});
+  const referenceCount=el('p','map.hud.searchable',{count:entities.length},'hud-meta');hud.append(referenceCount);
+  const input=find<HTMLInputElement>('height');input.oninput=()=>{heightFactor=Number(input.value);find('factor').textContent=heightFactor.toFixed(1)+'×';treeGroup.scale.y=heightFactor;options.setHeight(heightFactor);update();requestDraw();};
+  const utilities={cutaway:false,handlePick:(_ray:THREE.Raycaster)=>false,dispose:()=>{}};
+  const cleanupInterface=createMapInterface(ui,root);
+  const cleanupWorkspace=mountViewerInterface(ui,root);
+  let selected:Entity|undefined;
+  const status=find('status');
+  function update(){if(disposed)return;legacy.updateMatrixWorld(true);camera.updateMatrixWorld();const occupied:{x:number;y:number}[]=[];
+    for(const entity of named){entity.label!.style.display='none';entity.position.copy(world(entity.x,entity.y,entity.ground+entity.height*heightFactor+4));}
+    if(names&&!cutaway){let shown=0;for(const entity of [...named].sort((a,b)=>a.position.distanceToSquared(camera.position)-b.position.distanceToSquared(camera.position))){if(shown>=55)break;const p=entity.position.clone().project(camera);if(p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1)continue;const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;if(y<120||(!hud.hidden&&x>innerWidth-335)||occupied.some(o=>Math.abs(o.x-x)<155&&Math.abs(o.y-y)<32))continue;occupied.push({x,y});const label=entity.label!;label.style.display='block';label.style.left=x+'px';label.style.top=y+'px';shown++;}}
+    roadGroup.visible=options.roadsVisible();landGroup.visible=!cutaway&&options.groundVisible();greenGroup.visible=!cutaway&&options.greenVisible();serviceGroup.visible=services&&!cutaway;overlayGroup.visible=options.buildingsVisible();
+    const altitude=Math.round(camera.position.y);if(status.dataset.altitude!==String(altitude)){status.dataset.altitude=String(altitude);text(status,'map.hud.altitude',{value:altitude});}
+    if(selected)selection.position.y=selected.ground+.3;
+  }
+  update();requestDraw();
+  // Deep link (DESIGN.md §12): ?focus=<external ID, e.g. way/123> selects that building and flies to it ("View on map" in the console).
+  const focusId=new URLSearchParams(window.location.search).get('focus');
+  if(focusId){const target=entities.find(e=>String(e.feature.id)===focusId||e.tags.full_id===focusId||Boolean(e.tags.osm_type&&e.tags.osm_id&&`${e.tags.osm_type}/${e.tags.osm_id}`===focusId));
+    if(target){select(target);const p=world(target.x,target.y,target.ground+target.height*heightFactor);window.setTimeout(()=>{if(!disposed)options.focus(p.toArray() as [number,number,number],140);},300);}}
+  listeners.push(subscribeLanguage(()=>{renderLabels();if(selected&&info.style.display!=='none')select(selected);if(search.value.trim())runSearch();update();requestDraw();}));
+  return {entities,utilities,ui,update,
+    surfaceMaterials(){const result=new Set<THREE.Material>();for(const group of [landGroup,roadGroup,greenGroup])group.traverse(object=>{if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){const list=Array.isArray(object.material)?object.material:[object.material];list.forEach(m=>result.add(m));}});return [...result];},
+    handlePick(ray:THREE.Raycaster){if(utilities.handlePick(ray)){info.style.display='none';selection.visible=false;requestDraw();return true;}if(utilities.cutaway)return false;
+      const hit=ray.intersectObjects(options.solidObjects(),true)[0];if(!hit)return false;const p=legacy.worldToLocal(hit.point.clone());let best:Entity|undefined,distance=Infinity;
+      for(const entity of entities){const [a,b,c,d]=entity.bounds;if(p.x<a-3||p.x>c+3||-p.z<b-3||-p.z>d+3)continue;const delta=(entity.x-p.x)**2+(entity.y+p.z)**2;if(delta<distance){distance=delta;best=entity;}}
+      if(best){selected=best;select(best);return true;}return false;},
+    dispose(){if(disposed)return;disposed=true;clearTimeout(searchTimer);cleanupSheet();listeners.forEach(stop=>stop());cleanupLabelWheel();cleanupWorkspace();cleanupInterface();cleanupNetworkPanel();utilities.dispose();managedNetworkModels.dispose();legacy.traverse(object=>{if(object instanceof THREE.InstancedMesh)object.dispose();if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(m=>m.dispose());}});legacy.removeFromParent();ui.remove();},
+  };
+}
+
+/**
+ * Graphite & Olive bottom sheet for the building panel on phones (DESIGN.md §11): peek, half and full states.
+ * Drag the grip or the header to move it (transform only), release to snap; press the grip to cycle; drag below
+ * peek to close. On wider screens the same panel is a floating card and this does nothing.
+ */
+function mountInfoSheet(info:HTMLElement){
+  const phone=matchMedia('(max-width: 767.98px)');
+  const order=['peek','half','full'];
+  const offsetOf=(state:string)=>{const height=info.offsetHeight;return state==='full'?0:state==='half'?height*.5:Math.max(0,height-148);};
+  let start:{y:number;base:number;id:number}|null=null,moved=false;
+  const down=(event:PointerEvent)=>{
+    const target=event.target as HTMLElement;
+    if(!phone.matches||!target.closest('.info-grip,.info-head')||target.closest('.info-head-actions'))return;
+    start={y:event.clientY,base:offsetOf(info.dataset.sheet||'half'),id:event.pointerId};moved=false;info.dataset.dragging='true';
+  };
+  const move=(event:PointerEvent)=>{if(!start||event.pointerId!==start.id)return;const dy=event.clientY-start.y;if(Math.abs(dy)>4)moved=true;info.style.setProperty('--sheet-drag',`${Math.max(-start.base,dy)}px`);};
+  const up=(event:PointerEvent)=>{
+    if(!start||event.pointerId!==start.id)return;
+    const position=start.base+Math.max(-start.base,event.clientY-start.y);start=null;delete info.dataset.dragging;info.style.removeProperty('--sheet-drag');
+    if(!moved)return;
+    if(position>offsetOf('peek')+64){info.querySelector<HTMLButtonElement>('.info-close')?.click();return;}
+    info.dataset.sheet=order.reduce((best,state)=>Math.abs(offsetOf(state)-position)<Math.abs(offsetOf(best)-position)?state:best,'half');
+    info.dataset.minimized=String(info.dataset.sheet==='peek');
+    window.setTimeout(()=>{moved=false;},0);
+  };
+  const click=(event:MouseEvent)=>{
+    if(!(event.target as HTMLElement).closest('.info-grip'))return;
+    if(moved){event.preventDefault();return;}
+    const next=order[(order.indexOf(info.dataset.sheet||'half')+1)%order.length];info.dataset.sheet=next;info.dataset.minimized=String(next==='peek');
+  };
+  info.addEventListener('pointerdown',down);window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);info.addEventListener('click',click);
+  return()=>{info.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);info.removeEventListener('click',click);};
+}

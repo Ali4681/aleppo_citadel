@@ -1,0 +1,237 @@
+{
+  "title": "From Metric Image Archives to Point Cloud Reconstruction: Case Study of the Great Mosque of Aleppo in Syria",
+  "authors": "P. Grussenmeyer, O. Al Khalil",
+  "year": 2017,
+  "doi": "10.5194/isprs-archives-XLII-2-W5-295-2017",
+  "license": "CC BY 4.0, as printed on the supplied paper. Source image credits remain with their authors.",
+  "source_sha256": "98ad04caf63f48a6ed7d48f36e3ab4d51548c4f29ab2d2561a20ba453a6b7c58",
+  "pages": [
+    {
+      "page": 1,
+      "image": "page-01.webp",
+      "text": "FROM METRIC IMAGE ARCHIVES TO POINT CLOUD RECONSTRUCTION: \nCASE STUDY OF THE GREAT MOSQUE OF ALEPPO IN SYRIA  \nP. Grussenmeyer a, O. Al Khalil b\na Photogrammetry and Geomatics Group, ICube Laboratory UMR 7357, INSA Strasbourg, France – \npierre.grussenmeyer@insa-strasbourg.fr \nb Department of Topography, Faculty of Civil Engineering, Tishreen  University, Lattaquié, Syria \nomar_80@hotmail.com \nCommission II \nKEY WORDS: Image Archives, Metric, Documentation, Photogrammetry, Structure from Motion, Point Clouds \nABSTRACT: \nThe paper presents photogrammetric archives from Aleppo (Syria), collected between 1999 and 2002 by the Committee for \nmaintenance and restoration of the Great Mosque in partnership with the Engineering Unit of the University of Aleppo. During that \nperiod, terrestrial photogrammetric data and geodetic surveys of the Great Omayyad mosque were recorded for documentation \npurposes and geotechnical studies. During the recent war in Syria, the Mosque has unfortunately been seriously damaged and its \nminaret has been completely destroyed. The paper presents a summary of the documentation available from the past projects as well \nas solutions of 3D reconstruction based on the processing of the photogrammetric archives with the latest 3D image-based \ntechniques.  \n1.\nINTRODUCTION\nThe paper presents photogrammetric archives recorded in 1999 \nand 2000 by the Czech company Geodézie CS for the \nCommittee for maintenance and restoration of the Great \nMosque of Aleppo, in partnership with the Engineering Unit of \nthe University of Aleppo (Grussenmeyer, 2016). This company \ncarried out a series of topographical and photogrammetric work \nfor the documentation of the Great Mosque of Aleppo and for \ngeotechnical studies. The aim was to provide topographical \nmaps and elevations including the planimetry and altimetry \ndetails of the four outer walls, the outer west and north walls, \nthe two east and south entrances, and the dome of the Great \nMosque. 3D vector models of each structure were delivered. \nComplementary metric photos have been recorded in 2001 by \nmaster students from INSA Strasbourg for the monitoring of the \nstructure of the minaret. \nThose images are today valuable archives as the Mosque has \nunfortunately been seriously damaged during the recent conflict. \nThe paper will present a summary of the documentation \navailable from the past projects as well as solutions of 3D \nreconstruction based on the processing of point clouds from the \nphotogrammetric archives with the latest 3D image-based \ntechniques.  \n2.\nHISTORY OF THE GREAT MOSQUE OF ALEPPO\nThe Great Mosque or Umayyad Mosque of Aleppo, was built \non the site of a former Roman temple and Byzantine cathedral \nbuilt by St. Helen (Mother of Constantine the Great). The \nmosque was founded by the Umayyad Caliph al Walid \nin 715 and completed by his successor Caliph Suleiman. \nThe Great Mosque of Aleppo is the largest and one of the \noldest mosques in the city of Aleppo (Syria). It is located in al-\nJalloum district of the Ancient City of Aleppo, a World \nHeritage Site, near the entrance to al-Madina Souq. The Mosque \nwas built at the beginning of the 8th Century but the recent \nbuildings date from the 11th and 14th centuries.  \nHeavy fighting during the Syrian war have ruined the holy site. \nIn fact, the Mosque has suffered extensive damage during \nmonths of war, with antique furnishings and intricately sculpted \ncolonnades affected. The famous minaret, where the Muslim \ncall to prayer sounded for 900 years, has been toppled and \nshattered (Figure 1). \nFigure 1. Great Mosque of Aleppo (before and after the war). \nThe minaret has been destroyed in 2013. \n3.\nEXISTING DOCUMENTATION\nIn 1999, the Head of the Committee for maintenance and \nrestoration of the Great Omayyad Mosque in Aleppo published \nthe technical terms for the project of documentation of the \nMosque by photogrammetric measurements. The object of the \nproject was to document the Mosque by photogrammetric \ntechniques in view of knowing the situation of the Mosque and \nthe architectural, ornamental and building details, as well as \nstructural and general aspects of deterioration including cracks, \ndistortions, etc. \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n295\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 2,
+      "image": "page-02.webp",
+      "text": " \n3.1 Technical terms of the documentation \nThe required works were divided in several parts: \n1. \nTopographic plans, including planimetric  and elevation \ndetails (contour lines), with basic scales of 1/10  to 1/50, \ninterval of contour lines of (2-5) cm and cross-sections for \neach of the following elements. Several plans have been \ndelivered: \n- \nThe four exterior walls of the minaret with scale 1/50; \n- \nThe north and west exterior walls of the Mosque with \nscale 1/50; \n- \nThe four interior walls looking over the inner court \nwith scale 1/50; \n- \nThe two east and south entrances with scale 1/25; \n- \nHorizontal and vertical plans and cross-sections of \ncourt elements (big and small ablution fountains) with \nscale 1/20; \n- \nHorizontal and vertical plans and cross-sections of \nprayer’s hall elements (Chair, Balcony, Grave and \nMihrab) with a scale of 1/20; \n- \nPlans and cross-sections of ornamental elements \n(wooden, metallic and stone decorations, paintings \nand writings, scale 1/10 -1/20; \n2. \n3D vector models for each element (DXF format) obtained \nfrom photo-pairs by stereoscopic restitution or through \nmulti-image photogrammetry; \n3. \nRectified images and photoplans of the corresponding \ntopographic plans for the inner court with scale 1/50; \n4. \nTopographic plans, including planimetric and elevation \ndetails for the Copula and modules of vaults of prayer’s \nhall and the three corridors showing contour lines, \ndistortions, dimensions of plan elements, heights and \nparameters, with a scale 1/25. \n \nA set of geodetic points around and inside the Mosque has been \nprovided to the Committee by the contractor in order to \nguaranty the accurate referencing of the project.  \nThe contractor was asked to carry out metric calibrated cameras \nfor the recording and to provide calibration certificates.  \nThe following accuracy was required for all the produced plans: \n- \nIf M is the denominator of the scale, then the required \naccuracy had to be (0.3mm *M); \n- \nIf d is the contour interval, the required accuracy had \nto be (1/3*d). \nFour control points were required in the specifications for each \ncouple of adjacent photographs. \nThe scale of the photos was asked to be approx. 1/4 of the scale \nof the plans to be produced. The ratio-base (B/D) was to be \nwithin (0.6 -1.4) except in cases where conditions do not allow \nthat. For stereo-pairs, 60% of overlap was mandatory. The \nscanning accuracy of analogues images was asked to be not less \nthan 600 dpi for magnified positives and not less than 1000 dpi \nfor the scanning of original negatives. \nThe contractor delivered also both paper copies and digital files \n(DXF format) for topographic plans and BMP format for photo-\nplans. \n \n3.2 Technical report \nThe photogrammetric documentation of the Great Mosque was \nproduced by the company Geodézie CS (Czech republic) in \n1999 and 2000. We remind the reader that in 1999 only a few \ndigital cameras with low resolution were available. The use of \ncameras in architectural photogrammetry was for a long time \ndetermined by the setup of expensive and specialised equipment \ncalled metric cameras.  \nDepending on the restrictions due to the photogrammetric \nreconstruction process in former times, only metric cameras \nwith known and constant parameters of interior orientation \ncould be used. The images had to fulfil special cases for the \nimage acquisition (e.g. stereo normal case) (Grussenmeyer et \nal., 2002). \n \nThe following cameras were used in Aleppo: \na) Film-based cameras: \n- Zeiss UMK 10/1318 (13 cm x 18cm, 100mm lens), Figure 3; \n- RolleiMetric 6006 (6cm x 6cm with a 5 mm grid (reseau \ncrosses) of 11x11 crosses, 40 mm lens), Figure 4; \n- Nikon F60 (24mm x 36 mm, 28-80mm zoom lens) \nb) Digital camera Olympus 2000 (1600 x 1200 pixels) \n \nThe camera calibration protocols for the Zeiss and Rolleimetric \ncameras were provided. \n \n \n \nFigure 2. Views from the top of the minaret towards the inner \ncourt of the Mosque and the citadel of Aleppo (Photos from P. \nGrussenmeyer, April 2000). \n \n \n \n \nFigure 3. Zeiss UMK 10/1318 stereopair (top) and zoom on a \nFiducial mark (red frame) \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n296\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 3,
+      "image": "page-03.webp",
+      "text": " \n \nFigure 4. Rollei 6006 image with reseau crosses. The crosses \nwere used both to check the deformation of the film and as \nfiducial marks \n \nA Photoscan TD photogrammetric scanner from Intergraph was \nused to accurately digitize the black and white or colour slides \nfrom the film-based cameras at a resolution of 21 microns. \n \nFigure 5 presents an overview of the photogrammetric \nworkflows for image acquisition and image processing in \narchitectural photogrammetry in use two decades ago \n(Grussenmeyer et al., 2002). The classical photographic \ncameras have their advantages in the unsurpassed quality of the \nfilm material and resolution and in the well-known acquisition \ntechnique. The process of analytical photogrammetry makes \nbenefit of the knowledge and rich experiences of the human \noperator. On the other hand the pure digital data flow had not \nimage acquisition devices comparable to film based cameras in \n1999.  \n \n \nFigure 5. Image acquisition and image processing systems in \narchitectural photogrammetry (Grussenmeyer et al., 2002). \n \n \nThe photogrammetric measurements of the Great Mosque were \ncarried out by different techniques such as single image \nphotogrammetry, \nstereophotogrammetry \nand \nanalytical \nresection \nphotogrammetry \n(called \ntoday \nmulti-image \nphotogrammetry). \nThe DVP system (Digital Video Plotter, Figure 6) was used for \nthe stereophotogrammetry (Boulianne et al., 1994). The \nRolleimetric CDW (Close Range Digital Workstation) was used \nto process 3D points from an array of at least 3 photographs \ntaken from different positions, with no need to establish any \nelement of stereoscopy between them (Heritage et al., 1998). \n \n \nFigure 6. DVP (Digital Video Plotter) System \n \nAdditional images from the minaret of the Mosque have been \nrecorded in 2001 by Master Students from INSA Strasbourg \nduring training periods in Aleppo at the Engineering Unit of the \nUniversity of Aleppo. Those images (colour slides) have been \nrecorded with a Wild P32 metric camera (9cm x 6cm, 64mm \nfocal length). The P32 films have been digitized with the Kodak \nCD Photo system (Hanke K., 2000). \n \n \nFigure 7. Example of Wild P32 colour slide showing the \nminaret and the terrace on the top of the Mosque (2001). \n \n \n \nFigure 8. Map of the Mosque and its surroundings: the \ndimension of the inner court is about 80 m x 50 m \n \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n297\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 4,
+      "image": "page-04.webp",
+      "text": " \n \nFigure 9. Orthophoto of the inner court of the Aleppo Mosque \n \n \nFigure 10. Manual drawing of the mosaic of the inner court of \nthe Aleppo Mosque \n \n \n \n \nFigure 11. Example of stereo-restitution of the South-façade in \nthe inner court of the Aleppo Mosque \n \n \n \nFigure 12. Manual drawing of the fountain of the Aleppo \nMosque (see photo in Figure 4) \n \nA backup on a set of 16 CD-ROM of the whole project (images \nand deliverables) has been done in 2000, and fortunately all the \nCDs were still readable 15 years after. \n \n4. REPROCESSING OF THE ARCHIVES RECORDED \nIN 2000 WITH RECENT IMAGE-BASED TOOLS  \n4.1 Image-based techniques \nIn the previous section, we have presented an overview of the \ndocumentation available from the past project (2000). Most of \nthe techniques used in 1999 have changed to so-called image-\nbased techniques (Stylianidis et al., 2016).  \n \nIn this section, we investigate about such solutions of 3D \nreconstruction of the Mosque based on the processing of the \nphotogrammetric archives. We explore the possibilities of using \nthese archives to generate dense point clouds using \nPhotogrammetry \nand \nStructure \nfrom \nMotion \nmethods \n(Murtiyoso & Grussenmeyer, 2017). Several control points, \nbased on visible details of the monument, and recorded by total \nstation during the 1999 campaign, have been used for the \nexterior orientation of the images. Agisoft PhotoScan and \nPhotoModeler software packages have been used to orient the \nselected images and finally to generate dense point clouds of the \ninner part of the Mosque and the minaret (Figure 14).  First \nresults show that an accurate virtual reconstruction basd on the \narchives is possible with the current tools and for the virtual \nreconstruction of this historic site. \nIn the following part, we present the results obtained with \nPhotoScan (Agisoft). \n \n4.2 SFM processing with PhotoScan  \nIn this part, we are trying to take advantage of Structure from \nMotion (SfM) methodology available in PhotoScan to generate \ndense point clouds of the interior walls and the minaret of the \nGreat Mosque of Aleppo \n \nThe pipeline of the processing is the following: \n \nFigure 13. Processing stages of photogrammetric archives of the \ninner part of the Great Mosque of Aleppo \n \n1. \nSelection of appropriate images from the archives. \nRegarding to the inner walls of the mosque (the part treated \nin our research), it has been divided into: southern wall, \nnorthern wall, western wall and eastern wall. These walls \nare covered by 29 images that meet the 60% to 80% \nstereoscopic overlap. On the other hand, the minaret is \ncovered by 17 images, which meet stereoscopic overlap. In \nTable 1, we find details related to the images and control \ndata available for each wall and for the minaret of the \nmosque; \n \n \n \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n298\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 5,
+      "image": "page-05.webp",
+      "text": " \nFACADES > \nSouth \nNorth \nWest \nEast \nMinaret \nNumber of \nimages \n10 \n9 \n5 \n5 \n17 \nCamera used \nZeiss \nUMK \n10 \nZeiss \nUMK \n10 \nZeiss \nUMK \n10 \nZeiss \nUMK \n10 \nUMK 10 \nand  \nRollei \nScanning \nresolution \n14 µ \n21 µ \n21 µ \n21 µ \n14 µ, 21 µ \nImage size  \n100 \nMb \n100 \nMb \n45 \nMb \n45 \nMb \n45 to 100 \nMb \nOriginal Image \nformat \nBMP \nBMP \nBMP \nBMP \nBMP \nControl points \navailable \n40 \n52 \n22 \n36 \n74 \nTable 1. Original data available for the processing of the inner \npart of the Aleppo Mosque \n \n2. \nThe original BMP files have been converted to JPG format \nand the size of the files have therefore been reduced from \n100 Mb and 45 Mb to 7 Mb and 4.5 Mb respectively. \nAnother solution (probably better one) would have been to \nconvert the images into TIFF format; \n3. \nPose estimation (exterior orientation) of images using \ncontrol points; \n4. \nAccuracy analysis based on control and check points; \n5. \nAutomatic generation of dense point clouds from the \noriented images.  \n \n5. PHOTOSCAN RESULTS \n5.1 Exterior orientation \nAlthough Agisoft PhotoScan does not manipulate metric \ncameras (i.e. the fiducial marks are not measurable in \nPhotoScan) and therefore no rigorous internal orientation can be \nachieved, pre-calibrated interior orientation parameters can be \nfixed. To achieve the automatic interior orientation in \nPhotoScan, the focal length, pixel size and sensor size must be \ndefined. In our project, three cameras models were taken into \naccount according to these parameters. \nRelative and absolute orientations of the images that cover the \ninner part and the minaret were performed successfully (Figure \n14). Tie points automatically extracted by the software were \nused to achieve the relative orientation (Table 2). On the other \nhand, the absolute orientation was calculated using all available \ncontrol points. A priori accuracy of the control points was set to \n2 cm. These points were measured manually on the different \nimages. \n \n \n \nFigure 14. PhotoScan project showing the control points and the \noriented archive images (the camera positions displayed for the \nvertical part in the figure correspond to the minaret). \n \n \nTo assess the geometric accuracy of the orientation, all the \ncontrol points were recalculated as checkpoints. In the \nfollowing table, the results of the comparison of the coordinates \nfrom the reprojected control points are presented: \n \nFACADES > \nSouth \nNorth \nWest \nEast \nMinaret \nNumber of tie \npoints after \nrelative \norientation \n13000 \n4321 \n6078 \n3025 \n4986 \nNumber of \ncontrol points \nin the absolute \norientation \n40 \n52 \n22 \n36 \n74 \nX\nσ (cm) \n8.3 \n2.2 \n1.9 \n5.0 \n20 \nY\nσ (cm) \n3.4 \n4.5 \n0.9 \n2.8 \n26.5 \nZ\nσ (cm) \n6.4 \n1.7 \n1.00 \n2.3 \n32.2 \nTotal\nσ\n(cm) \n11.0 \n5.3 \n2.3 \n6.1 \n45.8 \nTable 2. Geometric accuracy based on the measurement of \nreprojected control points \n \nThe results for the North, West and East facades are good, \nalmost acceptable for the South facade. But the results for the \nminaret are not acceptable at this stage and need more \ninvestigations. \nWe should be able to improve the results by taking into account:  \n• \nA better selection of control points as the contrast in some \nparts of the images are low and should therefore be \navoided, as it may affect the manual measuring (with \nhigher residuals) of these points; \n• \nThe addition of more images for the minaret (Wild P32 \nimages from the 2001 campaign). The bad results for the \nminaret are probably due to a poor configuration (the \nstereo-pairs were initially planned for stereo-restitution \nonly). We can see in figure 14 a lack of oblique images for \nthe minaret. Hence, the efficiency of the SfM approach is \nreduced for that part of the object. \n \nThese results should be improved by revising the camera \ncalibration parameters and the interior orientation process, as \nPhotoScan is not able to manage fiducial poins. We plan to \nrecompute the project in PhotoModeler, as this software \npackage is able to manage fiducial points. \n \n5.2 Processing of dense point clouds \nDense point clouds, for the inner walls and the minaret were \nautomatically generated from oriented images with PhotoScan.  \n \n \n \n \n \n \n \n \nFigure 15. Dense point clouds of the Interior part of the Mosque \nFrom top to down: South, North, West, East walls. \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n299\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 6,
+      "image": "page-06.webp",
+      "text": "There are some holes in the resulted point clouds (Figure 15), \ndue to the poor quality of the black and white images (film \nscanned as described in §3.2) and insufficient overlap between \nsome images.  \nTo improve the final model and especially fill the holes, we \napplied the following method to complete the point clouds:    \n•\nWe first transformed existing CAD drawings from the\ninitial documentation into shapefiles, and export the\nresulted shapefiles into point clouds (LAS format, Figure\n16). This step was achieved with the ArcGIS software;\n•\nFinally, we merged all the point clouds in a unique point\ncloud (Figure 17) with CloudCompare.\nFigure 16. CAD drawings transformed into point clouds \nFigure 17. Example of model of the inner part of the Aleppo \nMosque issued from merging point clouds with CAD drawings \ntransformed into point clouds (Work in progress) \n6.\nDISCUSSION AND FUTURE WORKS\nThis project is a contribution to the CIPA Database for saving \nthe Heritage of Syria (Silver et al., 2016). Taking into account \ntwo decades of cultural heritage documentation projects \nmanaged by the first author, the photogrammetric archives of \nthe great Omayyad Mosque of Aleppo (Syria) can be considered \nas a reference. The aim of this documentation collected between \n1999 and 2001 by the Engineering Unit of the University of \nAleppo was to provide topographical maps and elevations, \nplanimetric and altimetric details of the walls and entrances, of \nthe dome and the minaret of the Great Mosque. The archives \nused in the Aleppo project can be considered as a valuable data \nsource required for 3D reconstruction of destroyed or damaged \nhistorical monuments. There are other interesting archives of \nthe Aleppo Mosque recorded by Prof. G. Fangi (Italy) who \nshowed very nice drawings in Fangi & Wasbeh (2013), and in \nFangi (2015 & 2016). \nToday the recording approaches have completely changed. The \naim of the documentation is to deliver dense points clouds \nobtained from photogrammetric recording (terrestrial and more \nand more drone based) and/or from terrestrial laser scanning \ntechniques. Terrestrial laser scanning techniques are today \nwidely used for recording large and complex objects, sites and \ncaves (Grussenmeyer et al., 2016). Dense point clouds \nprocessed from images are used as an alternative or \ncomplementary method to laser scanning.  \nIn the second part of this paper, we showed that archives images \ncan be considered as a valuable data source to process point \nclouds. Recent photogrammetry and SFM tools provide \nalternative low cost solutions to achieve such a point cloud \nbased reconstruction, despite the limited number of images \navailable for project recorded several decades ago. The \nreconstruction work of the Aleppo Great Mosque from the \narchives images is still in progress but the first results are very \npromising. Most of the images from past projects have been \nrecorded with “metric” cameras with fiducial marks. But only a \nfew recent software packages (such as PhotoModeler) are still \nable to take the fiducial marks into account in the \nphotogrammetric orientation process. We plan to reprocess the \nproject with this tool in order to improve the accuracy and \ninclude more images, especially for the minaret.  \nACKNOWLEDGEMENTS \nThe authors would like to thank Prof. Marwan Hamze (director \nof the Engineering Unit of the University of Aleppo) who \nmanaged the documentation project in 1999, and offered us the \npossibility to contribute. We thank also Dr. Marwan Al Heib \n(Ineris, France) who introduced the Photogrammetry and \nGeomatics Group from INSA Strasbourg to the Colleagues of \nthe University of Aleppo twenty years ago. \nREFERENCES \nBoulianne, M., Nolette, C., Gagnon, P.-A., Agnard, J.-P., 1994. \nDesign and implementation of new digital video plotter (DVP) \nfeatures. Proc. SPIE 2357, ISPRS Commission III Symposium: \nSpatial \nInformation \nfrom \nDigital \nPhotogrammetry \nand \nComputer Vision, 77 (August 17, 1994). \nFangi, G. and Wasbeh, W., 2013. The Destroyed Minaret of the \nUmmayad Mosque of Aleppo, the Survey of the Original State. \nEuropean Scientific Journal, December 2013, Special edition, \nVol. 4, pp. 403–409. \nFangi, G., 2015. Documentation of Some Cultural Heritage \nEmergencies \nin \nSyria \nin \nAugust \n2010 \nby \nSpherical \nPhotogrammetry. In: ISPRS Annals, Vol. II-5/w3, pp. 401–408. \nGrussenmeyer, P., Hanke, K ., Streilein, A., 2002. Architectural \nphotogrammetry. Chapter in « Digital Photogrammetry ». \nEdited by M. KASSER and Y. EGELS, Taylor & Francis, \nISBN: 0-7484-0945-9, pp. 300-339. \nGrussenmeyer, P., Landes, T., Doneus, M., Lerma, J.-L., 2016. \nBasics of Range-Based Modelling Techniques in Cultural \nHeritage \n(Chapter \npp. \n305-368). \nIn: \n3D \nRecording, \nDocumentation \nand \nManagement \nof \nCultural \nHeritage, \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n300\n",
+      "width": 1072,
+      "height": 1516
+    },
+    {
+      "page": 7,
+      "image": "page-07.webp",
+      "text": "Publisher: Whittles Publishing, Editors: Efstratios Stylianidis, \nFabio Remondino, 388 pages, ISBN 978-184995-168-5 \nGrussenmeyer, P., 2016. Abstract for the CIPA workshop on \nSaving the Heritage of Syria in the 10th ICAANE, 28th April, \nVienna, Austria. In: The Abstract Booklet, p. 271. \nHanke, K., 2000. The Photogrammetric contribution to \narchaeological documentation of prehistory. In: ISPRS \nArchives, Vol. XXXIII, B5, pp. 355-357. \nHeritage, G. L., Fuller, I. C., Charlton, M. E., Brewer, P. A. and \nPassmore, D. P., 1998. CDW photogrammetry of low relief \nfluvial features: accuracy and implications for reach-scale \nsediment budgeting. Earth Surf. Process. Landforms, 23: 1219–\n1233.  \nMurtiyoso, A. and Grussenmeyer, P., 2017. Documentation pf \nheritage buildings using close-range UAV images. In: The \nPhotogrammetric Record 32(159), under publication. \nSilver, M., Rinaudo, F., Morezzi, E., Quenda, F., and Moretti, \nM. L., 2016. The CIPA Database for saving the Heritage of\nSyria.  Int. Arch. Photogramm. Remote Sens. Spatial Inf. Sci.,\nXLI-B5, \n953-960, \ndoi:10.5194/isprs-archives-XLI-B5-953-\n2016, 2016.\nStylianidis, E., Georgopoulos, A., Remondino, F., 2016. Basics \nof Image-Based Modelling Techniques in Cultural Heritage \n(Chapter pp. 253-301). In: 3D Recording, Documentation and \nManagement \nof \nCultural \nHeritage, \nPublisher: \nWhittles \nPublishing, Editors: Efstratios Stylianidis, Fabio Remondino, \n388 pages, ISBN 978-184995-168-5. \nThe International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences, Volume XLII-2/W5, 2017 \n26th International CIPA Symposium 2017,  28 August–01 September  2017, Ottawa, Canada\nThis contribution has been peer-reviewed. \ndoi:10.5194/isprs-archives-XLII-2-W5-295-2017 | © Authors 2017. CC BY 4.0 License.\n301\n",
+      "width": 1072,
+      "height": 1516
+    }
+  ],
+  "images": [
+    {
+      "page": 1,
+      "index": 1,
+      "image": "figure-p1-1.jpeg",
+      "width": 763,
+      "height": 402,
+      "sha256": "a8554218e04ce1065219838b3b8902e4641304b5bcfde775550190f50600411d"
+    },
+    {
+      "page": 2,
+      "index": 1,
+      "image": "figure-p2-1.png",
+      "width": 692,
+      "height": 539,
+      "sha256": "a4c26affbe47eff92fb5067433f306f6af27963b93ae925fa4a4586f8f802342"
+    },
+    {
+      "page": 2,
+      "index": 2,
+      "image": "figure-p2-2.jpeg",
+      "width": 1280,
+      "height": 1000,
+      "sha256": "513edee7ba14c48dd50ff313d22d40e9faed375c3cf09033487ae2d7ebb8ec24"
+    },
+    {
+      "page": 2,
+      "index": 3,
+      "image": "figure-p2-3.png",
+      "width": 1149,
+      "height": 409,
+      "sha256": "4e283341bb903543dc63c99962f370b2efa45c36f596cd47490d0eb99aaeb71d"
+    },
+    {
+      "page": 2,
+      "index": 4,
+      "image": "figure-p2-4.png",
+      "width": 231,
+      "height": 197,
+      "sha256": "d89d4668ae715b40f40908bb91b7e0f78d8e8c8b7a9105e23483275128117f1d"
+    },
+    {
+      "page": 3,
+      "index": 1,
+      "image": "figure-p3-1.png",
+      "width": 670,
+      "height": 718,
+      "sha256": "a2c3dce2bed9ebfd5b31d7b0d05541d1ec84ff7c050aad59abd7dc7f9a3b1761"
+    },
+    {
+      "page": 3,
+      "index": 2,
+      "image": "figure-p3-2.png",
+      "width": 643,
+      "height": 421,
+      "sha256": "13e55f21a2cf1b8429abe367cce88b65484d626e8c9545468609210d628af08e"
+    },
+    {
+      "page": 3,
+      "index": 3,
+      "image": "figure-p3-3.png",
+      "width": 362,
+      "height": 139,
+      "sha256": "70d605034ab5653ac7b0bf9fa690b45987f4fe252b79b8cbb0b3a0ccb4f63dc7"
+    },
+    {
+      "page": 3,
+      "index": 4,
+      "image": "figure-p3-4.png",
+      "width": 971,
+      "height": 712,
+      "sha256": "87aada9c9755774dcf431bae487b94d6bb94d1c87663ed96e07c4540850992d6"
+    },
+    {
+      "page": 3,
+      "index": 5,
+      "image": "figure-p3-5.png",
+      "width": 837,
+      "height": 698,
+      "sha256": "61f06540a32f78941a5a778789733329171477ed3587fdc90f07b9cfb352b460"
+    },
+    {
+      "page": 4,
+      "index": 1,
+      "image": "figure-p4-1.png",
+      "width": 844,
+      "height": 575,
+      "sha256": "946d2bb67b3ae0b4371e5b4da8890591b20e9435d16f40fe634e758da0241dd5"
+    },
+    {
+      "page": 4,
+      "index": 2,
+      "image": "figure-p4-2.png",
+      "width": 829,
+      "height": 590,
+      "sha256": "881ed51f8801b50c6f2304c42bf7b239b93f4068557e1b1a12bc5ecea430827b"
+    },
+    {
+      "page": 4,
+      "index": 3,
+      "image": "figure-p4-3.png",
+      "width": 1024,
+      "height": 154,
+      "sha256": "5e31e29b9abcb2771d05e0b633789ff6e839b8ba998665b4e6f7959e985b35f4"
+    },
+    {
+      "page": 4,
+      "index": 4,
+      "image": "figure-p4-4.png",
+      "width": 573,
+      "height": 560,
+      "sha256": "477917571061673cee1ebe16d71e5eb70ba84c6c22a26afa328a23eccf1685a1"
+    },
+    {
+      "page": 4,
+      "index": 5,
+      "image": "figure-p4-5.png",
+      "width": 397,
+      "height": 203,
+      "sha256": "87e8c235e248b72ec6cee8f863dad85420048032013b7e491553c98e0bdbdf92"
+    },
+    {
+      "page": 5,
+      "index": 1,
+      "image": "figure-p5-1.jpeg",
+      "width": 709,
+      "height": 436,
+      "sha256": "7cf923bc7b12f488582cdbd43e3a1d6fa2575ff46bec32e77a64b73901ba9620"
+    },
+    {
+      "page": 5,
+      "index": 2,
+      "image": "figure-p5-2.jpeg",
+      "width": 710,
+      "height": 122,
+      "sha256": "4a949abc5049dcee3c630e3c13486157e532163e880c2865d14138ef5d4da8cb"
+    },
+    {
+      "page": 5,
+      "index": 3,
+      "image": "figure-p5-3.jpeg",
+      "width": 900,
+      "height": 156,
+      "sha256": "c817c3964dca3af5ea33ed4a536aa2b4da748e5b7aac03cd71c54d9add2dd022"
+    },
+    {
+      "page": 5,
+      "index": 4,
+      "image": "figure-p5-4.jpeg",
+      "width": 641,
+      "height": 158,
+      "sha256": "d7ac0fc395db66f6509275d3b3155ad886e53f869c8a2c81bca7e5c530aa74ad"
+    },
+    {
+      "page": 5,
+      "index": 5,
+      "image": "figure-p5-5.jpeg",
+      "width": 641,
+      "height": 145,
+      "sha256": "dcba846a30570d02d4bbcc1d471bece78009bc10b0706af0345a1a4cd957f27e"
+    },
+    {
+      "page": 6,
+      "index": 1,
+      "image": "figure-p6-1.png",
+      "width": 718,
+      "height": 603,
+      "sha256": "e924bd8dfb6464bb088a095b90249b43125c0ae4aafde5310b14892cccc189c2"
+    },
+    {
+      "page": 6,
+      "index": 2,
+      "image": "figure-p6-2.png",
+      "width": 734,
+      "height": 495,
+      "sha256": "2bea73b35c6e2876d547a7e56b5da1feb8a7fd487ac726cf5d9cbcac9aeb2a48"
+    }
+  ]
+}

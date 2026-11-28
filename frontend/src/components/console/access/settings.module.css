@@ -1,0 +1,97 @@
+/* Hallmark · Settings page (Pattern 5) · tokens from src/app/tokens.css
+   Critique: sections read as title-and-sentence beside one padded card; rows are label + help against one control. */
+
+.page { gap: var(--space-6); max-inline-size: 1040px; }
+
+/* Section: intro column beside the card on wide screens, above it on narrow ones. */
+.section { display: grid; grid-template-columns: minmax(0, 264px) minmax(0, 1fr); gap: var(--space-6); align-items: start; padding-block-start: var(--space-6); border-block-start: 1px solid var(--color-border); }
+.section:first-of-type { padding-block-start: 0; border-block-start: 0; }
+.intro { display: grid; gap: var(--space-2); justify-items: start; }
+.intro h2 { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); color: var(--color-text); }
+.intro p { margin: 0; max-inline-size: 40ch; color: var(--color-text-muted); font-size: var(--text-14); line-height: var(--leading-14); }
+.count { font-variant-numeric: tabular-nums; }
+
+.card { min-inline-size: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); overflow: clip; }
+
+/* A settings row: what it is and why, then its one control. */
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-block-size: 64px; margin: 0; padding: var(--space-4) var(--space-5); }
+.row + .row { border-block-start: 1px solid var(--color-border); }
+.rowText { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.rowText > label, .rowText > dt { color: var(--color-text); font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); }
+.rowText > p { margin: 0; max-inline-size: 52ch; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.control { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+.select { inline-size: 240px; }
+.status { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 72px; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.status svg { inline-size: 16px; block-size: 16px; color: var(--color-success, var(--color-accent)); }
+
+/* Switch: a native checkbox (role=switch) drawn as a track and thumb; the thumb moves to the reading end when on. */
+.switch { position: relative; display: inline-grid; inline-size: 40px; block-size: 24px; flex: none; }
+.switch input { position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; cursor: pointer; }
+.switch input:disabled { cursor: progress; }
+.switch span { position: relative; border-radius: 999px; background: var(--color-border-strong); transition: background-color var(--dur-micro, 120ms) var(--ease-out); }
+.switch span::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--color-surface); box-shadow: 0 1px 2px oklch(0% 0 0 / 0.2); transition: transform var(--dur-micro, 120ms) var(--ease-out); }
+.switch input:checked + span { background: var(--color-accent); }
+.switch input:checked + span::after { transform: translateX(calc(16px * var(--start-x) * -1)); }
+.switch input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Neighbourhoods: a list with column labels, each row name-first with its two counts. */
+.areas { margin: 0; padding: 0; list-style: none; }
+.areasHead, .area { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 80px; align-items: center; gap: var(--space-3); padding-inline: var(--space-5); }
+.areasHead { padding-block: var(--space-2); border-block-end: 1px solid var(--color-border); background: var(--color-hover); color: var(--color-text-muted); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.areasHead > span:nth-child(2), .areasHead > span:nth-child(3) { text-align: end; }
+.area { min-block-size: 56px; padding-block: var(--space-2); border-block-end: 1px solid var(--color-border); transition: background-color var(--dur-micro, 120ms) var(--ease-out); }
+.area:hover { background: var(--color-hover); }
+.areaName { display: grid; gap: 2px; min-inline-size: 0; }
+.areaName > * { justify-self: start; max-inline-size: 100%; }
+.areaName strong { font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); color: var(--color-text); }
+.areaName > :not(strong) { color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metric { display: flex; justify-content: flex-end; align-items: baseline; gap: var(--space-1); font-variant-numeric: tabular-nums; font-size: var(--text-14); color: var(--color-text); }
+.metricLabel { display: none; color: var(--color-text-muted); font-size: var(--text-13); }
+.areaActions { display: flex; justify-content: flex-end; gap: var(--space-1); }
+
+.areaEditing { padding: var(--space-4) var(--space-5); border-block-end: 1px solid var(--color-border); background: var(--color-accent-tint); }
+.renameForm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: end; }
+.renameActions { display: flex; gap: var(--space-2); }
+
+.empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-5); text-align: center; }
+.empty svg { inline-size: 24px; block-size: 24px; color: var(--color-text-muted); }
+.empty strong { font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); }
+.empty p { margin: 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+
+.addForm { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5); background: var(--color-surface); }
+.addForm h3 { margin: 0; font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); color: var(--color-text); }
+.addFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; }
+.addButton { margin-block-start: calc(var(--leading-13) + var(--space-1)); }
+
+/* Security policy: read-only definition rows. */
+.policy { margin: 0; }
+.policy dd { margin: 0; flex: none; color: var(--color-text); font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); font-variant-numeric: tabular-nums; }
+.footNote { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-5); border-block-start: 1px solid var(--color-border); background: var(--color-hover); color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.footNote svg { flex: none; inline-size: 16px; block-size: 16px; margin-block-start: 1px; }
+
+@media (max-width: 899px) {
+  .section { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+}
+@media (max-width: 599px) {
+  .row { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-4); }
+  .policy .row { flex-direction: row; align-items: center; }
+  .control { justify-content: space-between; }
+  .select { inline-size: 100%; }
+  .control:has(.select) { flex-direction: column; align-items: stretch; }
+  .areasHead { display: none; }
+  .area { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name actions' 'metrics metrics'; padding-inline: var(--space-4); row-gap: var(--space-1); }
+  .areaName { grid-area: name; }
+  .areaActions { grid-area: actions; }
+  .metric { grid-row: 2; justify-content: flex-start; }
+  .metric:nth-of-type(1) { grid-column: 1; }
+  .metric:nth-of-type(2) { grid-column: 2; }
+  .metricLabel { display: inline; }
+  .areaEditing, .addForm { padding-inline: var(--space-4); }
+  .renameForm, .addFields { grid-template-columns: minmax(0, 1fr); }
+  .renameActions { justify-content: flex-end; }
+  .addButton { margin-block-start: 0; }
+  .footNote { padding-inline: var(--space-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch span, .switch span::after, .area { transition: none; }
+}

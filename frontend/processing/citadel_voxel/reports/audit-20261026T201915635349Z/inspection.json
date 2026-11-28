@@ -1,0 +1,923 @@
+{
+  "created_utc": "2026-10-26T20:19:23.380499+00:00",
+  "model": {
+    "file": "D:\\aleppo_map2\\public\\models\\aleppo-citadel.glb",
+    "sha256": "0bacf34670d058d4f7c61b5aa35538def292adf33dcb5b50bcf144a127891f2a",
+    "bytes": 2889200,
+    "asset": {
+      "generator": "Khronos glTF Blender I/O v5.2.41",
+      "version": "2.0"
+    },
+    "asset_extras": null,
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Cube"
+      },
+      {
+        "mesh": 1,
+        "name": "_gltfNode_0"
+      },
+      {
+        "mesh": 2,
+        "name": "_gltfNode_1"
+      },
+      {
+        "children": [
+          1,
+          2
+        ],
+        "name": "GLTF Converted Scene",
+        "rotation": [
+          -0.70710688829422,
+          0,
+          0,
+          0.7071066498756409
+        ]
+      }
+    ],
+    "extensions_used": [],
+    "world_bounds_source_units": [
+      [
+        -340.5719909667969,
+        -121.23900299347643,
+        -340.57201635668395
+      ],
+      [
+        340.572021484375,
+        7.311186393111689,
+        340.5720028671374
+      ]
+    ],
+    "world_extents_source_units": [
+      681.1440124511719,
+      128.55018938658813,
+      681.1440192238214
+    ],
+    "bounds_center_source_units": [
+      1.52587890625e-05,
+      -56.963908300182375,
+      -6.744773259015346e-06
+    ],
+    "mesh_count": 3,
+    "triangle_count": 78613,
+    "meshes": [
+      {
+        "name": "Cube",
+        "raw": {
+          "vertices": 24,
+          "triangles": 12,
+          "degenerate_triangles": 0,
+          "duplicate_triangles": 0,
+          "boundary_edges": 24,
+          "nonmanifold_edges": 0,
+          "watertight": false,
+          "winding_consistent": true,
+          "connected_face_components": 6
+        },
+        "after_position_weld": {
+          "vertices": 8,
+          "triangles": 12,
+          "degenerate_triangles": 0,
+          "duplicate_triangles": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "watertight": true,
+          "winding_consistent": true,
+          "connected_face_components": 1
+        },
+        "local_bounds": [
+          [
+            -1.0,
+            -1.0,
+            -1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ],
+        "visual_kind": "texture",
+        "has_vertex_colors": false,
+        "has_uv": true,
+        "material_name": "Material"
+      },
+      {
+        "name": "Mesh_0",
+        "raw": {
+          "vertices": 67606,
+          "triangles": 64715,
+          "degenerate_triangles": 1406,
+          "duplicate_triangles": 0,
+          "boundary_edges": 55485,
+          "nonmanifold_edges": 0,
+          "watertight": false,
+          "winding_consistent": false,
+          "connected_face_components": 8166
+        },
+        "after_position_weld": {
+          "vertices": 35305,
+          "triangles": 64715,
+          "degenerate_triangles": 1406,
+          "duplicate_triangles": 704,
+          "boundary_edges": 7452,
+          "nonmanifold_edges": 1488,
+          "watertight": false,
+          "winding_consistent": false,
+          "connected_face_components": 2131
+        },
+        "local_bounds": [
+          [
+            -340.5719909667969,
+            -340.5719909667969,
+            -121.23899841308594
+          ],
+          [
+            340.572021484375,
+            340.572021484375,
+            7.311183929443359
+          ]
+        ],
+        "visual_kind": null,
+        "has_vertex_colors": false,
+        "has_uv": false,
+        "material_name": null
+      },
+      {
+        "name": "Mesh_1",
+        "raw": {
+          "vertices": 16809,
+          "triangles": 13886,
+          "degenerate_triangles": 200,
+          "duplicate_triangles": 0,
+          "boundary_edges": 14344,
+          "nonmanifold_edges": 0,
+          "watertight": false,
+          "winding_consistent": false,
+          "connected_face_components": 2833
+        },
+        "after_position_weld": {
+          "vertices": 9126,
+          "triangles": 13886,
+          "degenerate_triangles": 200,
+          "duplicate_triangles": 24,
+          "boundary_edges": 4794,
+          "nonmanifold_edges": 404,
+          "watertight": false,
+          "winding_consistent": false,
+          "connected_face_components": 464
+        },
+        "local_bounds": [
+          [
+            -37.46946334838867,
+            -45.57658767700195,
+            -27.420551300048828
+          ],
+          [
+            72.35089874267578,
+            33.7692985534668,
+            5.0004425048828125
+          ]
+        ],
+        "visual_kind": null,
+        "has_vertex_colors": false,
+        "has_uv": false,
+        "material_name": null
+      }
+    ],
+    "instances": [
+      {
+        "node": "_gltfNode_1",
+        "geometry": "Mesh_1",
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -3.37174793862971e-07,
+            0.999999999999943,
+            0.0
+          ],
+          [
+            0.0,
+            -0.999999999999943,
+            -3.37174793862971e-07,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "world_bounds": [
+          [
+            -37.46946334838867,
+            -27.420541224581726,
+            -33.76929961513084
+          ],
+          [
+            72.35089874267578,
+            5.000451332742551,
+            45.57659210491476
+          ]
+        ],
+        "world_extents": [
+          109.82036209106445,
+          32.420992557324276,
+          79.3458917200456
+        ]
+      },
+      {
+        "node": "_gltfNode_0",
+        "geometry": "Mesh_0",
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -3.37174793862971e-07,
+            0.999999999999943,
+            0.0
+          ],
+          [
+            0.0,
+            -0.999999999999943,
+            -3.37174793862971e-07,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "world_bounds": [
+          [
+            -340.5719909667969,
+            -121.23900299347643,
+            -340.57201635668395
+          ],
+          [
+            340.572021484375,
+            7.311186393111689,
+            340.5720028671374
+          ]
+        ],
+        "world_extents": [
+          681.1440124511719,
+          128.55018938658813,
+          681.1440192238214
+        ]
+      },
+      {
+        "node": "Cube",
+        "geometry": "Cube",
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "world_bounds": [
+          [
+            -1.0,
+            -1.0,
+            -1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ],
+        "world_extents": [
+          2.0,
+          2.0,
+          2.0
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.800000011920929,
+            0.800000011920929,
+            0.800000011920929,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.5
+        }
+      }
+    ],
+    "image_count": 0,
+    "texture_count": 0,
+    "source_unit_to_metre_verified": false,
+    "geographic_registration_verified": false,
+    "note": "Bounds are file-space values, not independently verified metres. Negative coordinates alone do not establish an inverted model."
+  },
+  "gis_sources": {
+    "01_OsmQuery_Point.geojson": {
+      "features": 210,
+      "crs": "EPSG:4326",
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "contact:facebook",
+        "official_name",
+        "denomination",
+        "noexit",
+        "bicycle_parking",
+        "crossing",
+        "name:tr",
+        "operator",
+        "leisure",
+        "castle_type",
+        "natural",
+        "website",
+        "phone",
+        "office",
+        "email",
+        "addr:postcode",
+        "addr:housenumber",
+        "archaeological_site",
+        "tourism",
+        "place",
+        "shelter",
+        "public_transport",
+        "highway",
+        "bus",
+        "building",
+        "addr:street",
+        "addr:country",
+        "religion",
+        "name:ar1",
+        "alt_name",
+        "name:ru",
+        "name:fr",
+        "name:de",
+        "historic",
+        "wikipedia",
+        "wikimedia_commons",
+        "wikidata",
+        "name:en",
+        "name:ar",
+        "name",
+        "amenity",
+        "geometry"
+      ],
+      "geometry_types": {
+        "Point": 210
+      },
+      "bounds_lonlat": [
+        37.138618,
+        36.190528,
+        37.176307,
+        36.206292
+      ]
+    },
+    "02_OsmQuery_LineString.geojson": {
+      "features": 860,
+      "crs": "EPSG:4326",
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "footway",
+        "barrier",
+        "natural",
+        "name:ru",
+        "is_in",
+        "intermittent",
+        "service",
+        "tunnel",
+        "layer",
+        "bridge",
+        "covered",
+        "alt_name:tr",
+        "surface",
+        "maxspeed",
+        "lanes",
+        "junction",
+        "waterway",
+        "boat",
+        "name:ar1",
+        "name:fr",
+        "oneway",
+        "name:en",
+        "name:ar",
+        "name",
+        "highway",
+        "alt_name",
+        "geometry"
+      ],
+      "geometry_types": {
+        "LineString": 860
+      },
+      "bounds_lonlat": [
+        37.01043,
+        35.962268,
+        37.289641,
+        36.405815
+      ]
+    },
+    "03_OsmQuery_MultiPolygon.geojson": {
+      "features": 16105,
+      "crs": "EPSG:4326",
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "garden:type",
+        "ruins",
+        "level",
+        "roof:colour",
+        "name:pl",
+        "name:ms",
+        "name:ml",
+        "name:ja",
+        "name:it",
+        "name:hy",
+        "name:fa",
+        "name:eu",
+        "name:bg",
+        "name:az",
+        "name:arc",
+        "layer",
+        "ele",
+        "website",
+        "rooms",
+        "phone",
+        "payment:cash",
+        "opening_hours",
+        "internet_access:fee",
+        "email",
+        "contact:instagram",
+        "contact:facebook",
+        "bar",
+        "air_conditioning",
+        "healthcare",
+        "natural",
+        "tower:type",
+        "man_made",
+        "building:colour",
+        "name:he",
+        "tourism",
+        "internet_access",
+        "destroyed:building",
+        "name:ku",
+        "leisure",
+        "name:zh",
+        "name:pt",
+        "name:nl",
+        "name:es",
+        "name:ca",
+        "material",
+        "height",
+        "elevation",
+        "colour",
+        "razed:building",
+        "historic",
+        "description",
+        "highway",
+        "landuse",
+        "barrier",
+        "destroyed",
+        "wikimedia_commons",
+        "building:levels",
+        "wikipedia",
+        "wikidata",
+        "type",
+        "religion",
+        "name:tr",
+        "name:ru",
+        "name:fr",
+        "name:en",
+        "name:de",
+        "name:cs",
+        "name:ar1",
+        "name:ar",
+        "name",
+        "denomination",
+        "building",
+        "amenity",
+        "alt_name:fr",
+        "alt_name:en",
+        "alt_name:cs",
+        "alt_name",
+        "addr:street",
+        "addr:city",
+        "geometry"
+      ],
+      "geometry_types": {
+        "MultiPolygon": 16105
+      },
+      "bounds_lonlat": [
+        37.143362,
+        36.187,
+        37.176666,
+        36.206332
+      ]
+    },
+    "04_building_MultiPolygon.geojson": {
+      "features": 16105,
+      "crs": "EPSG:4326",
+      "fields": [
+        "fid",
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "garden:type",
+        "ruins",
+        "level",
+        "roof:colour",
+        "name:pl",
+        "name:ms",
+        "name:ml",
+        "name:ja",
+        "name:it",
+        "name:hy",
+        "name:fa",
+        "name:eu",
+        "name:bg",
+        "name:az",
+        "name:arc",
+        "layer",
+        "ele",
+        "website",
+        "rooms",
+        "phone",
+        "payment:cash",
+        "opening_hours",
+        "internet_access:fee",
+        "email",
+        "contact:instagram",
+        "contact:facebook",
+        "bar",
+        "air_conditioning",
+        "healthcare",
+        "natural",
+        "tower:type",
+        "man_made",
+        "building:colour",
+        "name:he",
+        "tourism",
+        "internet_access",
+        "destroyed:building",
+        "name:ku",
+        "leisure",
+        "name:zh",
+        "name:pt",
+        "name:nl",
+        "name:es",
+        "name:ca",
+        "material",
+        "height",
+        "elevation",
+        "colour",
+        "razed:building",
+        "historic",
+        "description",
+        "highway",
+        "landuse",
+        "barrier",
+        "destroyed",
+        "wikimedia_commons",
+        "building:levels",
+        "wikipedia",
+        "wikidata",
+        "type",
+        "religion",
+        "name:tr",
+        "name:ru",
+        "name:fr",
+        "name:en",
+        "name:de",
+        "name:cs",
+        "name:ar1",
+        "name:ar",
+        "name",
+        "denomination",
+        "building",
+        "amenity",
+        "alt_name:fr",
+        "alt_name:en",
+        "alt_name:cs",
+        "alt_name",
+        "addr:street",
+        "addr:city",
+        "geometry"
+      ],
+      "geometry_types": {
+        "MultiPolygon": 16105
+      },
+      "bounds_lonlat": [
+        37.143362,
+        36.187,
+        37.176666,
+        36.206332
+      ]
+    }
+  },
+  "gis_controls": {
+    "w172282701": {
+      "source_file": "02_OsmQuery_LineString.geojson",
+      "geometry_type": "LineString",
+      "bounds_projected": [
+        334717.0375348573,
+        4007455.7949979985,
+        334743.4687772334,
+        4007516.774475313
+      ],
+      "extent_projected_metres": [
+        26.431242376100272,
+        60.97947731427848
+      ],
+      "area_square_metres": null,
+      "length_metres": 66.47792823431399,
+      "centroid_projected": [
+        334730.5937309939,
+        4007486.1375584807
+      ],
+      "centroid_lonlat": [
+        37.16176131688594,
+        36.19809173202212
+      ],
+      "source_height_tag": null
+    },
+    "w172282698": {
+      "source_file": "04_building_MultiPolygon.geojson",
+      "geometry_type": "MultiPolygon",
+      "bounds_projected": [
+        334690.0805346141,
+        4007534.7406882504,
+        334987.5317951188,
+        4007702.3066327902
+      ],
+      "extent_projected_metres": [
+        297.45126050472027,
+        167.56594453984872
+      ],
+      "area_square_metres": 38242.68545723171,
+      "length_metres": 816.5963050214857,
+      "centroid_projected": [
+        334836.0269174506,
+        4007620.103756
+      ],
+      "centroid_lonlat": [
+        37.16290526027155,
+        36.19931690302083
+      ],
+      "source_height_tag": "20"
+    },
+    "w219387102": {
+      "source_file": "04_building_MultiPolygon.geojson",
+      "geometry_type": "MultiPolygon",
+      "bounds_projected": [
+        334730.6365979152,
+        4007510.8526191935,
+        334768.6022335008,
+        4007556.748825059
+      ],
+      "extent_projected_metres": [
+        37.96563558559865,
+        45.89620586531237
+      ],
+      "area_square_metres": 1093.0189716145524,
+      "length_metres": 131.22727005089683,
+      "centroid_projected": [
+        334750.11325468926,
+        4007534.2743113167
+      ],
+      "centroid_lonlat": [
+        37.16196818311266,
+        36.19852882565784
+      ],
+      "source_height_tag": "20"
+    },
+    "w311591335": {
+      "source_file": "04_building_MultiPolygon.geojson",
+      "geometry_type": "MultiPolygon",
+      "bounds_projected": [
+        334631.6772432267,
+        4007491.869357727,
+        335044.2100411829,
+        4007770.4030402307
+      ],
+      "extent_projected_metres": [
+        412.5327979561989,
+        278.5336825037375
+      ],
+      "area_square_metres": 90329.4266710013,
+      "length_metres": 1107.389707857725,
+      "centroid_projected": [
+        334833.4480509378,
+        4007630.4205664294
+      ],
+      "centroid_lonlat": [
+        37.162874416412485,
+        36.199409427556574
+      ],
+      "source_height_tag": null
+    },
+    "w315851701": {
+      "source_file": "04_building_MultiPolygon.geojson",
+      "geometry_type": "MultiPolygon",
+      "bounds_projected": [
+        334721.52324803825,
+        4007473.4938874594,
+        334735.3098145557,
+        4007485.606176019
+      ],
+      "extent_projected_metres": [
+        13.78656651743222,
+        12.112288559786975
+      ],
+      "area_square_metres": 88.01504718976692,
+      "length_metres": 38.32985264171191,
+      "centroid_projected": [
+        334728.40936914727,
+        4007479.5496701314
+      ],
+      "centroid_lonlat": [
+        37.16173842044345,
+        36.19803199552492
+      ],
+      "source_height_tag": "20"
+    }
+  },
+  "city": {
+    "1": {
+      "crs": "EPSG:32637",
+      "origin": [
+        334600.0,
+        4007464.0
+      ],
+      "grid_origin": [
+        0,
+        0,
+        0
+      ],
+      "voxel_size": 1.0,
+      "processed_buildings": 16016,
+      "columns": 1318159,
+      "voxels": 7984607,
+      "ground": "Flat z=0; no terrain elevation source",
+      "raster_policy": "Cell-centre coverage, holes preserved; ceil(height/size) vertical voxels; subvoxel footprints reported explicitly. Counts include per-building overlap.",
+      "browser_chunks": 126
+    },
+    "2": {
+      "crs": "EPSG:32637",
+      "origin": [
+        334600,
+        4007464
+      ],
+      "grid_origin": [
+        0,
+        0,
+        0
+      ],
+      "voxel_size": 2,
+      "processed_buildings": 16016,
+      "columns": 329511,
+      "voxels": 998056,
+      "ground": "Flat z=0; no terrain elevation source",
+      "raster_policy": "Cell-centre coverage, holes preserved; ceil(height/size) vertical voxels; subvoxel footprints reported explicitly. Counts include per-building overlap.",
+      "browser_chunks": 126
+    },
+    "5": {
+      "crs": "EPSG:32637",
+      "origin": [
+        334600.0,
+        4007460.0
+      ],
+      "grid_origin": [
+        0,
+        0,
+        0
+      ],
+      "voxel_size": 5.0,
+      "processed_buildings": 16016,
+      "columns": 52693,
+      "voxels": 105889,
+      "ground": "Flat z=0; no terrain elevation source",
+      "raster_policy": "Cell-centre coverage, holes preserved; ceil(height/size) vertical voxels; subvoxel footprints reported explicitly. Counts include per-building overlap.",
+      "browser_chunks": 126
+    }
+  },
+  "voxcity_installed": false,
+  "gate": {
+    "ready_for_final_merge": false,
+    "status": "registration_required",
+    "reasons": [
+      "No verified source-unit to metre calibration is attached to the requested GLB.",
+      "No verified model-to-EPSG:32637 transform or matching control points are attached to this GLB.",
+      "The physical up direction, ground datum and vertical scale have not been validated.",
+      "The source contains background/default geometry; which parts represent the mound requires confirmation."
+    ],
+    "known_candidates": [
+      {
+        "file": "public/citadel/citadel.json",
+        "source_model": "Aleppo_Castle-6f129c1d\\Aleppo_Castle.gltf",
+        "accuracy": "User-supplied Aleppo Castle architectural model, fitted to mapped crest; placement and vertical registration are approximate, not a survey.",
+        "import_registration": {
+          "source_sha256": "3a1fef5c39dfa4ba78707d87b894650fc08680b623df1bf8d27b3b74bac57e5f",
+          "geometry": [
+            {
+              "source_geometry": "GLTF_2",
+              "original_triangles": 30162,
+              "imported_triangles": 13624
+            },
+            {
+              "source_geometry": "GLTF_3",
+              "original_triangles": 78,
+              "imported_triangles": 62
+            },
+            {
+              "source_geometry": "GLTF",
+              "original_triangles": 116450,
+              "imported_triangles": 42405
+            },
+            {
+              "source_geometry": "GLTF_1",
+              "original_triangles": 1007,
+              "imported_triangles": 770
+            }
+          ],
+          "source_crest_center": [
+            1.9670486987287017,
+            0.22617055486386867
+          ],
+          "target_crest_center": [
+            2.578866512684892,
+            10.31681042819451
+          ],
+          "horizontal_matrix": [
+            [
+              -0.2908685384925225,
+              -4.464994159067561
+            ],
+            [
+              3.3094189683182025,
+              -0.03748286660117504
+            ]
+          ],
+          "horizontal_axis_scales": [
+            4.482186638588161,
+            3.2991573404745234
+          ],
+          "vertical_scale": 3.581740437708325,
+          "vertical_offset": 54.470231368341636,
+          "source_ground_plane": -15.207755088806175,
+          "source_courtyard_plane": -4.04,
+          "terrain": "GIS mound; oversized source background excluded; original source file preserved."
+        },
+        "applies_to_requested_glb_verified": false
+      }
+    ],
+    "required_evidence": [
+      "At least three identifiable model XYZ / mapped XY control-point pairs, with an independent residual check.",
+      "A known real distance or documented export units to validate horizontal scale.",
+      "A known ground point plus a reliable height/vertical reference to validate vertical placement.",
+      "Confirmation of default Cube and oversized background inclusion/exclusion."
+    ],
+    "action": "Do not generate labelled 1 m/2 m city voxels or change active city assets until registration is verified."
+  },
+  "duration_seconds": 6.294
+}

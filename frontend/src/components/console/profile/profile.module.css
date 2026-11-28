@@ -1,0 +1,43 @@
+/* Hallmark · profile, Graphite & Olive (DESIGN.md §12, settings pattern) · an identity summary, then sections with their
+   explanation beside the form on wide screens and above it on narrow ones. Borders, no shadows; one primary per form. */
+
+.page { display: grid; gap: var(--space-6); inline-size: 100%; max-inline-size: 960px; margin-inline: auto; container-type: inline-size; }
+.header { padding-block: var(--space-2) 0; }
+.header h1 { margin: 0; font: var(--weight-medium) var(--text-24) / var(--leading-24) var(--font-ui); letter-spacing: var(--tracking-title); }
+.header p { max-inline-size: 65ch; margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-14); line-height: var(--leading-14); }
+
+.identity {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight);
+}
+.avatar {
+  display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: var(--radius-full); background: var(--color-raised);
+  box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text); font: var(--weight-medium) var(--text-16) / 1 var(--font-ui);
+}
+.identityText { display: grid; gap: var(--space-half); min-inline-size: 0; }
+.identityText strong { overflow: hidden; font: var(--weight-medium) var(--text-20) / var(--leading-20) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+.email { justify-self: start; max-inline-size: 100%; overflow: hidden; color: var(--color-text-muted); font-size: var(--text-14); text-overflow: ellipsis; white-space: nowrap; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); grid-column: 1 / -1; margin: 0; padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
+.facts > div { display: grid; gap: var(--space-1); }
+.facts dt { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.facts dd { margin: 0; font-size: var(--text-14); line-height: var(--leading-14); font-variant-numeric: tabular-nums; }
+
+.section { display: grid; gap: var(--space-3); scroll-margin-block-start: calc(var(--navbar-h) + var(--space-4)); }
+.sectionIntro h2 { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); }
+.sectionIntro p { max-inline-size: 48ch; margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.card { display: grid; gap: var(--space-3); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
+.card input { max-inline-size: 420px; }
+.readOnly { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-14); line-height: var(--leading-14); }
+.readOnly small { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.note { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--text-13); line-height: var(--leading-13); }
+.note > span { margin-block-start: 1px; }
+.actions { display: flex; justify-content: flex-end; gap: var(--space-2); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
+
+@container (min-width: 720px) {
+  .section { grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .sectionIntro { padding-block-start: var(--space-4); }
+}
+@container (max-width: 479.98px) {
+  .identity, .card { padding: var(--space-4); }
+  .actions { flex-direction: column-reverse; align-items: stretch; }
+}

@@ -1,0 +1,12 @@
+{
+  "uid": "6f129c1d9eee4c4b98dc4c167c202e90",
+  "name": "Aleppo Castle",
+  "file_name": "Aleppo_Castle",
+  "author": "haniissa",
+  "description": "مجسم للهيكل الخارجي و جزء من البنية الداخلية لقلعة حلب - سوريا\n3D model of Aleppo Citadel in syria\nalso it&#39;s my first 3D model ever :D",
+  "source_url": "https://sketchfab.com/3d-models/aleppo-castle-6f129c1d9eee4c4b98dc4c167c202e90",
+  "output": "C:\\Users\\Ali Albayati\\Downloads\\sketchfab-cli-main\\sketchfab-cli-main\\downloads\\Aleppo_Castle-6f129c1d\\Aleppo_Castle.gltf",
+  "format": "gltf",
+  "textures": 1,
+  "note": "Prefer glTF via osgconv; fallback pure-python glTF; textures in textures/"
+}

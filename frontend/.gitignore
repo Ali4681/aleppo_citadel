@@ -1,0 +1,16 @@
+node_modules/
+.next/
+*.tsbuildinfo
+.env*
+!.env.example
+.browser-test/
+processing/.venv/
+__pycache__/
+.pytest_cache/
+processing/output*/
+public/aleppo-model*/
+public/citadel-backup-*/
+public/citadel-staging-*/
+public/map-overlays*/
+public/grand-mosque-backup-*/
+public/grand-mosque-staging-*/

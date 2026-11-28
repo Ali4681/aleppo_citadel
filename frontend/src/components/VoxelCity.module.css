@@ -1,0 +1,489 @@
+/* Hallmark · 3D map, Graphite & Olive (DESIGN.md §12) · full-screen scene, floating opaque panels with crisp borders, pill search, vertical icon rail
+ * Overrides the shared interface.css (which uses !important) only under this module's .root. */
+/* Hallmark · dismissed F4 · .panel button and the citadel toggle are surface-filled secondaries; the only accent fill on the map is the edit button in the console frame */
+/* Hallmark · waive 39b · button.map-label is a 26px name chip drawn over the scene and kept out of the tab order · a 32px chip would cover the buildings it names; the pill search reaches every label by keyboard */
+
+.root {
+  --map-gap: var(--space-3);
+  --map-top: calc(var(--map-header-bottom, 64px) + var(--space-2));
+  --rail-w: 46px;
+  --panel-w: 340px;
+  --info-w: 384px;
+  --foot-h: 28px;
+  --chip-edge: color-mix(in oklab, var(--color-on-label) 14%, transparent);
+  position: fixed; inset: 0; isolation: isolate; overflow: hidden;
+  background: var(--color-bg); color: var(--color-text);
+  font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui);
+}
+.root svg { display: block; inline-size: var(--icon); block-size: var(--icon); flex: none; }
+.root button, .root input, .root select, .root summary { font-family: inherit; }
+.root button { cursor: pointer; }
+.root :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.root button:disabled { opacity: 0.55; cursor: not-allowed; }
+.canvas { position: absolute; inset: 0; touch-action: none; }
+.canvas canvas { outline: none; }
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.root :global(.voxel-map-tools) { --map-top: calc(var(--map-header-bottom, 64px) + var(--space-2)); font-family: var(--font-ui); }
+
+/* ───────── Shared floating surface ───────── */
+.panel,
+.root :global(.voxel-map-tools #hud),
+.root :global(.voxel-map-tools #utility-panel),
+.root :global(.voxel-map-tools #info),
+.root :global(.voxel-map-tools #legend) {
+  background: var(--color-overlay) !important; color: var(--color-text) !important;
+  border: 1px solid var(--color-border) !important; border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-pop) !important; backdrop-filter: none !important;
+  font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui) !important;
+}
+/* Panels opened from the rail sit beside it at the inline-start edge, one at a time. */
+.panel,
+.root :global(.voxel-map-tools #hud),
+.root :global(.voxel-map-tools #utility-panel) {
+  position: fixed !important; z-index: var(--z-sticky) !important; transform: none !important;
+  inset-block-start: var(--map-top) !important; inset-block-end: auto !important;
+  inset-inline-start: calc(var(--map-gap) + var(--rail-w) + var(--space-2)) !important; inset-inline-end: auto !important;
+  inline-size: var(--panel-w); max-inline-size: calc(100vw - 2 * var(--map-gap) - var(--rail-w) - var(--space-2));
+  max-block-size: calc(100dvh - var(--map-top) - var(--foot-h) - 2 * var(--map-gap)) !important;
+  overflow: auto; overscroll-behavior: contain; padding: var(--space-4) !important; margin: 0;
+  animation: panelIn var(--dur-base) var(--ease-out);
+}
+.panel:not([open]),
+.root :global(.voxel-map-tools #utility-panel:not([open])),
+.root :global(.voxel-map-tools #hud[hidden]) { display: none !important; }
+
+/* Panel heads: the <summary> of a details panel closes it; a CSS chevron, no icon font, no colour literal */
+.panel > summary,
+.root :global(.voxel-map-tools #utility-panel > summary) {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3); padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-border);
+  font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui) !important; color: var(--color-text) !important; letter-spacing: var(--tracking-heading);
+  list-style: none; cursor: pointer;
+}
+.panel > summary::-webkit-details-marker,
+.root :global(.voxel-map-tools #utility-panel > summary::-webkit-details-marker),
+.root :global(.voxel-map-tools #legend > summary::-webkit-details-marker),
+.root :global(.voxel-map-tools .info-source > summary::-webkit-details-marker) { display: none; }
+.panel > summary::after,
+.root :global(.voxel-map-tools #utility-panel > summary::after),
+.root :global(.voxel-map-tools .info-source > summary::after) {
+  content: ''; flex: none; inline-size: 7px; block-size: 7px; margin-inline: var(--space-2);
+  border-inline-end: 1.5px solid var(--color-text-muted); border-block-end: 1.5px solid var(--color-text-muted);
+  transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-short) var(--ease-in-out);
+}
+.root :global(.voxel-map-tools .info-source:not([open]) > summary::after) { transform: rotate(var(--chevron-closed, 135deg)); }
+:global([dir='ltr']) .root :global(.voxel-map-tools .info-source:not([open]) > summary::after) { --chevron-closed: -45deg; }
+.panel > summary:hover, .root :global(.voxel-map-tools #utility-panel > summary:hover) { color: var(--color-text); }
+.panel > summary:focus-visible { outline-offset: 4px; border-radius: var(--radius-sm); }
+
+/* ───────── Layers panel (React) ───────── */
+.panel > section { padding: 0; }
+.panelTitle { display: grid; gap: var(--space-1); margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); letter-spacing: var(--tracking-heading); color: var(--color-text); }
+.panelTitle span { font: var(--weight-regular) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text-muted); letter-spacing: 0; }
+.panel p { margin: var(--space-2) 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.panel .note { font-size: var(--text-12); line-height: var(--leading-12); }
+.panel a { color: var(--color-accent-text); font-size: var(--text-13); text-underline-offset: 0.2em; }
+.select { display: grid; gap: var(--space-1); margin: var(--space-3) 0; font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text); }
+.select select {
+  inline-size: 100%; block-size: var(--control-h); padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: var(--weight-regular) var(--text-14) / 1 var(--font-ui);
+}
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-3) 0; padding-block: var(--space-3); border-block: 1px solid var(--color-border); }
+.stats > div { min-inline-size: 0; padding-inline: var(--space-3); }
+.stats > div:first-child { padding-inline-start: 0; }
+.stats > div + div { border-inline-start: 1px solid var(--color-border); }
+.stats dt { margin-block-end: var(--space-1); font-size: var(--text-12); line-height: var(--leading-12); color: var(--color-text-muted); }
+.stats dd { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text); overflow-wrap: anywhere; }
+.panel fieldset { margin: var(--space-3) 0 0; padding: 0; border: 0; }
+.panel legend { padding: 0 0 var(--space-1); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text); }
+.layer { display: flex; align-items: center; gap: var(--space-3); min-block-size: 36px; font-size: var(--text-14); color: var(--color-text); border-block-end: 1px solid var(--color-border); cursor: pointer; }
+.layer:last-child { border-block-end: 0; }
+.layer input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--color-accent); }
+.layer i { inline-size: 12px; block-size: 12px; border-radius: var(--radius-sm); flex: none; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 30%, transparent); }
+.panel button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  block-size: var(--control-h-sm); padding-inline: var(--space-3); margin: 0 0 var(--space-2);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text);
+  font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.panel button:hover:not(:disabled) { background: var(--color-hover); }
+.panel button:active:not(:disabled) { background: var(--color-sunken); }
+.panel > section > button[data-action=reset] { inline-size: 100%; margin-block-start: var(--space-3); }
+.citadel { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
+.citadel > * { flex-basis: 100%; }
+.citadel > button { flex: 1 1 auto; margin: 0; }
+.citadel label { display: grid; gap: var(--space-2); font-size: var(--text-13); }
+.citadel input[type=range] { inline-size: 100%; accent-color: var(--color-accent); }
+.citadel p[role=alert] { color: var(--color-danger); }
+.citadelVariants { display: flex !important; gap: var(--space-half); padding: var(--space-half); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-raised); }
+.panel .citadelVariants button { flex: 1; margin: 0; block-size: var(--control-h-xs); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); }
+.panel .citadelVariants button[aria-pressed=true] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
+.panel .citadelVariants button:hover:not([aria-pressed=true]) { background: var(--color-hover); color: var(--color-text); }
+
+/* ───────── Top bar (interface.ts): three floating groups, the search a pill ───────── */
+.root :global(.voxel-map-tools #app-header) {
+  position: fixed; inset: var(--map-gap) var(--map-gap) auto; z-index: var(--z-navbar);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); align-items: center; gap: var(--space-3);
+  min-block-size: 0; block-size: auto; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none;
+}
+.root :global(.voxel-map-tools #app-header > *) { pointer-events: auto; }
+.root :global(.voxel-map-tools .skip-link) { position: absolute; inset-block-start: 0; inset-inline-start: 0; z-index: 2; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--weight-medium); text-decoration: none; transform: translateY(-200%); }
+.root :global(.voxel-map-tools .skip-link:focus) { transform: none; }
+.root :global(.voxel-map-tools .app-brand) {
+  justify-self: start; display: flex; align-items: center; gap: var(--space-2); block-size: 40px; padding: 0 var(--space-3) 0 var(--space-1);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-overlay); box-shadow: var(--shadow-pop);
+}
+:global([dir='rtl']) .root :global(.voxel-map-tools .app-brand) { padding: 0 var(--space-1) 0 var(--space-3); }
+.root :global(.voxel-map-tools .brand-mark) {
+  display: grid; place-items: center; inline-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: var(--radius-md);
+  background: var(--brand-tile); box-shadow: inset 0 0 0 1px var(--color-border); color: var(--brand-mark); font: var(--weight-medium) var(--text-14) / 1 var(--font-ui);
+}
+.root :global(.voxel-map-tools .app-brand strong) { display: block; font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); letter-spacing: var(--tracking-heading); color: var(--color-text); white-space: nowrap; }
+.root :global(.voxel-map-tools .app-brand div > span) { display: none; }
+.root :global(.voxel-map-tools .header-search) {
+  position: relative; justify-self: center; display: flex; align-items: center; gap: var(--space-2); inline-size: 100%;
+  block-size: 40px; padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-overlay); color: var(--color-text-muted); box-shadow: var(--shadow-pop);
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+:global([dir='rtl']) .root :global(.voxel-map-tools .header-search) { padding: 0 var(--space-4) 0 var(--space-2); }
+.root :global(.voxel-map-tools .header-search:hover) { border-color: var(--color-text-muted); }
+.root :global(.voxel-map-tools .header-search > span) { display: grid; font-size: 0; }
+.root :global(.voxel-map-tools .header-search:focus-within) { outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: var(--shadow-pop); }
+.root :global(.voxel-map-tools #search) { flex: 1; min-inline-size: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--color-text); font: var(--weight-regular) var(--text-14) / 1 var(--font-ui); unicode-bidi: plaintext; }
+.root :global(.voxel-map-tools #search::placeholder) { color: var(--color-text-muted); }
+.root :global(.voxel-map-tools .search-kbd) {
+  display: inline-flex; align-items: center; block-size: 22px; padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-full);
+  background: var(--color-raised); color: var(--color-text-muted); font: var(--weight-regular) var(--text-12) / 1 var(--font-mono); white-space: nowrap;
+}
+.root :global(.voxel-map-tools .header-search:focus-within .search-kbd) { display: none; }
+.root :global(.voxel-map-tools #results) {
+  position: absolute; inset: calc(100% + var(--space-2)) 0 auto; z-index: var(--z-tooltip);
+  max-block-size: min(400px, 55vh); overflow: auto; padding: var(--space-1);
+  background: var(--color-overlay); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+}
+.root :global(.voxel-map-tools #results:empty), .root :global(.voxel-map-tools #results[hidden]) { display: none; }
+.root :global(.voxel-map-tools #results p) { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-12); color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #results button) { display: block; inline-size: 100%; min-block-size: 36px; margin: 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui); text-align: start; }
+.root :global(.voxel-map-tools #results button:hover), .root :global(.voxel-map-tools #results button.is-highlighted) { background: var(--color-accent-tint); color: var(--color-text); }
+.root :global(.voxel-map-tools .header-actions) {
+  justify-self: end; display: flex; align-items: center; gap: var(--space-1); margin: 0; padding: var(--space-1);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-overlay); box-shadow: var(--shadow-pop);
+}
+.root :global(.voxel-map-tools .view-badge) { display: none; }
+.root :global(.voxel-map-tools .header-preferences .pref-group) { border-color: transparent; }
+.root :global(.voxel-map-tools .header-actions > :is(button, a)) {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-inline-size: 0; block-size: var(--control-h-sm); padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text);
+  font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); text-decoration: none; white-space: nowrap; box-shadow: none;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.root :global(.voxel-map-tools .header-actions > #fullscreen-toggle) { inline-size: var(--control-h-sm); padding: 0; color: var(--color-text-muted); }
+.root :global(.voxel-map-tools .header-actions > :is(button, a):hover) { background: var(--color-hover); color: var(--color-text); }
+.root :global(.voxel-map-tools .header-actions > :is(button, a):active) { background: var(--color-sunken); }
+
+/* ───────── Tool rail (viewer-interface.ts): icon buttons, labels become tooltips ───────── */
+.root :global(.workspace-tools) {
+  position: absolute; inset-block-start: var(--map-top); inset-inline-start: var(--map-gap); inset-inline-end: auto; z-index: var(--z-raised);
+  display: flex; flex-direction: column; gap: var(--space-half); padding: var(--space-1);
+  background: var(--color-overlay); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); pointer-events: auto;
+}
+.root :global(.workspace-tool), .root :global(.workspace-tools #hud-open) {
+  position: relative !important; inset: auto !important; display: grid !important; place-items: center;
+  inline-size: 36px; block-size: 36px; min-block-size: 0; padding: 0 !important; margin: 0;
+  border: 0 !important; border-radius: var(--radius-md) !important; background: transparent !important; color: var(--color-text-muted) !important; box-shadow: none !important;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.root :global(.workspace-tool > span), .root :global(.workspace-tools #hud-open > span) {
+  position: absolute; inset-block-start: 50%; inset-inline-start: calc(100% + var(--space-3)); translate: 0 -50%; z-index: var(--z-tooltip); pointer-events: none;
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui); white-space: nowrap; opacity: 0; transition: opacity var(--dur-short) var(--ease-out) 0ms;
+}
+@media (hover: hover) { .root :global(.workspace-tool:hover > span) { opacity: 1; transition-delay: var(--tooltip-delay); } }
+.root :global(.workspace-tool:focus-visible > span) { opacity: 1; transition-delay: 0ms; }
+.root :global(.workspace-tool.is-active > span) { opacity: 0 !important; }
+.root :global(.workspace-tool:not(.is-active):hover) { background: var(--color-hover) !important; color: var(--color-text) !important; }
+.root :global(.workspace-tool:active) { background: var(--color-sunken) !important; }
+.root :global(.workspace-tool.is-active), .root :global(.workspace-tools #hud-open.is-active) { background: var(--color-accent-tint) !important; color: var(--color-accent-text) !important; }
+
+/* ───────── Scene panel (#hud) ───────── */
+.root :global(.voxel-map-tools #hud .panel-kicker) { display: none; }
+.root :global(.voxel-map-tools #hud h2) { margin: 0 0 var(--space-3); font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); letter-spacing: var(--tracking-heading); color: var(--color-text); }
+.root :global(.voxel-map-tools #hud-close) {
+  float: inline-end; display: grid; place-items: center; inline-size: var(--control-h-sm); block-size: var(--control-h-sm); padding: 0; margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0 0;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font-size: 0;
+}
+.root :global(.voxel-map-tools #hud-close:hover) { background: var(--color-hover); color: var(--color-text); }
+.root :global(.voxel-map-tools #counts) { margin: 0 0 var(--space-3); padding: var(--space-2) 0; border-block: 1px solid var(--color-border); font-size: var(--text-13); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.root :global(.voxel-map-tools #hud > p:not(#counts)) { font-size: var(--text-12) !important; color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #hud > label[for=height]) { display: flex; justify-content: space-between; align-items: center; font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.root :global(.voxel-map-tools #factor) { float: none; padding: var(--space-half) var(--space-2); border-radius: var(--radius-sm); background: var(--color-raised); color: var(--color-text); font: var(--weight-medium) var(--text-12) / var(--leading-12) var(--font-mono); }
+.root :global(.voxel-map-tools #hud input[type=range]) { inline-size: 100%; block-size: 36px; margin: 0; accent-color: var(--color-accent); }
+.root :global(.voxel-map-tools #hud label.toggle) { display: flex; align-items: center; gap: var(--space-3); min-block-size: 40px; margin: 0; padding: 0; border-block-end: 1px solid var(--color-border); font-size: var(--text-14); color: var(--color-text); cursor: pointer; }
+.root :global(.voxel-map-tools #hud label.toggle input) { inline-size: 16px !important; block-size: 16px; margin: 0; accent-color: var(--color-accent); }
+.root :global(.voxel-map-tools #names-toggle) {
+  inline-size: 100%; block-size: var(--control-h); margin: var(--space-3) 0 0 !important; padding: 0 var(--space-4) !important;
+  border: 1px solid var(--color-border-strong) !important; border-radius: var(--radius-md) !important;
+  background: var(--color-surface) !important; color: var(--color-text) !important; font: var(--weight-medium) var(--text-14) / 1 var(--font-ui) !important;
+}
+.root :global(.voxel-map-tools #names-toggle:hover) { background: var(--color-hover) !important; }
+.root :global(.voxel-map-tools #navigation-guide) { margin-block-start: var(--space-3); padding-block-start: var(--space-2); border-block-start: 1px solid var(--color-border); font-size: var(--text-13); }
+.root :global(.voxel-map-tools #navigation-guide summary) { min-block-size: 32px; display: flex; align-items: center; color: var(--color-accent-text); font-weight: var(--weight-medium); cursor: pointer; }
+.root :global(.voxel-map-tools #navigation-guide p) { margin: var(--space-2) 0 0; font-size: var(--text-13) !important; line-height: 1.7; color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #search-slot) { display: none; }
+.root :global(.voxel-map-tools .hud-meta) { color: var(--color-text-muted); font-size: var(--text-12); }
+
+/* ───────── Legend: a chip with the damage gradient; opens into a panel above it ───────── */
+.root :global(.voxel-map-tools #legend) {
+  position: fixed; z-index: var(--z-raised); inset-block-start: auto !important; inset-block-end: calc(var(--foot-h) + var(--map-gap)) !important;
+  inset-inline-start: 50% !important; inset-inline-end: auto !important; translate: calc(var(--start-x) * 50%) 0; transform: none !important;
+  display: block !important; inline-size: max-content; max-inline-size: min(600px, calc(100vw - 2 * var(--map-gap) - 2 * var(--rail-w) - 2 * var(--space-2)));
+  max-block-size: min(60dvh, calc(100dvh - var(--map-top) - var(--foot-h) - 2 * var(--map-gap))); overflow: auto; overscroll-behavior: contain;
+  padding: 0 !important; border-radius: var(--radius-full) !important;
+}
+.root :global(.voxel-map-tools #legend[open]) { inline-size: min(600px, calc(100vw - 2 * var(--map-gap))); padding: var(--space-3) var(--space-4) var(--space-4) !important; border-radius: var(--radius-lg) !important; animation: panelIn var(--dur-base) var(--ease-out); }
+.root :global(.voxel-map-tools #legend > summary) {
+  display: flex; align-items: center; gap: var(--space-2); block-size: 36px; padding: 0 var(--space-4); margin: 0;
+  color: var(--color-text); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui) !important; list-style: none; cursor: pointer; white-space: nowrap; border-radius: inherit;
+}
+.root :global(.voxel-map-tools #legend > summary svg) { --icon: 16px; color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #legend > summary:hover) { background: var(--color-hover); }
+.root :global(.voxel-map-tools #legend[open] > summary) { padding: 0 0 var(--space-3); margin-block-end: var(--space-3); block-size: auto; border-block-end: 1px solid var(--color-border); border-radius: 0; }
+.root :global(.voxel-map-tools #legend[open] > summary:hover) { background: none; }
+.root :global(.voxel-map-tools .legend-chip-bar) { display: block; inline-size: 56px; block-size: 6px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 40%, transparent); }
+.root :global(.voxel-map-tools #legend[open] .legend-chip-bar) { display: none; }
+.root :global(.voxel-map-tools .legend-damage) { margin: 0 0 var(--space-4); padding: 0; border: 0; background: none; }
+.root :global(.voxel-map-tools .legend-damage strong) { display: block; margin-block-end: var(--space-2); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.root :global(.voxel-map-tools .legend-damage ul) { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.root :global(.voxel-map-tools .legend-damage li) { display: grid; grid-template-columns: 16px 64px minmax(0, 1fr); align-items: center; gap: var(--space-2); font-size: var(--text-13); }
+.root :global(.voxel-map-tools .legend-damage-bar) { block-size: 8px; margin-block-end: var(--space-3); border-radius: var(--radius-full); }
+.root :global(.voxel-map-tools .legend-range) { font: var(--weight-regular) var(--text-12) / 1 var(--font-mono); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.root :global(.voxel-map-tools #legend-items) { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-2) var(--space-4); max-block-size: none; margin: 0 0 var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
+.root :global(.voxel-map-tools #legend .legend-item) { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-13) !important; color: var(--color-text); white-space: normal; }
+.root :global(.voxel-map-tools .legend-swatch) { flex: none; inline-size: 16px; block-size: 12px; border: 0; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 40%, transparent); }
+.root :global(.voxel-map-tools #legend p) { margin: 0; font-size: var(--text-12) !important; line-height: var(--leading-12); color: var(--color-text-muted) !important; }
+
+/* ───────── Building panel (#info): header, minimise, body; a bottom sheet on phones ───────── */
+.root :global(.voxel-map-tools #info) {
+  position: fixed !important; z-index: var(--z-sticky) !important; transform: none;
+  inset-block-start: var(--map-top) !important; inset-block-end: auto !important; inset-inline-end: var(--map-gap) !important; inset-inline-start: auto !important;
+  inline-size: var(--info-w); max-inline-size: calc(100vw - 2 * var(--map-gap));
+  max-block-size: calc(100dvh - var(--map-top) - var(--foot-h) - 72px) !important; overflow: hidden !important; padding: 0 !important;
+  animation: panelIn var(--dur-base) var(--ease-out);
+}
+.root :global(.voxel-map-tools #info[style*='block']) { display: flex !important; flex-direction: column; }
+.root :global(.voxel-map-tools .info-grip) { display: none; }
+.root :global(.voxel-map-tools .info-head) { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); border-block-end: 1px solid var(--color-border); }
+:global([dir='rtl']) .root :global(.voxel-map-tools .info-head) { padding: var(--space-3) var(--space-4) var(--space-3) var(--space-2); }
+.root :global(.voxel-map-tools #info[data-minimized='true'] .info-head) { border-block-end: 0; }
+.root :global(.voxel-map-tools #info h2) { flex: 1; min-inline-size: 0; margin: 0; padding: var(--space-1) 0 0; font: var(--weight-medium) var(--text-20) / var(--leading-20) var(--font-ui); letter-spacing: var(--tracking-heading); color: var(--color-text); text-wrap: balance; overflow-wrap: break-word; }
+.root :global(.voxel-map-tools .info-head-actions) { display: flex; gap: var(--space-1); flex: none; }
+.root :global(.voxel-map-tools #info .info-head-actions button) {
+  position: relative; display: grid; place-items: center; inline-size: var(--control-h-sm); block-size: var(--control-h-sm); min-block-size: 0; padding: 0; margin: 0;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font-size: 0;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.root :global(.voxel-map-tools #info .info-head-actions button:hover) { background: var(--color-hover); color: var(--color-text); }
+.root :global(.voxel-map-tools #info .info-head-actions button:active) { background: var(--color-sunken); }
+.root :global(.voxel-map-tools #info .info-head-actions button::after) {
+  content: attr(data-tooltip); position: absolute; inset-block-start: calc(100% + var(--space-2)); inset-inline-end: 0; z-index: var(--z-tooltip); pointer-events: none;
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui); white-space: nowrap; opacity: 0; transition: opacity var(--dur-short) var(--ease-out) 0ms;
+}
+@media (hover: hover) { .root :global(.voxel-map-tools #info .info-head-actions button:hover::after) { opacity: 1; transition-delay: var(--tooltip-delay); } }
+.root :global(.voxel-map-tools #info .info-head-actions button:focus-visible::after) { opacity: 1; transition-delay: 0ms; }
+.root :global(.voxel-map-tools .info-body) { display: grid; gap: var(--space-4); flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); animation: fadeIn var(--dur-short) var(--ease-out); }
+.root :global(.voxel-map-tools #info[data-minimized='true'] .info-body) { display: none; }
+
+.root :global(.voxel-map-tools .info-damage) { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; background: none; }
+.root :global(.voxel-map-tools .info-damage-head) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); }
+.root :global(.voxel-map-tools .info-damage-level) { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); }
+.root :global(.voxel-map-tools .info-damage-level i) { inline-size: 12px; block-size: 12px; border-radius: 3px; }
+.root :global(.voxel-map-tools .info-damage-value) { font: var(--weight-medium) var(--text-24) / var(--leading-24) var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.root :global(.voxel-map-tools .info-damage-meter) { block-size: 6px; border-radius: var(--radius-full); background: var(--color-sunken); overflow: hidden; }
+.root :global(.voxel-map-tools .info-damage-meter span) { display: block; block-size: 100%; border-radius: inherit; }
+.root :global(.voxel-map-tools .info-damage small) { font-size: var(--text-12); line-height: var(--leading-12); color: var(--color-text-muted); }
+.root :global(.voxel-map-tools .info-cost) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-block-start: var(--space-1); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); font-size: var(--text-13); color: var(--color-text-muted); }
+.root :global(.voxel-map-tools .info-cost-value) { font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-mono); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.root :global(.voxel-map-tools .info-actions) { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.root :global(.voxel-map-tools #info .info-actions button) {
+  flex: 1 1 140px; display: inline-flex !important; align-items: center; justify-content: center; gap: var(--space-2);
+  block-size: var(--control-h); min-block-size: 0; padding: 0 var(--space-3); margin: 0; border-radius: var(--radius-md);
+  font: var(--weight-medium) var(--text-14) / 1 var(--font-ui); white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.root :global(.voxel-map-tools #info .info-actions button[style*='display: none']) { display: none !important; }
+.root :global(.voxel-map-tools #info .info-actions svg) { --icon: 16px; }
+.root :global(.voxel-map-tools #info .info-go) { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.root :global(.voxel-map-tools #info .info-go:hover) { background: var(--color-hover); }
+.root :global(.voxel-map-tools #info .info-go:active) { background: var(--color-sunken); }
+.root :global(.voxel-map-tools #info .building-edit-button) { border: 1px solid transparent; background: var(--color-accent); color: var(--color-on-accent); }
+.root :global(.voxel-map-tools #info .building-edit-button:hover) { background: var(--color-accent-hover); }
+.root :global(.voxel-map-tools .info-section-title) { margin: 0 0 var(--space-1); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text); }
+.root :global(.voxel-map-tools .info-editor-note) { padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-raised); }
+.root :global(.voxel-map-tools .info-editor-note p) { margin: 0; color: var(--color-text) !important; font-size: var(--text-14) !important; line-height: var(--leading-14); }
+.root :global(.voxel-map-tools .info-source) { border-block-start: 1px solid var(--color-border); }
+.root :global(.voxel-map-tools .info-source > summary) {
+  display: flex; align-items: center; justify-content: space-between; min-block-size: 40px; list-style: none; cursor: pointer;
+  font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); color: var(--color-text);
+}
+.root :global(.voxel-map-tools .info-source > summary:focus-visible) { outline-offset: 0; border-radius: var(--radius-sm); }
+.root :global(.voxel-map-tools .info-source[open] > *:not(summary)) { animation: fadeIn var(--dur-short) var(--ease-out); }
+.root :global(.voxel-map-tools #info table) { inline-size: 100%; border-collapse: collapse; font-size: var(--text-13) !important; line-height: var(--leading-13); }
+.root :global(.voxel-map-tools #info td) { padding: var(--space-2) 0; border-block-end: 1px solid var(--color-border); vertical-align: top; overflow-wrap: anywhere; }
+.root :global(.voxel-map-tools #info td:first-child) { inline-size: 40%; padding-inline-end: var(--space-3); color: var(--color-text-muted) !important; }
+.root :global(.voxel-map-tools #info p) { margin: 0; font-size: var(--text-12) !important; line-height: var(--leading-12); color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #info .info-id) { margin-block-start: var(--space-2); font-family: var(--font-mono); text-align: start; }
+.root :global(.voxel-map-tools #info .info-note) { margin-block-start: var(--space-2); }
+
+/* ───────── Networks panel and badge ───────── */
+.root :global(.voxel-map-tools #utility-panel label) { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; margin: 0; padding: 0; font-size: var(--text-14); }
+.root :global(.voxel-map-tools #utility-panel button) { block-size: var(--control-h-sm); margin: var(--space-1) 0; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); }
+.root :global(.voxel-map-tools #utility-panel button:hover) { background: var(--color-hover); }
+.root :global(.voxel-map-tools #utility-panel .utility-warning) { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid color-mix(in oklab, var(--color-warning) 30%, transparent); border-radius: var(--radius-md); background: var(--color-warning-tint); color: var(--color-text); font-size: var(--text-13); line-height: var(--leading-13); }
+.root :global(.voxel-map-tools #utility-panel p) { font-size: var(--text-13) !important; color: var(--color-text-muted) !important; }
+.root :global(.voxel-map-tools #utility-panel td) { border-color: var(--color-border); font-size: var(--text-12); }
+.root :global(.voxel-map-tools #utility-badge) {
+  inset-block-start: auto !important; inset-block-end: calc(var(--foot-h) + var(--map-gap) + 48px) !important; inset-inline-start: auto !important; inset-inline-end: var(--map-gap) !important; left: auto; right: auto; transform: none;
+  max-inline-size: 320px; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in oklab, var(--color-warning) 30%, transparent); border-radius: var(--radius-md);
+  background: var(--color-warning-tint); color: var(--color-text); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui) !important; box-shadow: var(--shadow-pop); z-index: var(--z-raised);
+}
+
+/* ───────── Map labels: graphite chips over the city in both themes ───────── */
+.root :global(.voxel-map-tools .map-label) {
+  max-inline-size: 200px; padding: var(--space-half) var(--space-2); border: 1px solid var(--chip-edge); border-radius: var(--radius-sm);
+  background: var(--color-label); color: var(--color-on-label);
+  font: var(--weight-medium) var(--text-12) / var(--leading-12) var(--font-ui) !important; box-shadow: none; pointer-events: auto;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+.root :global(.voxel-map-tools .map-label:hover) { border-color: var(--color-on-label); }
+
+/* ───────── Footer ───────── */
+.root :global(.voxel-map-tools #app-footer) {
+  position: fixed; inset: auto 0 0; z-index: var(--z-raised); display: flex; align-items: center; gap: var(--space-4);
+  block-size: var(--foot-h); min-block-size: 0; padding: 0 var(--space-4);
+  background: var(--color-bg); border-block-start: 1px solid var(--color-border); backdrop-filter: none;
+  color: var(--color-text-muted); font-size: var(--text-12);
+}
+.root :global(.voxel-map-tools #app-footer .footer-location::before) { display: none; }
+.root :global(.voxel-map-tools #app-footer #status) { margin: 0; font-size: var(--text-12); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.root :global(.voxel-map-tools #app-footer #credit) { position: static; margin-inline-start: auto; padding: 0; background: none; color: var(--color-text-muted); font-size: var(--text-12); }
+.root:has(:global(.voxel-map-tools)) .credit { display: none; }
+.credit { position: absolute; inset: auto var(--space-4) var(--space-2); z-index: var(--z-raised); font-size: var(--text-12); color: var(--color-text-muted); text-align: start; }
+
+/* ───────── React overlays: scene chip, camera tools, status ───────── */
+.sceneMeta {
+  position: absolute; inset-block-end: calc(var(--foot-h) + var(--map-gap)); inset-inline-end: var(--map-gap); z-index: var(--z-raised);
+  display: flex; align-items: center; gap: var(--space-3); block-size: 32px; padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--color-overlay); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
+  font-size: var(--text-12); color: var(--color-text-muted); font-variant-numeric: tabular-nums;
+}
+:global([dir='rtl']) .sceneMeta { padding: 0 var(--space-3) 0 var(--space-2); }
+.sceneMeta strong { font-weight: var(--weight-medium); color: var(--color-text); }
+.sceneMeta b { padding: var(--space-half) var(--space-2); border-radius: var(--radius-sm); background: var(--color-raised); color: var(--color-text); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-mono); }
+.cameraTools {
+  position: absolute; inset-inline-start: var(--map-gap); inset-block-end: calc(var(--foot-h) + var(--map-gap)); z-index: var(--z-raised);
+  display: flex; flex-direction: column; gap: var(--space-half); padding: var(--space-1);
+  background: var(--color-overlay); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+}
+.cameraTools button {
+  position: relative; display: grid; place-items: center; inline-size: 36px; block-size: 36px; padding: 0;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.cameraTools button:hover { background: var(--color-hover); color: var(--color-text); }
+.cameraTools button:active { background: var(--color-sunken); }
+.cameraTools button span { display: block; }
+.cameraTools small { position: absolute; inset-block-start: 2px; inset-inline-end: 3px; font: var(--weight-medium) var(--text-12) / 1 var(--font-ui); color: var(--color-text-muted); transform: scale(0.84); }
+.cameraTools button::after {
+  content: attr(aria-label); position: absolute; inset-block-start: 50%; inset-inline-start: calc(100% + var(--space-3)); translate: 0 -50%; z-index: var(--z-tooltip);
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui); white-space: nowrap; pointer-events: none; opacity: 0;
+  transition: opacity var(--dur-short) var(--ease-out) 0ms;
+}
+@media (hover: hover) { .cameraTools button:hover::after { opacity: 1; transition-delay: var(--tooltip-delay); } }
+.cameraTools button:focus-visible::after { opacity: 1; transition-delay: 0ms; }
+.toolDivider { block-size: 1px; margin: var(--space-half) var(--space-2); background: var(--color-border); }
+.status, .error, .travel {
+  position: absolute; inset-block-start: var(--map-top); inset-inline-start: 50%; translate: calc(var(--start-x) * 50%) 0; z-index: var(--z-sticky);
+  max-inline-size: min(520px, calc(100vw - 2 * var(--map-gap))); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-overlay); box-shadow: var(--shadow-pop);
+  font-size: var(--text-13); color: var(--color-text); font-variant-numeric: tabular-nums;
+}
+.error { background: var(--color-danger-tint); border-color: color-mix(in oklab, var(--color-danger) 30%, transparent); white-space: pre-wrap; }
+.travel { display: flex; align-items: center; gap: var(--space-2); }
+.travel i { inline-size: 8px; block-size: 8px; border-radius: var(--radius-full); background: var(--color-text-muted); animation: breathe 1.2s var(--ease-in-out) infinite; }
+
+.root ::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
+.root ::-webkit-scrollbar-thumb { border-radius: var(--radius-full); background: var(--color-border); }
+
+@keyframes panelIn { from { opacity: 0; transform: translateY(4px); } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.35; } }
+
+/* ───────── Medium ───────── */
+@media (max-width: 1279.98px) {
+  .root :global(.voxel-map-tools #app-header) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .root :global(.voxel-map-tools .header-search) { max-inline-size: 440px; }
+}
+@media (max-width: 1023.98px) {
+  .root :global(.voxel-map-tools .header-actions > .asset-management-link) { display: none; }
+  .root :global(.voxel-map-tools .app-brand strong) { display: none; }
+  .root :global(.voxel-map-tools .app-brand) { padding: 0 var(--space-1) !important; }
+}
+
+/* ───────── Narrow: one header row, the building panel is a bottom sheet ───────── */
+@media (max-width: 767.98px) {
+  .root { --map-gap: var(--space-2); --rail-w: 46px; }
+  .root :global(.voxel-map-tools #app-header) { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
+  .root :global(.voxel-map-tools .header-search) { order: 0; max-inline-size: none; } /* interface.css moves it to a second row on phones */
+  .root :global(.voxel-map-tools .search-kbd) { display: none; }
+  .root :global(.voxel-map-tools .header-actions) { padding: var(--space-half); }
+  .panel,
+  .root :global(.voxel-map-tools #hud),
+  .root :global(.voxel-map-tools #utility-panel) {
+    inset-inline-end: var(--map-gap) !important; inline-size: auto; max-inline-size: none;
+    max-block-size: calc(100dvh - var(--map-top) - var(--foot-h) - 2 * var(--map-gap) - 52px) !important; padding: var(--space-3) !important;
+  }
+  .sceneMeta { display: none; }
+  .status, .error, .travel { inset-block-start: calc(var(--map-top) + 52px); }
+  .root :global(.voxel-map-tools #legend) { max-inline-size: calc(100vw - 2 * var(--map-gap) - 2 * var(--rail-w)); }
+  .root :global(.voxel-map-tools #legend[open]) { inset-inline-start: var(--map-gap) !important; translate: none; inline-size: auto; inset-inline-end: var(--map-gap) !important; max-inline-size: none; }
+  .root :global(.voxel-map-tools #utility-badge) { inset-inline-end: var(--map-gap) !important; inset-block-end: calc(var(--foot-h) + var(--map-gap) + 48px) !important; max-inline-size: calc(100vw - 2 * var(--map-gap) - var(--rail-w) - var(--space-2)); }
+  .root :global(.voxel-map-tools #app-footer) { gap: var(--space-2); padding: 0 var(--space-3); }
+  .root :global(.voxel-map-tools #app-footer .footer-location) { display: none; }
+
+  .root :global(.voxel-map-tools #info) {
+    --sheet-offset: 50%;
+    inset: auto 0 0 0 !important; inline-size: 100% !important; max-inline-size: none !important;
+    block-size: calc(100dvh - var(--map-top)); max-block-size: none !important;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0 !important; border-block-end: 0 !important; z-index: calc(var(--z-sticky) + 5) !important;
+    transform: translateY(calc(var(--sheet-offset) + var(--sheet-drag, 0px))) !important;
+    transition: transform var(--dur-base) var(--ease-out); animation: sheetUp var(--dur-base) var(--ease-out);
+  }
+  .root :global(.voxel-map-tools #info[data-sheet='peek']) { --sheet-offset: calc(100% - 148px); }
+  .root :global(.voxel-map-tools #info[data-sheet='full']) { --sheet-offset: 0px; }
+  .root :global(.voxel-map-tools #info[data-dragging]) { transition: none; }
+  .root :global(.voxel-map-tools #info[data-minimized='true'] .info-body) { display: grid; }
+  .root :global(.voxel-map-tools #info:not([data-sheet='full']) .info-body) { overflow: hidden; }
+  .root :global(.voxel-map-tools .info-grip) {
+    display: grid; place-items: center; inline-size: 100%; block-size: 24px; padding: 0; margin: 0; border: 0; background: none; cursor: grab; touch-action: none; flex: none;
+  }
+  .root :global(.voxel-map-tools .info-grip span) { display: block; inline-size: 36px; block-size: 4px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+  .root :global(.voxel-map-tools .info-grip:focus-visible) { outline-offset: -4px; }
+  .root :global(.voxel-map-tools .info-head), :global([dir='rtl']) .root :global(.voxel-map-tools .info-head) { padding-block-start: 0; touch-action: none; }
+  .root :global(.voxel-map-tools #info h2) { font-size: var(--text-16); line-height: var(--leading-16); }
+  .root :global(.voxel-map-tools #info .info-head-actions button::after) { display: none; }
+  .cameraTools button::after { display: none; }
+  .root:has(:global(#info[style*='block'])) .cameraTools,
+  .root:has(:global(.workspace-tool.is-active)) .cameraTools { visibility: hidden; }
+  .root :global(.workspace-tool > span) { inline-size: 1px; block-size: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0 !important; } /* names stay for screen readers */
+}
+@keyframes sheetUp { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .root *, .root *::after { animation: none !important; transition: none !important; }
+}

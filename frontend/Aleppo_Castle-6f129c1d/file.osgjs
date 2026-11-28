@@ -1,0 +1,444 @@
+{
+  "Generator": "OpenSceneGraph 3.2.1", 
+  "Version": 7, 
+  "osg.Node": {
+    "Children": [ {
+      "osg.Node": {
+        "UniqueID": 0, 
+        "Name": "9f02b0918af74fcd97d40fccd3dcb72e.obj.cleaner", 
+        "Children": [ {
+          "osg.Node": {
+            "UniqueID": 1, 
+            "Name": "cone", 
+            "Children": [ {
+              "osg.Geometry": {
+                "UniqueID": 2, 
+                "PrimitiveSetList": [ {
+                  "DrawElementsUInt": {
+                    "UniqueID": 8, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint32Array": { 
+                          "File": "model_file.bin",
+                          "Size": 55407,
+                          "Offset": 0,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "TRIANGLE_STRIP"
+                  }
+                },
+                {
+                  "DrawElementsUInt": {
+                    "UniqueID": 9, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint32Array": { 
+                          "File": "model_file.bin",
+                          "Size": 3021,
+                          "Offset": 72056,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "TRIANGLES"
+                  }
+                } ], 
+                "UserDataContainer": {
+                  "UniqueID": 3, 
+                  "Values": [ {
+                    "Name": "attributes", 
+                    "Value": "55"
+                  },
+                  {
+                    "Name": "bits", 
+                    "Value": "16"
+                  },
+                  {
+                    "Name": "vertex_mode", 
+                    "Value": "3"
+                  },
+                  {
+                    "Name": "epsilon", 
+                    "Value": "0.25"
+                  },
+                  {
+                    "Name": "nphi", 
+                    "Value": "720"
+                  },
+                  {
+                    "Name": "triangle_mode", 
+                    "Value": "7"
+                  },
+                  {
+                    "Name": "obits", 
+                    "Value": "16"
+                  },
+                  {
+                    "Name": "vtx_bbl_x", 
+                    "Value": "-340.572"
+                  },
+                  {
+                    "Name": "vtx_bbl_y", 
+                    "Value": "-340.572"
+                  },
+                  {
+                    "Name": "vtx_bbl_z", 
+                    "Value": "-121.239"
+                  },
+                  {
+                    "Name": "vtx_h_x", 
+                    "Value": "0.0207875"
+                  },
+                  {
+                    "Name": "vtx_h_y", 
+                    "Value": "0.0207875"
+                  },
+                  {
+                    "Name": "vtx_h_z", 
+                    "Value": "0.00392316"
+                  },
+                  {
+                    "Name": "uv_0_bbl_x", 
+                    "Value": "0"
+                  },
+                  {
+                    "Name": "uv_0_bbl_y", 
+                    "Value": "-0"
+                  },
+                  {
+                    "Name": "uv_0_h_x", 
+                    "Value": "3.05185e-05"
+                  },
+                  {
+                    "Name": "uv_0_h_y", 
+                    "Value": "3.05185e-05"
+                  } ]
+                }, 
+                "VertexAttributeList": {
+                  "Normal": {
+                    "UniqueID": 5, 
+                    "Array": { 
+                      "Uint32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 65504,
+                        "Offset": 78464,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "Tangent": {
+                    "UniqueID": 7, 
+                    "Array": { 
+                      "Uint32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 65504,
+                        "Offset": 297784,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "TexCoord0": {
+                    "UniqueID": 6, 
+                    "Array": { 
+                      "Int32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 65504,
+                        "Offset": 501472,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "Vertex": {
+                    "UniqueID": 4, 
+                    "Array": { 
+                      "Int32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 65504,
+                        "Offset": 709064,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 3, 
+                    "Type": "ARRAY_BUFFER"
+                  }
+                }
+              }
+            },
+            {
+              "osg.Geometry": {
+                "UniqueID": 10, 
+                "PrimitiveSetList": [ {
+                  "DrawElementsUInt": {
+                    "UniqueID": 16, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint32Array": { 
+                          "File": "model_file.bin",
+                          "Size": 14149,
+                          "Offset": 956468,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "TRIANGLE_STRIP"
+                  }
+                },
+                {
+                  "DrawElementsUShort": {
+                    "UniqueID": 17, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint16Array": { 
+                          "File": "model_file.bin",
+                          "Size": 234,
+                          "Offset": 974948,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "TRIANGLES"
+                  }
+                } ], 
+                "UserDataContainer": {
+                  "UniqueID": 11, 
+                  "Values": [ {
+                    "Name": "attributes", 
+                    "Value": "55"
+                  },
+                  {
+                    "Name": "bits", 
+                    "Value": "12"
+                  },
+                  {
+                    "Name": "vertex_mode", 
+                    "Value": "3"
+                  },
+                  {
+                    "Name": "epsilon", 
+                    "Value": "0.25"
+                  },
+                  {
+                    "Name": "nphi", 
+                    "Value": "720"
+                  },
+                  {
+                    "Name": "triangle_mode", 
+                    "Value": "7"
+                  },
+                  {
+                    "Name": "obits", 
+                    "Value": "16"
+                  },
+                  {
+                    "Name": "vtx_bbl_x", 
+                    "Value": "-340.572"
+                  },
+                  {
+                    "Name": "vtx_bbl_y", 
+                    "Value": "-340.572"
+                  },
+                  {
+                    "Name": "vtx_bbl_z", 
+                    "Value": "-121.239"
+                  },
+                  {
+                    "Name": "vtx_h_x", 
+                    "Value": "0.0207875"
+                  },
+                  {
+                    "Name": "vtx_h_y", 
+                    "Value": "0.0207875"
+                  },
+                  {
+                    "Name": "vtx_h_z", 
+                    "Value": "0.00392316"
+                  },
+                  {
+                    "Name": "uv_0_bbl_x", 
+                    "Value": "0"
+                  },
+                  {
+                    "Name": "uv_0_bbl_y", 
+                    "Value": "-0"
+                  },
+                  {
+                    "Name": "uv_0_h_x", 
+                    "Value": "0.00048852"
+                  },
+                  {
+                    "Name": "uv_0_h_y", 
+                    "Value": "0.00048852"
+                  } ]
+                }, 
+                "VertexAttributeList": {
+                  "Normal": {
+                    "UniqueID": 13, 
+                    "Array": { 
+                      "Uint32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 16991,
+                        "Offset": 975352,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "Tangent": {
+                    "UniqueID": 15, 
+                    "Array": { 
+                      "Uint32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 16991,
+                        "Offset": 1034388,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "TexCoord0": {
+                    "UniqueID": 14, 
+                    "Array": { 
+                      "Int32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 16991,
+                        "Offset": 1082924,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 2, 
+                    "Type": "ARRAY_BUFFER"
+                  }, 
+                  "Vertex": {
+                    "UniqueID": 12, 
+                    "Array": { 
+                      "Int32Array": { 
+                        "File": "model_file.bin",
+                        "Size": 16991,
+                        "Offset": 1125704,
+                        "Encoding": "varint"
+                      }
+                    }, 
+                    "ItemSize": 3, 
+                    "Type": "ARRAY_BUFFER"
+                  }
+                }
+              }
+            },
+            {
+              "osg.Geometry": {
+                "UniqueID": 18, 
+                "PrimitiveSetList": [ {
+                  "DrawElementsUShort": {
+                    "UniqueID": 20, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint16Array": { 
+                          "File": "model_file_wireframe.bin",
+                          "Size": 185316,
+                          "Offset": 0,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "LINES"
+                  }
+                } ], 
+                "UserDataContainer": {
+                  "UniqueID": 19, 
+                  "Values": [ {
+                    "Name": "wireframe", 
+                    "Value": "1"
+                  },
+                  {
+                    "Name": "attributes", 
+                    "Value": "1"
+                  },
+                  {
+                    "Name": "bits", 
+                    "Value": "0"
+                  },
+                  {
+                    "Name": "vertex_mode", 
+                    "Value": "0"
+                  } ]
+                }, 
+                "VertexAttributeList": {
+                  "Vertex": {
+                    "UniqueID": 4
+                  }
+                }
+              }
+            },
+            {
+              "osg.Geometry": {
+                "UniqueID": 21, 
+                "PrimitiveSetList": [ {
+                  "DrawElementsUShort": {
+                    "UniqueID": 23, 
+                    "Indices": {
+                      "Array": { 
+                        "Uint16Array": { 
+                          "File": "model_file_wireframe.bin",
+                          "Size": 42250,
+                          "Offset": 505860,
+                          "Encoding": "varint"
+                        }
+                      }, 
+                      "ItemSize": 1, 
+                      "Type": "ELEMENT_ARRAY_BUFFER"
+                    }, 
+                    "Mode": "LINES"
+                  }
+                } ], 
+                "UserDataContainer": {
+                  "UniqueID": 22, 
+                  "Values": [ {
+                    "Name": "wireframe", 
+                    "Value": "1"
+                  },
+                  {
+                    "Name": "attributes", 
+                    "Value": "1"
+                  },
+                  {
+                    "Name": "bits", 
+                    "Value": "0"
+                  },
+                  {
+                    "Name": "vertex_mode", 
+                    "Value": "0"
+                  } ]
+                }, 
+                "VertexAttributeList": {
+                  "Vertex": {
+                    "UniqueID": 12
+                  }
+                }
+              }
+            } ]
+          }
+        } ]
+      }
+    } ]
+  }
+}

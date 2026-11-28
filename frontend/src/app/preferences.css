@@ -1,0 +1,45 @@
+/*
+ * Language and theme switches (src/ui/preference-controls.ts): compact segmented controls in the console navbar, the
+ * drawer, the map top bar and the login page. Tokens only; 28px options, and the 44px touch minimum (--hit) on touch
+ * screens, where the two groups may wrap onto two lines in narrow places such as the drawer.
+ */
+.pref-controls { display: flex; align-items: center; flex-wrap: wrap; }
+.pref-group { display: inline-flex; align-items: center; }
+.pref-option { position: relative; display: grid; place-items: center; flex: none; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.pref-option::after {
+  content: attr(data-tooltip); position: absolute; inset-block-start: calc(100% + 8px); inset-inline-start: 50%;
+  translate: calc(50% * var(--start-x)) 0; white-space: nowrap; pointer-events: none; opacity: 0;
+}
+.pref-section { display: grid; gap: var(--space-2); }
+.pref-section > span { font-size: var(--text-12); color: var(--color-text-muted); }
+/* ── Language and theme switches (src/ui/preference-controls.ts), compact segmented controls ── */
+.pref-controls { gap: var(--space-2); flex-wrap: nowrap; }
+.pref-group {
+  gap: var(--space-half); padding: var(--space-half);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-raised);
+}
+.pref-option {
+  inline-size: var(--control-h-xs); block-size: var(--control-h-xs);
+  border-radius: var(--radius-sm); color: var(--color-text-muted);
+  font: var(--weight-medium) var(--text-12) / 1 var(--font-mono); letter-spacing: 0;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.pref-option svg { inline-size: 16px; block-size: 16px; }
+.pref-option:hover { background: var(--color-hover); color: var(--color-text); }
+.pref-option[aria-checked='true'] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border), var(--edge-highlight); }
+[data-theme='dark'] .pref-option[aria-checked='true'] { background: var(--color-overlay); color: var(--color-text); }
+.pref-option:active { background: var(--color-sunken); }
+.pref-option::after {
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui);
+  transition: opacity var(--dur-short) var(--ease-out) 0ms; z-index: var(--z-tooltip);
+}
+.pref-option:hover::after { transition-delay: var(--tooltip-delay); }
+.pref-option:focus-visible::after { transition-delay: 0ms; }
+.pref-host { min-block-size: 34px; min-inline-size: 168px; }
+@media (pointer: coarse) {
+  .pref-controls { flex-wrap: wrap; row-gap: var(--space-2); }
+  .pref-option { inline-size: var(--hit); block-size: var(--hit); }
+  .pref-host { min-block-size: 50px; min-inline-size: 96px; }
+}

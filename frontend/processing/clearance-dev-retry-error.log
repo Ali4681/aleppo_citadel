@@ -1,0 +1,72 @@
+⚠ Your version of Next.js is affected by a known security vulnerability. This command is continuing after the upgrade reminder.
+Reference: https://registry.npmjs.org/-/npm/v1/security/advisories/bulk
+[browser] Unexpected import of module [project]/src/lib/map/reference-tools.ts [app-client] (ecmascript, async loader) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (src/components/VoxelCity.tsx:246:39)
+[browser] Unexpected import of module [project]/src/lib/map/reference-tools.ts [app-client] (ecmascript) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (file://D:/aleppo_map2/.next/dev/static/chunks/_1aoxc78eftj6l._.js?id=%255Bproject%255D/src/lib/map/reference-tools.ts+%255Bapp-client%255D+(ecmascript,+async+loader)
+[browser] Unexpected import of module [project]/src/lib/map/citadel.ts [app-client] (ecmascript, async loader) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (src/components/VoxelCity.tsx:262:44)
+[browser] Unexpected import of module [project]/src/lib/map/citadel.ts [app-client] (ecmascript) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (file://D:/aleppo_map2/.next/dev/static/chunks/_1kt9ddfkx4f_q._.js:31:16)
+[browser] Unexpected import of module [project]/src/lib/map/cafe-placement.ts [app-client] (ecmascript, async loader) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (src/components/VoxelCity.tsx:267:35)
+[browser] Unexpected import of module [project]/src/lib/map/cafe-placement.ts [app-client] (ecmascript) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (file://D:/aleppo_map2/.next/dev/static/chunks/_1aoxc78eftj6l._.js?id=%255Bproject%255D/src/lib/map/cafe-placement.ts+%255Bapp-client%255D+(ecmascript,+async+loader)
+[browser] Unexpected import of module [project]/src/lib/map/grand-mosque.ts [app-client] (ecmascript, async loader) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (src/components/VoxelCity.tsx:331:33)
+[browser] Unexpected import of module [project]/src/lib/map/grand-mosque.ts [app-client] (ecmascript) from module [project]/src/components/VoxelCity.tsx [app-client] (ecmascript), which was deleted by an HMR update (.next\dev\static\chunks\_1a_dsteyu506u._.js:9:16)
+⚠ Found a change in next.config.ts. Restarting the server to apply the changes...
+Turbopack build encountered 1 error:
+./src/app
+Error: Could not find the Next.js package (next/package.json)
+Resolved from: D:\aleppo_map2\src\app
+Filesystem root used for resolution: D:\aleppo_map2
+
+Possible causes:
+  - node_modules is being reorganized by a concurrent install (e.g. pnpm adding a package with a `next` peer dependency). This is transient and should clear once the install completes.
+  - node_modules/next was removed, renamed, or has a broken symlink.
+  - The workspace root is incorrect — see turbopack.root in the Next.js config docs for how to configure it.
+  - In a monorepo, the Next.js package may only exist in a directory above the closest directory containing a package manager lockfile. The workspace root is detected by locating the nearest package manager lockfile.
+  - Next.js is installed globally rather than as a project dependency. This is not supported; install it locally.
+
+Note: To ensure a hermetic build and a portable cache, files outside of the workspace root are not compiled.
+
+https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory
+
+
+⚠ Fast Refresh had to perform a full reload when ./node_modules/next/dist/client/app-bootstrap.js changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⨯ TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+⨯ TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+⨯ TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+TypeError: routeModule.ensureInstrumentation is not a function
+    at ignore-listed frames {
+  page: '/aleppo-3d'
+}
+⨯ TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames
+TypeError: ensureInstrumentationRegisteredWithDeferredSpans is not a function
+    at ignore-listed frames

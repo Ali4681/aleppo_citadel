@@ -1,0 +1,223 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by request) · redesign: full · modes: light+dark
+ * idea: "the damage register is the product; graphite steps back, olive marks what you can act on" · vibe: "sharp quiet fast technical instrument"
+ * paper: oklch(98.5% 0.0015 262) / oklch(14.1% 0.004 262) · accent: oklch(51.5% 0.122 124) / oklch(78.5% 0.135 124) · display: Geist + IBM Plex Sans Arabic · body: same · figures: Geist Mono
+ * nav: kept shell (sidebar + top bar), redesigned · signature: the damage register table and the 3D city answering it · states: loading, empty, filtered-empty, error, full
+ * axes: light+dark/grotesk-sans/chromatic-olive · posture: Restrained · contrast: pass (palette.mjs, both themes) · near Vantage: the brief pins paper, accent and face · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, the brief pins a near-black + olive tech look; specificity carried by the damage register and the city instead */
+/* Hallmark · user decisions 2026-11-28: layout snaps (only transform/opacity/clip-path animate) · type 12/13/14/16/20/24/32 kept with pinned roles · OKLCH mixed a hair off zinc/lime · dark lifts by lightness, no drop shadow */
+
+/*
+ * Graphite & Olive tokens (DESIGN.md is the source of truth; change a value there first). Light is :root, dark is
+ * [data-theme='dark'] on <html> (src/theme/theme.ts).
+ */
+:root {
+  color-scheme: light;
+  /* Surfaces */
+  --color-bg: oklch(98.5% 0.0015 262);          /* #F9FAFB */
+  --color-surface: oklch(100% 0 0);             /* #FFFFFF */
+  --color-raised: oklch(96.8% 0.0025 262);      /* #F3F4F6 */
+  --color-overlay: oklch(100% 0 0);             /* #FFFFFF */
+  --color-sunken: oklch(94.5% 0.003 262);       /* #ECEDEF */
+  --color-hover: oklch(95.8% 0.003 262);        /* #F0F1F3 */
+  --color-scrim: oklch(16% 0.006 262 / 0.4);
+  /* Lines */
+  --color-border: oklch(92.1% 0.004 262);       /* #E3E5E8 decorative */
+  --color-border-strong: oklch(64% 0.012 262);  /* #888C94 field edges, 3:1 */
+  /* Text */
+  --color-text: oklch(16% 0.006 262);           /* #0C0D10 */
+  --color-text-muted: oklch(51% 0.014 262);     /* #62666E */
+  /* Olive accent: primary action, current item, focus, selection */
+  --color-accent: oklch(51.5% 0.122 124);       /* #59720F */
+  --color-accent-hover: oklch(45.5% 0.108 124); /* #4A600A */
+  --color-accent-text: oklch(47.5% 0.112 124);  /* #4F660D */
+  --color-accent-tint: oklch(96.2% 0.032 122);  /* #EFF6DF */
+  --color-on-accent: oklch(99% 0.006 122);      /* #FBFCF8 */
+  --color-focus: var(--color-accent);
+  --color-selection: oklch(51.5% 0.122 124 / 0.2);
+  /* Semantic (never the accent hue) */
+  --color-success: oklch(50% 0.1 165);          /* #117555 */
+  --color-success-tint: oklch(96.2% 0.025 165); /* #E4F8EE */
+  --color-warning: oklch(53% 0.125 58);         /* #A05605 */
+  --color-warning-tint: oklch(96.5% 0.026 75);  /* #FEF1E1 */
+  --color-danger: oklch(52% 0.19 27);           /* #BE2323 */
+  --color-danger-hover: oklch(46% 0.17 27);
+  --color-danger-tint: oklch(96.2% 0.018 20);   /* #FFEEED */
+  --color-on-danger: oklch(99% 0.004 20);
+  --color-info: oklch(51% 0.14 258);            /* #2D64B5 */
+  --color-info-tint: oklch(96.2% 0.016 255);    /* #EBF3FD */
+  /* Map chrome */
+  --color-label: oklch(20% 0.006 262 / 0.9);
+  --color-on-label: oklch(97.5% 0.002 262);
+  --color-map-ground: oklch(90% 0.006 250);
+  /* Depth: border first; a soft shadow only on popovers and dialogs, light theme only */
+  --shadow-pop: 0 8px 24px oklch(16% 0.006 262 / 0.07), 0 1px 3px oklch(16% 0.006 262 / 0.05);
+  --edge-highlight: inset 0 0 0 0 transparent;
+  --brand-tile: oklch(96.8% 0.0025 262);
+  --brand-mark: oklch(16% 0.006 262);
+
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: oklch(14.1% 0.004 262);           /* #08090B */
+  --color-surface: oklch(17.8% 0.004 262);      /* #101113 */
+  --color-raised: oklch(21.2% 0.005 262);       /* #17191B */
+  --color-overlay: oklch(22.8% 0.005 262);      /* #1B1C1F */
+  --color-sunken: oklch(16.5% 0.004 262);       /* #0D0E10 */
+  --color-hover: oklch(23.5% 0.005 262);        /* #1D1E20 */
+  --color-scrim: oklch(0% 0 0 / 0.6);
+  --color-border: oklch(27.4% 0.006 262);       /* #26272A */
+  --color-border-strong: oklch(52% 0.012 262);  /* #656970 */
+  --color-text: oklch(97.5% 0.002 262);         /* #F6F7F8 */
+  --color-text-muted: oklch(71.5% 0.013 262);   /* #9FA3AB */
+  --color-accent: oklch(78.5% 0.135 124);       /* #A7C761 */
+  --color-accent-hover: oklch(83% 0.13 124);    /* #B6D674 */
+  --color-accent-text: oklch(82% 0.13 124);     /* #B3D270 */
+  --color-accent-tint: oklch(25.5% 0.045 124);  /* #1E260C */
+  --color-on-accent: oklch(20% 0.04 124);       /* #121904 */
+  --color-selection: oklch(78.5% 0.135 124 / 0.24);
+  --color-success: oklch(76% 0.12 165);         /* #5BC99E */
+  --color-success-tint: oklch(24.5% 0.04 165);  /* #0A261C */
+  --color-warning: oklch(80% 0.13 70);          /* #F3AE58 */
+  --color-warning-tint: oklch(25% 0.045 65);    /* #301D08 */
+  --color-danger: oklch(71% 0.16 24);           /* #F5746F */
+  --color-danger-hover: oklch(76% 0.14 24);
+  --color-danger-tint: oklch(25% 0.05 22);      /* #361717 */
+  --color-on-danger: oklch(18% 0.04 24);
+  --color-info: oklch(75% 0.11 252);            /* #79B2F2 */
+  --color-info-tint: oklch(24.5% 0.045 255);    /* #112135 */
+  --color-label: oklch(20% 0.006 262 / 0.9);
+  --color-on-label: oklch(97.5% 0.002 262);
+  --color-map-ground: oklch(20% 0.006 250);
+  /* Dark: elevation is lightness plus a faint top highlight, never a drop shadow */
+  --shadow-pop: inset 0 1px 0 oklch(100% 0 0 / 0.05);
+  --edge-highlight: inset 0 1px 0 oklch(100% 0 0 / 0.04);
+  --brand-tile: oklch(21.2% 0.005 262);
+  --brand-mark: oklch(97.5% 0.002 262);
+}
+
+:root {
+  /* Type: IBM Plex Sans Arabic in Arabic; Geist in English (switched below); Geist Mono for standalone figures */
+  --font-ui: var(--font-plex-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --text-12: 0.75rem;    /* meta, helper, kbd, tooltip */
+  --text-13: 0.8125rem;  /* badges, counts, table heads, group labels, breadcrumbs */
+  --text-14: 0.875rem;   /* cells, nav, buttons, labels, menus */
+  --text-16: 1rem;       /* body, inputs */
+  --text-20: 1.25rem;    /* panel and dialog titles, KPI figures */
+  --text-24: 1.5rem;     /* page titles */
+  --text-32: 2rem;       /* login display */
+  --leading-12: 1rem;
+  --leading-13: 1.125rem;
+  --leading-14: 1.25rem;
+  --leading-16: 1.5rem;
+  --leading-20: 1.75rem;
+  --leading-24: 2rem;
+  --leading-32: 2.5rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --tracking-heading: 0;
+  --tracking-title: 0;
+
+  /* Space: 4pt micro, 8pt layout (the project's names) */
+  --space-half: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --control-h-xs: 28px;
+  --hit: 44px;
+  --icon: 18px;
+  --navbar-h: 56px;
+  --sidebar-w: 260px;
+  --sidebar-w-collapsed: 64px;
+  --row-h: 44px;
+  --content-max: 1280px;
+
+  --dur-micro: 120ms;
+  --dur-short: 150ms;
+  --dur-base: 200ms;
+  --dur-exit: 140ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --tooltip-delay: 800ms;
+
+  --z-base: 1;
+  --z-raised: 10;
+  --z-sticky: 200;
+  --z-navbar: 300;
+  --z-drawer: 400;
+  --z-dialog: 450;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+}
+
+/* English: Geist on the same scale; headings tighten slightly. Arabic is never letter-spaced. */
+:root:lang(en) {
+  --font-ui: var(--font-geist), 'Geist', var(--font-plex-arabic), system-ui, sans-serif;
+  --tracking-heading: -0.015em;
+  --tracking-title: -0.02em;
+}
+
+@media (pointer: coarse) {
+  :root { --control-h: 44px; --control-h-sm: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-micro: 0ms; --dur-short: 0ms; --dur-base: 0ms; --dur-exit: 0ms; }
+}
+
+/* Theme-independent: they describe the city and its damage, not the chrome (DESIGN.md §3). */
+:root {
+  /* Damage scale: one red hue, light to dark; identical in both themes (src/lib/damage.ts) */
+  --damage-1: #F4A6A0;
+  --damage-2: #E8675C;
+  --damage-3: #CC2F2A;
+  --damage-4: #961B1B;
+  --damage-5: #5C0B0B;
+  --damage-historic: #5b5f66;
+
+  /* Scene palette: colours painted into the 3D city (src/lib/map/scene-palette.ts), mirrored by legend swatches */
+  --scene-residential: #d9cdb3;
+  --scene-dark-stone: #a68c73;
+  --scene-worship: #ece7d9;
+  --scene-market: #c5b28d;
+  --scene-fortification: #b9b2a2;
+  --scene-asphalt: #39424b;
+  --scene-alley: #d7c6a5;
+  --scene-curb: #cbbf9f;
+  --scene-road-mark: #e6dfc0;
+  --scene-covered-roof: #9c8870;
+  --scene-water: #428db8;
+  --scene-green: #82a66b;
+  --scene-cemetery: #91a18b;
+  --scene-rock: #a29b8c;
+  --scene-tree: #547d3d;
+  --scene-service: #edb657;
+  --scene-selection: #ffda68;
+  --voxel-buildings: #d6c5a5;
+  --voxel-roads: #7fc7d3;
+  --voxel-green: #568a6b;
+  --voxel-landmarks: #f6ab64;
+  --voxel-ground: #48626b;
+  --voxel-citadel: #c8a66e;
+  --voxel-mosque: #e6d5b2;
+
+  /* Physical x-direction of the inline-start edge: +1 in RTL (right), -1 in LTR (left). Used by slide-in motion. */
+  --start-x: 1;
+}
+[dir='ltr'] { --start-x: -1; }

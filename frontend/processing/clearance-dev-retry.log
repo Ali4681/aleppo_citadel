@@ -1,0 +1,44 @@
+▲ Next.js 16.4.0 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 363ms
+✓ Running next.config.ts took 31ms
+Creating turbopack project { dir: 'D:\\aleppo_map2', testMode: true }
+
+ GET /aleppo-3d 200 in 317ms (next.js: 176ms, application-code: 141ms)
+ GET /aleppo-3d 200 in 230ms (next.js: 8ms, application-code: 222ms)
+ GET /aleppo-3d 200 in 32ms (next.js: 1.1ms, application-code: 31ms)
+ GET /aleppo-3d 200 in 32ms (next.js: 1.1ms, application-code: 31ms)
+✓ Compiled in 41ms
+✓ Compiled in 39ms
+ GET /aleppo-3d 200 in 64ms (next.js: 5ms, application-code: 59ms)
+✓ Compiled in 94ms
+✓ Compiled in 63ms
+ GET /aleppo-3d 200 in 35ms (next.js: 1.5ms, application-code: 34ms)
+✓ Compiled in 7ms
+ GET /aleppo-3d 200 in 61ms (next.js: 5ms, application-code: 56ms)
+ GET /aleppo-3d 200 in 80ms (next.js: 3ms, application-code: 77ms)
+ GET /aleppo-3d 200 in 42ms (next.js: 2ms, application-code: 40ms)
+▲ Next.js 16.4.0 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 377ms
+✓ Running next.config.ts took 30ms
+Creating turbopack project { dir: 'D:\\aleppo_map2', testMode: true }
+
+ GET /aleppo-3d 200 in 399ms (next.js: 215ms, application-code: 184ms)
+✓ Compiled in 582ms
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\shared\\lib\\router\\routes").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (1.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\esm\\server\\mcp\\tools\\get-server-action-by-id.js").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (3.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\compiled\\@next\\react-refresh-utils\\dist\\ReactRefreshRspackPlugin.js").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (7.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\server\\use-cache\\tiered-cache-handler.js.map").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\shared\\lib\\router").
+✓ Compiled in 1412ms
+ GET /aleppo-3d 500 in 1201ms (next.js: 1188ms, application-code: 13ms)
+ GET /aleppo-3d 500 in 1202ms (next.js: 1188ms, application-code: 14ms)
+ GET /aleppo-3d 500 in 1267ms (next.js: 1264ms, application-code: 2ms)
+ GET /aleppo-3d 500 in 1268ms (next.js: 1264ms, application-code: 3ms)
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\compiled\\react-server-dom-webpack\\cjs").
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\D:\\aleppo_map2\\node_modules\\next\\dist\\compiled\\image-size").
+ GET /aleppo-3d 500 in 29ms (next.js: 27ms, application-code: 2.0ms)
+ GET /aleppo-3d 500 in 30ms (next.js: 27ms, application-code: 2ms)

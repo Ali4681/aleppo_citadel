@@ -1,0 +1,2 @@
+-r ../citadel/requirements.txt
+pymupdf==2.0

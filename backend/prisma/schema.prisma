@@ -1,0 +1,520 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AssetStatus {
+  UNKNOWN
+  PLANNED
+  ACTIVE
+  INACTIVE
+  UNDER_MAINTENANCE
+  DAMAGED
+  DESTROYED
+  DECOMMISSIONED
+}
+
+enum AssetCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  CRITICAL
+  UNKNOWN
+}
+
+enum BuildingUse {
+  RESIDENTIAL
+  COMMERCIAL
+  MIXED_USE
+  RELIGIOUS
+  EDUCATIONAL
+  HEALTHCARE
+  INDUSTRIAL
+  GOVERNMENT
+  CULTURAL
+  STORAGE
+  OTHER
+}
+
+enum BuildingMaterial {
+  STONE
+  LIMESTONE
+  BASALT
+  BRICK
+  CONCRETE
+  REINFORCED_CONCRETE
+  STEEL
+  MUD_BRICK
+  MIXED
+  OTHER
+  UNKNOWN
+}
+
+enum RoadClass {
+  MOTORWAY
+  TRUNK
+  PRIMARY
+  SECONDARY
+  TERTIARY
+  RESIDENTIAL
+  LIVING_STREET
+  SERVICE
+  PEDESTRIAN
+  FOOTWAY
+  TRACK
+  OTHER
+}
+
+enum RoadSurface {
+  ASPHALT
+  CONCRETE
+  PAVING_STONES
+  COBBLESTONE
+  GRAVEL
+  DIRT
+  SAND
+  UNPAVED
+  OTHER
+  UNKNOWN
+}
+
+enum UtilityType {
+  WATER
+  WASTEWATER
+  STORMWATER
+  ELECTRICITY
+  TELECOMMUNICATIONS
+}
+
+enum NetworkAssetKind {
+  PIPE
+  CONDUIT
+  CABLE
+  OVERHEAD_LINE
+  CHANNEL
+}
+
+enum NetworkNodeKind {
+  JUNCTION
+  MANHOLE
+  VALVE
+  HYDRANT
+  PUMP
+  TANK
+  RESERVOIR
+  WELL
+  INTAKE
+  OUTFALL
+  DRAIN
+  CATCH_BASIN
+  POLE
+  TRANSFORMER
+  SUBSTATION
+  CABINET
+  HANDHOLE
+  TOWER
+  GENERATOR
+  METER
+  OTHER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  RESTORE
+  SUBMIT
+  APPROVE
+  REJECT
+}
+
+enum AssessmentStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  name         String
+  passwordHash String
+  isActive     Boolean    @default(true)
+  /// Sees every neighbourhood, including records with no district (migrated editors). Roles with areas.all see everything anyway.
+  allAreas     Boolean    @default(false)
+  /// Set when the stored password is below the current policy or was reset by an administrator.
+  mustChangePassword Boolean @default(false)
+  failedLoginCount Int     @default(0)
+  lockedUntil  DateTime?
+  tokenVersion Int        @default(0)
+  lastLoginAt  DateTime?
+  /// When the user last changed their own password (shown on the profile page).
+  passwordChangedAt DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  roles        UserRoleAssignment[]
+  areas        UserArea[]
+  assessments  Assessment[] @relation("AssessmentAuthor")
+  reviews      Assessment[] @relation("AssessmentReviewer")
+
+  @@index([isActive])
+}
+
+/// Every permission the API checks (src/access/catalog.ts).
+model Permission {
+  key       String           @id
+  area      String
+  nameEn    String
+  nameAr    String
+  sortOrder Int              @default(0)
+  roles     RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id            String               @id @default(uuid()) @db.Uuid
+  key           String               @unique
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  /// Seeded roles cannot be deleted; system_admin always holds every permission.
+  isSystem      Boolean              @default(false)
+  landing       String               @default("dashboard")
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  permissions   RolePermission[]
+  users         UserRoleAssignment[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId        String     @db.Uuid
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionKey String
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@map("role_permissions")
+}
+
+model UserRoleAssignment {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId    String   @db.Uuid
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+/// Neighbourhoods (districts). Records are scoped by their district text, which matches a neighbourhood name.
+model Neighborhood {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  nameEn    String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  users     UserArea[]
+
+  @@map("neighborhoods")
+}
+
+model UserArea {
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  neighborhoodId String       @db.Uuid
+  neighborhood   Neighborhood @relation(fields: [neighborhoodId], references: [id], onDelete: Cascade)
+
+  @@id([userId, neighborhoodId])
+  @@map("user_areas")
+}
+
+/// A field engineer's proposed change to one record: draft → submitted → approved (applied) or rejected (with a reason).
+model Assessment {
+  id              String           @id @default(uuid()) @db.Uuid
+  entityType      String
+  entityId        String           @db.Uuid
+  buildingId      String?          @db.Uuid
+  building        Building?        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  /// The record's district when the assessment was last saved, for area scoping of the review queue.
+  district        String?
+  status          AssessmentStatus @default(DRAFT)
+  changes         Json             @db.JsonB
+  /// The record's values for the changed fields when it was submitted, to show what approval would change.
+  baseline        Json?            @db.JsonB
+  authorId        String           @db.Uuid
+  author          User             @relation("AssessmentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  reviewerId      String?          @db.Uuid
+  reviewer        User?            @relation("AssessmentReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  rejectionReason String?          @db.Text
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status, submittedAt])
+  @@index([entityType, entityId, status])
+  @@index([authorId, status])
+  @@index([district])
+  @@map("assessments")
+}
+
+/// Sign-ins, lockouts and account administration.
+model SecurityEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  type       String
+  actorId    String?  @db.Uuid
+  actorEmail String?
+  actorRole  String?
+  targetId   String?
+  email      String?
+  ipAddress  String?
+  userAgent  String?
+  details    Json?    @db.JsonB
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([email, createdAt])
+  @@map("security_events")
+}
+
+model Setting {
+  key       String   @id
+  value     Json     @db.JsonB
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model Building {
+  id                  String          @id @default(uuid()) @db.Uuid
+  externalId          String?         @unique
+  source              String?
+  name                String?
+  nameAr              String?
+  use                 BuildingUse     @default(OTHER)
+  status              AssetStatus     @default(UNKNOWN)
+  condition           AssetCondition  @default(UNKNOWN)
+  material            BuildingMaterial @default(UNKNOWN)
+  levels              Int?
+  heightMeters        Decimal?        @db.Decimal(8, 2)
+  footprintAreaSqm    Decimal?        @db.Decimal(12, 2)
+  constructionYear    Int?
+  address             String?
+  district            String?
+  heritageProtected   Boolean         @default(false)
+  heritageNotes       String?         @db.Text
+  damageNotes         String?
+  /// Assessment photos: [{ dataUrl, name, addedAt }], at most 6.
+  photos              Json?           @db.JsonB
+  displayColor        String?         @db.VarChar(7)
+  editorNote          String?         @db.Text
+  damagePercent       Int?
+  repairCost          Decimal?        @db.Decimal(14, 2)
+  costCurrency        String?         @db.VarChar(3)
+  inspectionDate      DateTime?       @db.Date
+  nextInspectionDate  DateTime?       @db.Date
+  geometry            Json            @db.JsonB
+  minLongitude        Decimal         @db.Decimal(11, 8)
+  minLatitude         Decimal         @db.Decimal(10, 8)
+  maxLongitude        Decimal         @db.Decimal(11, 8)
+  maxLatitude         Decimal         @db.Decimal(10, 8)
+  properties          Json?           @db.JsonB
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  deletedAt           DateTime?
+  auditEvents         AuditEvent[]
+  assessments         Assessment[]
+
+  @@index([status, condition])
+  @@index([district])
+  @@index([use])
+  @@index([deletedAt])
+  @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])
+}
+
+model Road {
+  id                 String          @id @default(uuid()) @db.Uuid
+  externalId         String?         @unique
+  source             String?
+  name               String?
+  nameAr             String?
+  roadClass          RoadClass       @default(RESIDENTIAL)
+  surface            RoadSurface     @default(UNKNOWN)
+  status             AssetStatus     @default(UNKNOWN)
+  condition          AssetCondition  @default(UNKNOWN)
+  lanes              Int?
+  widthMeters        Decimal?        @db.Decimal(7, 2)
+  lengthMeters       Decimal?        @db.Decimal(12, 2)
+  speedLimitKph      Int?
+  oneWay             Boolean         @default(false)
+  lit                Boolean?
+  addressFrom        String?
+  addressTo          String?
+  district           String?
+  lastInspectedAt    DateTime?
+  geometry           Json            @db.JsonB
+  minLongitude       Decimal         @db.Decimal(11, 8)
+  minLatitude        Decimal         @db.Decimal(10, 8)
+  maxLongitude       Decimal         @db.Decimal(11, 8)
+  maxLatitude        Decimal         @db.Decimal(10, 8)
+  properties         Json?           @db.JsonB
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deletedAt          DateTime?
+  auditEvents        AuditEvent[]
+
+  @@index([roadClass, status])
+  @@index([district])
+  @@index([deletedAt])
+  @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])
+}
+
+model UtilityNetwork {
+  id            String          @id @default(uuid()) @db.Uuid
+  name          String
+  nameAr        String?
+  utilityType   UtilityType
+  operator      String?
+  /// "simulated" for the sample networks written by prisma/seed-networks.ts.
+  source        String?
+  description   String?
+  status        AssetStatus     @default(UNKNOWN)
+  district      String?
+  geometry      Json?           @db.JsonB
+  minLongitude  Decimal?        @db.Decimal(11, 8)
+  minLatitude   Decimal?        @db.Decimal(10, 8)
+  maxLongitude  Decimal?        @db.Decimal(11, 8)
+  maxLatitude   Decimal?        @db.Decimal(10, 8)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  deletedAt     DateTime?
+  nodes         NetworkNode[]
+  segments      NetworkSegment[]
+
+  @@index([utilityType, status])
+  @@index([district])
+  @@index([deletedAt])
+  @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])
+}
+
+model NetworkNode {
+  id             String          @id @default(uuid()) @db.Uuid
+  networkId      String          @db.Uuid
+  network        UtilityNetwork  @relation(fields: [networkId], references: [id], onDelete: Restrict)
+  externalId     String?
+  name           String?
+  nodeKind       NetworkNodeKind
+  source         String?
+  district       String?
+  status         AssetStatus     @default(UNKNOWN)
+  condition      AssetCondition  @default(UNKNOWN)
+  elevationM     Decimal?        @db.Decimal(9, 3)
+  installDate    DateTime?       @db.Date
+  lastInspectedAt DateTime?
+  geometry       Json            @db.JsonB
+  minLongitude  Decimal         @db.Decimal(11, 8)
+  minLatitude   Decimal         @db.Decimal(10, 8)
+  maxLongitude  Decimal         @db.Decimal(11, 8)
+  maxLatitude   Decimal         @db.Decimal(10, 8)
+  properties     Json?           @db.JsonB
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  fromSegments   NetworkSegment[] @relation("SegmentFromNode")
+  toSegments     NetworkSegment[] @relation("SegmentToNode")
+
+  @@unique([networkId, externalId])
+  @@index([networkId, nodeKind, status])
+  @@index([district])
+  @@index([deletedAt])
+  @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])
+}
+
+model NetworkSegment {
+  id               String           @id @default(uuid()) @db.Uuid
+  networkId        String           @db.Uuid
+  network          UtilityNetwork   @relation(fields: [networkId], references: [id], onDelete: Restrict)
+  externalId       String?
+  name             String?
+  assetKind        NetworkAssetKind @default(PIPE)
+  source           String?
+  status           AssetStatus      @default(UNKNOWN)
+  condition        AssetCondition   @default(UNKNOWN)
+  fromNodeId       String?          @db.Uuid
+  fromNode         NetworkNode?     @relation("SegmentFromNode", fields: [fromNodeId], references: [id], onDelete: Restrict)
+  toNodeId         String?          @db.Uuid
+  toNode           NetworkNode?     @relation("SegmentToNode", fields: [toNodeId], references: [id], onDelete: Restrict)
+  material         String?
+  diameterMm       Decimal?         @db.Decimal(8, 2)
+  lengthMeters     Decimal?         @db.Decimal(12, 2)
+  depthMeters      Decimal?         @db.Decimal(8, 2)
+  slopePercent     Decimal?         @db.Decimal(7, 3)
+  pressureBar      Decimal?         @db.Decimal(8, 2)
+  capacity         Decimal?         @db.Decimal(12, 3)
+  capacityUnit     String?
+  voltageKv        Decimal?         @db.Decimal(8, 3)
+  phases           Int?
+  fiberCount       Int?
+  bandwidthMbps    Decimal?         @db.Decimal(12, 2)
+  installDate      DateTime?        @db.Date
+  lastInspectedAt  DateTime?
+  district         String?
+  geometry         Json             @db.JsonB
+  minLongitude     Decimal          @db.Decimal(11, 8)
+  minLatitude      Decimal          @db.Decimal(10, 8)
+  maxLongitude     Decimal          @db.Decimal(11, 8)
+  maxLatitude      Decimal          @db.Decimal(10, 8)
+  properties       Json?            @db.JsonB
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+  auditEvents      AuditEvent[]
+
+  @@unique([networkId, externalId])
+  @@index([networkId, status, condition])
+  @@index([fromNodeId])
+  @@index([toNodeId])
+  @@index([deletedAt])
+  @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])
+}
+
+model AuditEvent {
+  id               String         @id @default(uuid()) @db.Uuid
+  action           AuditAction
+  entityType       String         @default("unknown")
+  entityId         String?        @db.Uuid
+  actor            String?
+  actorId          String?        @db.Uuid
+  /// The actor's role keys when the change was made (comma-separated).
+  actorRole        String?
+  ipAddress        String?
+  userAgent        String?
+  before           Json?          @db.JsonB
+  after            Json?          @db.JsonB
+  createdAt        DateTime       @default(now())
+  buildingId       String?        @db.Uuid
+  building         Building?      @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  roadId           String?        @db.Uuid
+  road             Road?          @relation(fields: [roadId], references: [id], onDelete: SetNull)
+  networkSegmentId String?        @db.Uuid
+  networkSegment   NetworkSegment? @relation(fields: [networkSegmentId], references: [id], onDelete: SetNull)
+
+  @@index([buildingId, createdAt])
+  @@index([roadId, createdAt])
+  @@index([networkSegmentId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}

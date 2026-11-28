@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "reference": "User-supplied frontal entrance and aerial photographs, 8 November 2026. Artistic colour matching under the viewer lighting; not calibrated reflectance measurements.",
+  "stone": {
+    "shadow": "#76786f",
+    "midtone": "#b4b3a8",
+    "highlight": "#d6d3c5",
+    "source_luminance": [0.089, 0.365, 0.607],
+    "saturation": 0.06,
+    "macro_variation": 0.18,
+    "macro_metres": 24,
+    "normal_strength": 0.38,
+    "occlusion_strength": 0.40
+  },
+  "earth": {
+    "shadow": "#4b4a41",
+    "midtone": "#706c5b",
+    "highlight": "#9b9784",
+    "source_luminance": [0.039, 0.111, 0.289],
+    "saturation": 0.03,
+    "macro_variation": 0.60,
+    "macro_metres": 32,
+    "normal_strength": 0.10,
+    "occlusion_strength": 0.30
+  }
+}

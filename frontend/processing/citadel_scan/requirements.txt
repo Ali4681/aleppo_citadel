@@ -1,0 +1,2 @@
+-r ../citadel/requirements.txt
+fast-simplification==0.2.0

@@ -1,0 +1,16 @@
+{
+  "source_id": "r71855",
+  "documented_state": "Historical appearance in the 1999–2002 archives reproduced in the supplied 2017 paper",
+  "estimated_parameters_metres": {
+    "roof_height": 9.5,
+    "arcade_spring": 4.0,
+    "arcade_apex": 7.4,
+    "minaret_height": 45,
+    "minaret_width": 5.8,
+    "large_fountain_radius": 3.8,
+    "small_fountain_radius": 2.2
+  },
+  "arcade_bays": {"south": 15, "north": 15, "east": 9, "west": 9},
+  "floor_image_rotation_degrees": 180,
+  "interpretation": "Mapped footprint and courtyard; source orthophoto pattern and original reference images. Architectural heights, bay counts, relief, fountain placement, floor-image orientation and unseen details are interpretive; this is not a surveyed reconstruction or a representation of current condition."
+}

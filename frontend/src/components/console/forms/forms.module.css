@@ -1,0 +1,17 @@
+/* Hallmark · create sheet, Graphite & Olive (DESIGN.md §8, §11) · accordion sections in one bordered block, inline map picker, sticky actions */
+
+.form { display: grid; gap: var(--space-4); }
+.tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-12); }
+.sections { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.help { margin: 0 0 var(--space-3); font-size: var(--text-13); line-height: var(--leading-13); }
+.pickRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-3); }
+.pickStatus { color: var(--color-text); font-size: var(--text-13); }
+.map { block-size: min(360px, 50dvh); margin-block-end: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-sunken); }
+.map iframe { display: block; inline-size: 100%; block-size: 100%; border: 0; }
+.geoHelp { display: block; min-block-size: var(--leading-12); margin-block: var(--space-1) var(--space-3); color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.geoError { color: var(--color-danger-text); }
+.actions {
+  position: sticky; inset-block-end: calc(-1 * var(--dialog-pad, var(--space-5))); z-index: 1; display: flex; justify-content: flex-end; gap: var(--space-2);
+  margin: 0 calc(-1 * var(--dialog-pad, var(--space-5))) calc(-1 * var(--dialog-pad, var(--space-5)));
+  padding: var(--space-3) var(--dialog-pad, var(--space-5)); background: var(--color-overlay); border-block-start: 1px solid var(--color-border);
+}
