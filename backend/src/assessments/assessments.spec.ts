@@ -7,6 +7,7 @@ import { SYSTEM_ROLES, type Permission } from '../access/catalog.js';
 import { AssetsService } from '../assets/assets.service.js';
 import { RejectAssessmentDto } from './assessments.dto.js';
 import { AssessmentsService } from './assessments.service.js';
+import type { PriorityService } from '../priority/priority.service.js';
 
 type Rec = Record<string, unknown> & { id: string };
 const actor = (role: string, id: string, extra: Partial<Actor> = {}): Actor => {
@@ -48,7 +49,8 @@ function store() {
   });
   const prisma: Record<string, unknown> = { building: table(buildings), assessment: table(assessments), auditEvent: table(audit) };
   prisma.$transaction = async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma);
-  const service = new AssessmentsService(prisma as unknown as PrismaService, new AssetsService(prisma as unknown as PrismaService));
+  const priority = { refreshBuildings: vi.fn(async () => false), schedule: vi.fn() } as unknown as PriorityService;
+  const service = new AssessmentsService(prisma as unknown as PrismaService, new AssetsService(prisma as unknown as PrismaService, priority), priority);
   return { service, buildings, assessments, audit };
 }
 const request = (who: Actor) => ({ actor: who.email, actorId: who.id, actorRole: who.roles[0].key });

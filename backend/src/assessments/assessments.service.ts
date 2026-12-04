@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { can, inScope, type Actor, type RequestActor } from '../access/access.js';
 import { ASSESSMENT_FIELDS, type AssessableType } from '../access/catalog.js';
 import { AssetsService, geometry, scoped, transformData, withoutHiddenNotes, type GeometryKind } from '../assets/assets.service.js';
+import { PriorityService } from '../priority/priority.service.js';
 import { AssessmentChangesDto, AssessmentQueryDto, CreateAssessmentDto, RejectAssessmentDto, UpdateAssessmentDto } from './assessments.dto.js';
 
 type Delegate = { findFirst: (args: unknown) => Promise<Record<string, unknown> | null>; update: (args: unknown) => Promise<Record<string, unknown>> };
@@ -18,7 +19,7 @@ const PEOPLE = { author: { select: { id: true, name: true, email: true } }, revi
  */
 @Injectable()
 export class AssessmentsService {
-  constructor(private readonly prisma: PrismaService, private readonly assets: AssetsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly assets: AssetsService, private readonly priority: PriorityService) {}
 
   private model(type: AssessableType, tx: Prisma.TransactionClient = this.prisma): Delegate {
     return (type === 'building' ? tx.building : type === 'road' ? tx.road : type === 'networkNode' ? tx.networkNode : tx.networkSegment) as unknown as Delegate;
@@ -115,19 +116,26 @@ export class AssessmentsService {
     return assessment;
   }
 
-  /** Applies the proposed changes to the record, in one transaction with the status change and the change log. */
+  /**
+   * Applies the proposed changes to the record, in one transaction with the status change, the change log and the
+   * building's intervention priority (approved damage is what the score reads).
+   */
   async approve(id: string, actor: Actor, request: RequestActor) {
     const assessment = await this.reviewable(id, actor);
     const type = assessment.entityType as AssessableType;
     const changes = assessment.changes as Record<string, unknown>;
-    return this.prisma.$transaction(async (tx) => {
+    let rescoreAll = false;
+    const reviewed = await this.prisma.$transaction(async (tx) => {
       const before = await this.model(type, tx).findFirst({ where: { id: assessment.entityId, deletedAt: null } });
       if (!before) throw new ConflictException({ message: 'The record was deleted after this assessment was submitted.', code: 'RECORD_GONE' });
       const after = await this.model(type, tx).update({ where: { id: assessment.entityId }, data: transformData(changes, GEOMETRY[type]) });
       const reviewed = await tx.assessment.update({ where: { id }, data: { status: 'APPROVED', reviewerId: actor.id, reviewedAt: new Date() }, include: PEOPLE });
       await this.assets.audit(type, assessment.entityId, 'APPROVE', before, { ...after, assessmentId: id, authorId: assessment.authorId }, request, tx);
+      if (type === 'building') rescoreAll = await this.priority.refreshBuildings([assessment.entityId], tx);
       return reviewed;
     });
+    if (rescoreAll) void this.priority.schedule('max-cost');
+    return reviewed;
   }
 
   async reject(id: string, dto: RejectAssessmentDto, actor: Actor, request: RequestActor) {

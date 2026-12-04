@@ -1,3 +1,4 @@
+import type { PriorityService } from '../priority/priority.service.js';
 import { AssetsService } from './assets.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -24,7 +25,7 @@ function service(answers: (sql: string) => unknown[], recent: unknown[] = []) {
     assessment: { count: vi.fn(async () => 2) },
     user: { findMany: vi.fn(async () => [{ email: 'admin@aleppo.local', name: 'مدير النظام' }]) },
   };
-  return { assets: new AssetsService(prisma as unknown as PrismaService), prisma };
+  return { assets: new AssetsService(prisma as unknown as PrismaService, { refreshBuildings: vi.fn(async () => false), schedule: vi.fn() } as unknown as PriorityService), prisma };
 }
 
 const STATS = { total: 10, assessed: 4, damaged: 3, severe: 2, destroyed: 1, heritage: 0, withDistrict: 2, withUse: 5, withCost: 1, averageDamage: 52.5 };

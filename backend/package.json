@@ -27,7 +27,9 @@
     "db:import-map": "tsx scripts/import-existing-map.ts",
     "postinstall": "prisma generate",
     "db:seed-networks": "tsx prisma/seed-networks.ts",
-    "db:seed-test-users": "tsx prisma/seed-test-users.ts"
+    "db:seed-test-users": "tsx prisma/seed-test-users.ts",
+    "db:recompute-priorities": "tsx prisma/recompute-priorities.ts",
+    "db:seed-priority-demo": "tsx prisma/seed-priority-demo.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

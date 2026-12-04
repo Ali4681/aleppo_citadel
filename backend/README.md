@@ -56,6 +56,25 @@ The first administrator comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` 
 
 `npm run db:seed-networks` writes the sample electricity, wastewater, telecommunications and water networks (16,891 nodes, 17,206 segments) generated from the map roads by `prisma/network-generator.ts`. Every record has `source = "simulated"` and the console and map label it as sample data. The seed is idempotent; `-- --reset` restores the generated state and `-- --check` compares the database with the generator.
 
+## Intervention priority
+
+A suggested repair order: the score **suggests**; people decide. Code in `src/priority/`; the maths is pure and unit tested (`priority.math.ts`).
+
+- **Criteria**, each on 0..1, approved values only: damage = `damagePercent / 100`; usage importance from an editable table per building use (healthcare 1.0, educational 0.9, religious 0.8, government and cultural 0.7, residential 0.6, mixed use 0.55, commercial 0.5, industrial 0.3, storage and other 0.2); heritage = 1 when protected; collapse risk = damage × (1 within 15 m of a primary, secondary or tertiary road, else 0.5), computed from the road geometry in TypeScript (`geo.ts`; there is no PostGIS); cost efficiency = 1 − cost / largest cost among scored buildings (0.5 when the cost is unknown or not in the default currency).
+- **Weights** come from AHP: a 5×5 pairwise comparison on the Saaty 1–9 scale (the ten upper cells are stored, the rest is reciprocal), principal eigenvector, CR = CI / 1.12. Saving is refused with 400 `INCONSISTENT` and the most inconsistent comparisons (with a suggested value) when CR ≥ 0.10. Each saved version is a row in `priority_configs` with who and when, and a `priority_config` entry in the change log. Defaults (migration seed): weights 0.398 / 0.197 / 0.152 / 0.152 / 0.100, CR 0.061.
+- **Score** = Σ(weight × value) × 100, one decimal, stored with each criterion's contribution and `computedAt` in `priority_scores` (1:1 with Building). Only buildings with an approved damage value have one.
+- **When it is recomputed**: in the same transaction as an approved building assessment and as a building edit of damage, cost, currency, heritage, use or footprint (also create, delete, restore); in a background batch for every building when the weights or usage table change, when the largest repair cost moves, and when a main road changes; at first start when the table is empty. `npm run db:recompute-priorities` recomputes by hand.
+- **Evaluation**: an administrator draws a random sample of 30 scored buildings (shown without scores), an expert picks their top 10, and Precision@10 against the system's top 10 within the sample is saved in `priority_evaluations`.
+- **Demo data**: `npm run db:seed-priority-demo` gives 80 unassessed buildings demo damage, use, heritage and cost values (half near a main road) and keeps their previous values in the `priority.demo` setting; `-- --remove` restores them exactly.
+
+| Route | Permission |
+| --- | --- |
+| `GET /priorities?limit&offset`, `GET /priorities/buildings/:id`, `GET /priorities/map`, `GET /priorities/config` | `dashboard.view`, limited to your neighbourhoods |
+| `GET /priorities/export/priorities.csv` | `export` |
+| `PATCH /priorities/config`, `GET /priorities/config/history`, `POST /priorities/recompute`, `GET /priorities/evaluations/sample`, `GET\|POST /priorities/evaluations` | `settings.manage` |
+
+`GET /assets/buildings` rows carry `priority` (null when unscored) and accept `sort=priority` for roles with `dashboard.view`; unscored buildings sort last in both directions.
+
 ## Data model
 
 - **Building**: names, use, construction material, floor count, dimensions, year, district/address, heritage status, damage notes, inspection dates, condition, and footprint.
