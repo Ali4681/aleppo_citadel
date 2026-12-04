@@ -13,6 +13,8 @@ import styles from './settings.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, IconButton, Skeleton, button, cx, ui } from '../ui';
 import { ConfirmDialog } from '../../admin/Dialog';
+import PrioritySettings from '../priority/PrioritySettings';
+import PriorityEvaluation from '../priority/PriorityEvaluation';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatNumber } from '@/i18n/format';
@@ -129,6 +131,9 @@ export default function SettingsPage({ request, notify }: PageProps) {
         </div>
       </>}
     </Section>
+
+    <PrioritySettings request={request} notify={notify} />
+    <PriorityEvaluation request={request} notify={notify} />
 
     <Section id="settings-areas" title={t('access.settings.neighborhoods')} description={t('access.settings.neighborhoodsHelp')}
       aside={areas && <p className={styles.count}>{t('access.settings.areasCount', { count: areas.length })}</p>}>

@@ -10,6 +10,7 @@ import styles from './register.module.css';
 import { Badge, Banner, Collapsible, Empty, Icon, IconButton, Kbd, Skeleton, button, cx, ui } from '../ui';
 import { useStoredState } from '../storage';
 import type { PageProps } from '../AdminConsole';
+import type { Permission } from '../session';
 import BuildingPanel from '../buildings/BuildingPanel';
 import type { Building } from '../buildings/fields';
 import RecordPanel from './RecordPanel';
@@ -23,7 +24,7 @@ import { formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/form
 
 export type Facets = { quick: Record<string, number>; deleted: number; total: number; filled: Record<string, number> };
 export type Ctx = { t: (key: MessageKey, params?: MessageParams) => string; language: string; n: (value: number) => string };
-export type Column = { key: string; label: MessageKey; sort?: string; cell: (record: Asset, ctx: Ctx) => ReactNode; className?: Array<'hideNarrow' | 'hideWithPanel' | 'num' | 'damageCell'> };
+export type Column = { key: string; label: MessageKey; sort?: string; cell: (record: Asset, ctx: Ctx) => ReactNode; className?: Array<'hideNarrow' | 'hideWithPanel' | 'num' | 'damageCell'>; /** Shown only with this permission (the API leaves the value out otherwise). */ requires?: Permission };
 export type Kpi = { label: MessageKey; value: (facets: Facets) => number | undefined; note: MessageKey; percent?: number; quick?: string };
 export type RegisterConfig = {
   kind: EditableKind; title: MessageKey; description: MessageKey; sourceNote?: MessageKey;
@@ -77,6 +78,8 @@ export default function RegisterPage({ config, request, can, selection, select, 
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  /** Only the newest load may set the table: the first render loads the defaults before the URL's query arrives. */
+  const loadSeq = useRef(0);
   const copy = kindCopy(kind);
   const canCreate = can(kind === 'buildings' ? 'buildings.edit' : kind === 'roads' ? 'roads.edit' : 'networks.edit');
   const canEditAny = canCreate || (kind === 'buildings' && (can('costs.edit') || can('heritage.edit')));
@@ -114,6 +117,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
   }, []);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true); setError('');
     const params = new URLSearchParams({ page: String(query.page), limit: String(LIMIT) });
     if (config.sortable) { params.set('sort', query.sort); params.set('order', query.order); }
@@ -128,9 +132,10 @@ export default function RegisterPage({ config, request, can, selection, select, 
         request<PageResult>(`/assets/${ENDPOINTS[kind]}?${params}`),
         config.facets ? request<Facets>(`/assets/${ENDPOINTS[kind]}/facets${query.q ? `?search=${encodeURIComponent(query.q)}` : ''}`).catch(() => null) : Promise.resolve(null),
       ]);
+      if (seq !== loadSeq.current) return;
       setResult(page); if (counts) setFacets(counts);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : t('admin.error.server')); }
-    finally { setLoading(false); }
+    } catch (reason) { if (seq === loadSeq.current) setError(reason instanceof Error ? reason.message : t('admin.error.server')); }
+    finally { if (seq === loadSeq.current) setLoading(false); }
   }, [config, kind, query, request, t]);
   useEffect(() => { void load(); }, [load]);
 
@@ -166,10 +171,11 @@ export default function RegisterPage({ config, request, can, selection, select, 
       <button type="button" className={styles.sortButton} onClick={() => sortBy(sort)}>{t(label)}<Icon name={active ? (query.order === 'asc' ? 'sortUp' : 'sortDown') : 'sort'} className={cx(styles.sortIcon, active && styles.sortActive)} /></button>
     </th>;
   };
-  const colSpan = config.columns.length + 3;
+  const columns = config.columns.filter((column) => !column.requires || can(column.requires));
+  const colSpan = columns.length + 3;
   const skeleton = Array.from({ length: 8 }, (_, index) => <tr key={`skeleton-${index}`} className={styles.skeletonRow} aria-hidden="true">
     <td /><th scope="row"><Skeleton width="70%" /><Skeleton width="40%" height={10} /></th>
-    {config.columns.map((column) => <td key={column.key} className={cls(column.className)}><Skeleton width="60%" /></td>)}<td />
+    {columns.map((column) => <td key={column.key} className={cls(column.className)}><Skeleton width="60%" /></td>)}<td />
   </tr>);
   const showSkeleton = loading && !result;
   const kpis = config.kpis;
@@ -247,7 +253,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
             <thead><tr>
               <th scope="col" className={styles.expandHead}><span className={styles.srOnly}>{t('console.table.details')}</span></th>
               {head('name', 'admin.table.asset', nameSort, styles.nameHead)}
-              {config.columns.map((column) => head(column.key, column.label, column.sort, cls(column.className)))}
+              {columns.map((column) => head(column.key, column.label, column.sort, cls(column.className)))}
               <th scope="col" className={styles.actionsHead}><span className={styles.srOnly}>{t('admin.table.actions')}</span></th>
             </tr></thead>
             <tbody>
@@ -261,7 +267,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
                     {record.deletedAt ? <span className={styles.rowTitle}>{name}</span> : <button type="button" className={styles.rowLink} onClick={() => choose({ record, edit: false })}>{name}</button>}
                     <small><bdi dir="ltr">{toLatinDigits(String(record.externalId || record.id))}</bdi></small>
                   </th>
-                  {config.columns.map((column) => <td key={column.key} className={cls(column.className)}>{column.cell(record, ctx)}</td>)}
+                  {columns.map((column) => <td key={column.key} className={cls(column.className)}>{column.cell(record, ctx)}</td>)}
                   <td className={styles.actionsCell}>
                     {record.deletedAt
                       ? canDelete && <IconButton icon="restore" label={t('console.buildings.restoreNamed', { name })} onClick={() => setPending(record)} size="sm" side="bottom-end" />

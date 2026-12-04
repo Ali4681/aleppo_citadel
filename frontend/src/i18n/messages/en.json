@@ -1710,5 +1710,149 @@
       "exportNetworks": "Download networks (GeoJSON)",
       "includePending": "Show pending assessments"
     }
+  },
+  "priority": {
+    "title": "Intervention priorities",
+    "panelTitle": "Intervention priority",
+    "suggestion": "A suggested order computed by the system. Specialists decide.",
+    "column": "Priority",
+    "outOf": "of 100",
+    "rank": "Rank {rank} of {total}",
+    "criterion": {
+      "damage": "Damage",
+      "usage": "Usage importance",
+      "heritage": "Heritage value",
+      "collapseRisk": "Collapse risk",
+      "cost": "Cost efficiency"
+    },
+    "criterionHelp": {
+      "damage": "The approved damage percentage divided by 100.",
+      "usage": "From the usage importance table in settings.",
+      "heritage": "1 for a protected heritage building, otherwise 0.",
+      "collapseRisk": "The full damage value within 15 m of a main road, half of it elsewhere.",
+      "cost": "1 minus the cost divided by the highest cost, or 0.5 when the cost is unknown."
+    },
+    "reason": {
+      "use": {
+        "HEALTHCARE": "Health facility",
+        "EDUCATIONAL": "School",
+        "RELIGIOUS": "Place of worship",
+        "GOVERNMENT": "Government building",
+        "CULTURAL": "Cultural building",
+        "RESIDENTIAL": "Residential",
+        "MIXED_USE": "Mixed use",
+        "COMMERCIAL": "Commercial",
+        "INDUSTRIAL": "Industrial",
+        "STORAGE": "Warehouse"
+      },
+      "heritage": "Protected heritage",
+      "nearRoad": "Near a main road",
+      "lowCost": "Low repair cost"
+    },
+    "bar": {
+      "legend": "Each criterion's share of the score",
+      "label": "Score {score} of 100. {parts}",
+      "part": "{criterion} {points}"
+    },
+    "card": {
+      "caption": "The top {count} buildings in your neighbourhoods by priority score. Each bar splits the score by criterion.",
+      "export": "Export CSV",
+      "emptyTitle": "No scores yet",
+      "emptyBody": "Priority is computed for buildings with an approved damage value.",
+      "computedAt": "Computed {date}",
+      "recomputing": "Recomputing scores…",
+      "all": "Full ranking",
+      "tableCaption": "Top buildings by intervention priority"
+    },
+    "panel": {
+      "notScored": "No score yet. Priority needs an approved damage value.",
+      "criterion": "Criterion",
+      "value": "Value",
+      "weight": "Weight",
+      "points": "Points",
+      "total": "Total",
+      "nearRoad": "Within 15 m of a main road",
+      "farRoad": "Away from main roads",
+      "costUnknown": "Cost unknown, counted as 0.5",
+      "computedAt": "Computed {date}"
+    },
+    "settings": {
+      "title": "Priority weights",
+      "help": "Compare each pair of criteria on Saaty's 1 to 9 scale. Weights come from the principal eigenvector, and only comparisons with a consistency ratio below 0.10 can be saved. Every score is recomputed after saving.",
+      "scale": "1 equal, 3 moderately more important, 5 strongly, 7 very strongly, 9 extremely, even numbers in between.",
+      "comparisons": "Pairwise comparisons",
+      "pair": "{a} versus {b}",
+      "equal": "Equally important (1)",
+      "more": "{name} more important ({value})",
+      "weights": "Resulting weights",
+      "cr": "Consistency ratio",
+      "crLimit": "Must be below {limit}.",
+      "consistent": "Consistent",
+      "inconsistent": "Inconsistent",
+      "inconsistentTitle": "These comparisons disagree most with the rest of the matrix:",
+      "suggestion": "{a} versus {b} is {given}; about {suggested} would be consistent.",
+      "apply": "Use {value}",
+      "usage": "Usage importance",
+      "usageHelp": "A value from 0 to 1 for each building use. Hospitals are 1 and warehouses 0.2 by default.",
+      "usageError": "Enter a number from 0 to 1.",
+      "save": "Save weights",
+      "saved": "Weights saved. Every score is being recomputed.",
+      "revert": "Revert to saved",
+      "lastChange": "Last changed by {name}, {date}",
+      "neverChanged": "Default values since setup.",
+      "jobRunning": "Recomputing scores…",
+      "jobDone": "{count} scores, last computed {date}",
+      "jobError": "Scores could not be recomputed. Try again.",
+      "recompute": "Recompute",
+      "unsaved": "Unsaved changes"
+    },
+    "evaluation": {
+      "title": "Ranking evaluation",
+      "help": "Draw a random sample of 30 scored buildings and ask an expert to pick the 10 most urgent without seeing the scores. Precision@10 measures how many of them are in the system's top 10 within the same sample.",
+      "draw": "Draw a sample",
+      "redraw": "Draw a new sample",
+      "sample": "A sample of {count} buildings, in random order and without scores.",
+      "picked": "The expert picked {count} of 10",
+      "pick": "Pick {name}",
+      "building": "Building",
+      "use": "Use",
+      "damage": "Damage",
+      "facts": "Facts",
+      "note": "Note (optional)",
+      "compute": "Compute and save",
+      "computing": "Computing…",
+      "resultTitle": "Result",
+      "result": "{hits} of the expert's 10 are in the system's top 10.",
+      "expertTop": "Expert's top 10",
+      "systemTop": "System's top 10",
+      "inBoth": "In both lists",
+      "history": "Saved results",
+      "historyEmpty": "No results saved yet.",
+      "date": "Date",
+      "by": "By",
+      "precision": "Precision at 10",
+      "size": "Sample size",
+      "tooFew": "The sample needs at least 11 scored buildings in your neighbourhoods.",
+      "saved": "Evaluation result saved."
+    },
+    "map": {
+      "colorBy": "Colour buildings by",
+      "damage": "Damage",
+      "priority": "Priority",
+      "legendTitle": "Intervention priority",
+      "low": "0 low",
+      "high": "100 high",
+      "unscored": "No score, the building keeps its own colour",
+      "note": "A suggested order. Specialists decide.",
+      "unavailable": "Priority scores could not be loaded."
+    },
+    "log": {
+      "config": "Priority weights",
+      "evaluation": "Priority evaluation"
+    },
+    "report": {
+      "title": "Priority ranking (CSV)",
+      "help": "Every scored building in your neighbourhoods, with each criterion's value and contribution."
+    }
   }
 }

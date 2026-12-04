@@ -16,9 +16,10 @@ import type {ReferenceManifest} from './reference-frame';
 import {getTags,coordinatesFlat,polygonsOf,linesOf} from './types';
 import {DAMAGE_LABEL,DAMAGE_LEVELS,damageColor,damageGradientCss,damageLevel,damageShade,parseDamagePercent} from '../damage';
 import {SCENE} from './scene-palette';
+import {priorityColor,priorityGradientCss} from '../priority';
 import {attr,el,label,text} from '@/i18n/dom';
 import {t,dataLabel,type MessageKey} from '@/i18n/translate';
-import {formatCurrency,formatPercent,toLatinDigits} from '@/i18n/format';
+import {formatCurrency,formatNumber,formatPercent,toLatinDigits} from '@/i18n/format';
 import {directionOf} from '@/i18n/registry';
 import {getLanguage,subscribeLanguage} from '@/i18n/state';
 import type {Feature,FeatureCollection,Tags} from './types';
@@ -59,6 +60,10 @@ export async function mountReferenceTools(options:Options) {
   let sampleNetworks=false;
   // Networks come from the database, signed in and limited to the person's neighbourhoods.
   const networksLoaded=session.fetch(`/networks/geojson?bbox=${bbox}`,signal).then(async response=>{if(!response.ok)return;const data=await response.json() as FeatureCollection;for(const feature of data.features){managedUtilityFeatures.push(feature);if(feature.properties?.sampleData)sampleNetworks=true;}}).catch(error=>{if(signal.aborted)throw error;});
+  // Intervention priority per building (dashboard.view), for "colour buildings by priority". Keyed by external ID (the
+  // local footprints' feature id) and by city asset ID (buildings added in the console).
+  const priorityScores=new Map<string,number>();let prioritiesReady=false;
+  const prioritiesLoaded=session.can('dashboard.view')?session.fetch('/priorities/map',signal).then(async response=>{if(!response.ok)return;const data=await response.json() as {data:{id:string;externalId:string|null;score:number}[]};for(const row of data.data){priorityScores.set(row.id,row.score);if(row.externalId)priorityScores.set(row.externalId,row.score);}prioritiesReady=true;}).catch(error=>{if(signal.aborted)throw error;}):Promise.resolve();
   try {
     const response=await session.fetch(`/map/assets.geojson?bbox=${bbox}${session.includePending?'&includePending=true':''}`,signal);
     if(response.ok){
@@ -97,7 +102,7 @@ export async function mountReferenceTools(options:Options) {
       source.features.push(...additions);
     }
   } catch(error) { if(signal.aborted)throw error; }
-  await networksLoaded;
+  await networksLoaded;await prioritiesLoaded;
   const cafePlacement=await readCafePlacement(signal);
   signal.throwIfAborted();
   const elevation=referenceElevation(source,meta);
@@ -140,7 +145,7 @@ export async function mountReferenceTools(options:Options) {
   const namesButton=el('button','map.hud.hideNames');namesButton.type='button';namesButton.id='names-toggle';namesButton.setAttribute('aria-pressed','true');const setNames=(value:boolean)=>{names=value;text(namesButton,names?'map.hud.hideNames':'map.hud.showNames');namesButton.setAttribute('aria-pressed',String(names));update();requestDraw();};namesButton.onclick=()=>setNames(!names);hud.append(namesButton);
   const world=(x:number,y:number,z:number)=>new THREE.Vector3(x,z,-y).applyMatrix4(legacy.matrix);
   const project=(p:number[])=>new THREE.Vector2((p[0]-meta.lon0)*meta.kx,(p[1]-meta.lat0)*meta.ky);
-  const entities:Entity[]=[];const named:Entity[]=[];const points:THREE.Vector3[]=[];const managedNetworkNodes:NetworkNode[]=[];const managedNetworkEdges:NetworkEdge[]=[];const customBuildingBatches=new Map<string,THREE.BufferGeometry[]>();
+  const entities:Entity[]=[];const named:Entity[]=[];const points:THREE.Vector3[]=[];const managedNetworkNodes:NetworkNode[]=[];const managedNetworkEdges:NetworkEdge[]=[];const customBuildingBatches=new Map<string,THREE.BufferGeometry[]>();const priorityBatches=new Map<string,THREE.BufferGeometry[]>();
   for(const feature of source.features){const geometry=feature.geometry;if(!geometry)continue;const coords=coordinatesFlat(geometry.coordinates);if(!coords.length)continue;
     let x=0,y=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     for(const coordinate of coords){const p=project(coordinate);x+=p.x;y+=p.y;minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
@@ -155,6 +160,10 @@ export async function mountReferenceTools(options:Options) {
     }
     const entity:Entity={feature,tags:t,category,x,y,ground,height:h,bounds:[minX,minY,maxX,maxY],position:world(x,y,ground+h+4)};entities.push(entity);
     const customColor=String(t['building:colour']||'');
+    const priority=t.building?priorityScores.get(String(feature.properties?.cityAssetId||''))??priorityScores.get(String(feature.id||'')):undefined;
+    if(priority!==undefined){feature.properties={...feature.properties,priorityScore:priority};
+      // 5-point steps of the sequential ramp, one merged mesh per step.
+      if(!SCANNED_TOWERS.has(String(t.full_id))){const color=priorityColor(Math.min(100,Math.floor(priority/5)*5+2.5));for(const rings of polygonsOf(geometry)){if(!rings[0]?.length)continue;const shape=new THREE.Shape(rings[0].map(project));for(const hole of rings.slice(1))shape.holes.push(new THREE.Path(hole.map(project)));const overlay=new THREE.ExtrudeGeometry(shape,{depth:Math.max(h,2),bevelEnabled:false});overlay.rotateX(-Math.PI/2);overlay.translate(0,ground+.2,0);const batch=priorityBatches.get(color)||[];batch.push(overlay);priorityBatches.set(color,batch);}}}
     if(t.building&&!SCANNED_TOWERS.has(String(t.full_id))&&/^#[0-9a-f]{6}$/i.test(customColor)){for(const rings of polygonsOf(geometry)){if(!rings[0]?.length)continue;const shape=new THREE.Shape(rings[0].map(project));for(const hole of rings.slice(1))shape.holes.push(new THREE.Path(hole.map(project)));const overlay=new THREE.ExtrudeGeometry(shape,{depth:Math.max(h,2),bevelEnabled:false});overlay.rotateX(-Math.PI/2);overlay.translate(0,ground+.2,0);const batch=customBuildingBatches.get(customColor)||[];batch.push(overlay);customBuildingBatches.set(customColor,batch);}}
     if(hasName(t)||SERVICES.has(category)){const label=document.createElement('button');label.className='map-label'+(SERVICES.has(category)?' is-service':'');label.tabIndex=-1;label.onclick=()=>select(entity);labels.append(label);entity.label=label;named.push(entity);}
     if(SERVICES.has(category))points.push(new THREE.Vector3(x,ground+2,-y));
@@ -166,8 +175,12 @@ export async function mountReferenceTools(options:Options) {
   // Networks sit beside the service markers, not inside them, so hiding services leaves the networks on the map.
   const managedNetworkModels=createUtilityModels({edges:managedNetworkEdges,nodes:managedNetworkNodes});legacy.add(managedNetworkModels.group);
   const overlayGroup=new THREE.Group();overlayGroup.name='building-colour-overlays';legacy.add(overlayGroup);
+  const priorityGroup=new THREE.Group();priorityGroup.name='building-priority-overlays';legacy.add(priorityGroup);
+  /** Damage colours or priority colours: one overlay group at a time (only people with dashboard.view get the choice). */
+  const MODE_KEY='map.colorBy';let colorBy:'damage'|'priority'=prioritiesReady&&localStorage.getItem(MODE_KEY)==='priority'?'priority':'damage';
+  const syncOverlays=()=>{const visible=options.buildingsVisible();overlayGroup.visible=visible&&colorBy==='damage';priorityGroup.visible=visible&&colorBy==='priority';};
   const cleanupNetworkPanel=mountNetworkPanel(ui,{models:managedNetworkModels,present:new Set<NetworkKind>([...managedNetworkEdges,...managedNetworkNodes].map(item=>item.kind)),label:NETWORK_LABEL,
-    namesVisible:()=>names,setNamesVisible:setNames,buildingsVisible:options.buildingsVisible,setBuildingsVisible:visible=>{options.setBuildingsVisible(visible);overlayGroup.visible=visible;},requestDraw});
+    namesVisible:()=>names,setNamesVisible:setNames,buildingsVisible:options.buildingsVisible,setBuildingsVisible:visible=>{options.setBuildingsVisible(visible);syncOverlays();},requestDraw});
   {const present=new Set<NetworkKind>(managedNetworkEdges.map(edge=>edge.kind));
     if(present.size){const block=el('div',undefined,undefined,'legend-networks');const head=el('strong','access.map.networksTitle');block.append(head);
       if(sampleNetworks){const badge=el('span','access.sample.badge',undefined,'sample-badge');badge.setAttribute('role','note');head.after(badge);}
@@ -176,6 +189,18 @@ export async function mountReferenceTools(options:Options) {
       if(session.can('export')&&session.can('networks.view')){const exportButton=el('button','access.map.exportNetworks',undefined,'legend-export');exportButton.setAttribute('type','button');exportButton.onclick=()=>void session.download('/networks/export.geojson','aleppo-utility-networks.geojson').catch(()=>{exportButton.dataset.failed='true';});block.append(exportButton);}
       legendItems.after(block);}}
   if(session.can('assessments.approve')){const pending=toggle('access.map.includePending',session.includePending,value=>{const url=new URL(window.location.href);if(value)url.searchParams.set('pending','1');else url.searchParams.delete('pending');window.location.replace(url);});pending.id='include-pending';}
+  for(const [color,batch] of priorityBatches){const geometry=mergeGeometries(batch);batch.forEach(item=>item.dispose());if(geometry){const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));mesh.castShadow=true;mesh.receiveShadow=true;priorityGroup.add(mesh);}}
+  // Legend: a "colour buildings by" switch above the scale, and the priority scale (0 light to 100 dark) in place of the damage scale.
+  if(prioritiesReady){const legend=find<HTMLDetailsElement>('legend'),damageScale=legend.querySelector<HTMLElement>('.legend-damage')!,chipBar=legend.querySelector<HTMLElement>('.legend-chip-bar');
+    const scale=el('div',undefined,undefined,'legend-damage legend-priority');scale.setAttribute('role','group');const heading=el('strong','priority.map.legendTitle');heading.id='legend-priority-title';scale.setAttribute('aria-labelledby',heading.id);
+    const bar=el('div',undefined,undefined,'legend-damage-bar');bar.setAttribute('aria-hidden','true');const ends=el('div',undefined,undefined,'legend-priority-ends');ends.append(el('span','priority.map.low'),el('span','priority.map.high'));
+    const list=document.createElement('ul');const unscored=document.createElement('li');const swatch=el('span',undefined,undefined,'legend-swatch');swatch.style.background=SCENE.residential;swatch.setAttribute('aria-hidden','true');unscored.append(swatch,el('span','priority.map.unscored'));list.append(unscored);
+    scale.append(heading,bar,ends,list,el('p','priority.map.note',undefined,'legend-note'));damageScale.after(scale);
+    const mode=el('fieldset',undefined,undefined,'legend-mode');mode.append(el('legend','priority.map.colorBy'));const choices=el('div',undefined,undefined,'legend-mode-options');
+    const radios=(['damage','priority'] as const).map(value=>{const item=el('label');const input=document.createElement('input');input.type='radio';input.name='legend-color-by';input.value=value;input.checked=colorBy===value;input.onchange=()=>{if(!input.checked)return;colorBy=value;localStorage.setItem(MODE_KEY,value);paint();syncOverlays();requestDraw();};item.append(input,el('span',value==='damage'?'priority.map.damage':'priority.map.priority'));choices.append(item);return input;});
+    mode.append(choices);damageScale.before(mode);
+    const paint=()=>{const side=directionOf(getLanguage())==='ltr'?'left':'right';bar.style.background=priorityGradientCss(side);damageScale.hidden=colorBy==='priority';scale.hidden=colorBy!=='priority';radios.forEach(radio=>{radio.checked=radio.value===colorBy;});if(chipBar)chipBar.style.background=colorBy==='priority'?priorityGradientCss(side):damageGradientCss(side);};
+    paint();listeners.push(subscribeLanguage(paint));}
   for(const [color,batch] of customBuildingBatches){const geometry=mergeGeometries(batch);batch.forEach(item=>item.dispose());if(geometry){const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));mesh.castShadow=true;mesh.receiveShadow=true;overlayGroup.add(mesh);}}
   const serviceGeometry=new THREE.SphereGeometry(1.5,8,6),serviceMaterial=new THREE.MeshBasicMaterial({color:SCENE.service});
   const markers=new THREE.InstancedMesh(serviceGeometry,serviceMaterial,points.length);const matrix=new THREE.Matrix4();points.forEach((p,i)=>markers.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z)));serviceGroup.add(markers);
@@ -196,6 +221,8 @@ export async function mountReferenceTools(options:Options) {
       const meter=el('div',undefined,undefined,'info-damage-meter');meter.setAttribute('role','meter');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.setAttribute('aria-valuenow',String(Math.round(percent)));attr(meter,'aria-label','map.info.damage');attr(meter,'aria-valuetext','damage.valueText',{percent:formatPercent(Math.round(percent)),level:t(DAMAGE_LABEL[level.tone])});const fill=document.createElement('span');fill.style.inlineSize=`${percent}%`;fill.style.background=damageColor(percent)||'transparent';meter.append(fill);
       damageBlock.append(head,meter,el('small','map.info.damageCaption'));}
     if(damageBlock&&cost!==null){const currency=String(entity.feature.properties?.costCurrency||'USD');const row=el('div',undefined,undefined,'info-cost');row.dataset.repairCost=String(cost);const amount=el('bdi',undefined,undefined,'info-cost-value');amount.dir='ltr';amount.textContent=formatCurrency(cost,currency);row.append(el('span','map.info.repairCost'),amount);damageBlock.append(row);}
+    const priorityScore=entity.feature.properties?.priorityScore;
+    if(entity.tags.building&&typeof priorityScore==='number'){if(!damageBlock){damageBlock=document.createElement('section');damageBlock.className='info-damage';}const row=el('div',undefined,undefined,'info-cost info-priority');row.dataset.priorityScore=String(priorityScore);const value=el('bdi',undefined,undefined,'info-cost-value');value.dir='ltr';value.textContent=formatNumber(priorityScore,{minimumFractionDigits:1,maximumFractionDigits:1});row.append(el('span','priority.panelTitle'),value);damageBlock.append(row);}
     const actions=el('div',undefined,undefined,'info-actions');actions.append(go,edit);
     let target:HTMLElement=info;
     {
@@ -251,7 +278,7 @@ export async function mountReferenceTools(options:Options) {
   function update(){if(disposed)return;legacy.updateMatrixWorld(true);camera.updateMatrixWorld();const occupied:{x:number;y:number}[]=[];
     for(const entity of named){entity.label!.style.display='none';entity.position.copy(world(entity.x,entity.y,entity.ground+entity.height*heightFactor+4));}
     if(names&&!cutaway){let shown=0;for(const entity of [...named].sort((a,b)=>a.position.distanceToSquared(camera.position)-b.position.distanceToSquared(camera.position))){if(shown>=55)break;const p=entity.position.clone().project(camera);if(p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1)continue;const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;if(y<120||(!hud.hidden&&x>innerWidth-335)||occupied.some(o=>Math.abs(o.x-x)<155&&Math.abs(o.y-y)<32))continue;occupied.push({x,y});const label=entity.label!;label.style.display='block';label.style.left=x+'px';label.style.top=y+'px';shown++;}}
-    roadGroup.visible=options.roadsVisible();landGroup.visible=!cutaway&&options.groundVisible();greenGroup.visible=!cutaway&&options.greenVisible();serviceGroup.visible=services&&!cutaway;overlayGroup.visible=options.buildingsVisible();
+    roadGroup.visible=options.roadsVisible();landGroup.visible=!cutaway&&options.groundVisible();greenGroup.visible=!cutaway&&options.greenVisible();serviceGroup.visible=services&&!cutaway;syncOverlays();
     const altitude=Math.round(camera.position.y);if(status.dataset.altitude!==String(altitude)){status.dataset.altitude=String(altitude);text(status,'map.hud.altitude',{value:altitude});}
     if(selected)selection.position.y=selected.ground+.3;
   }

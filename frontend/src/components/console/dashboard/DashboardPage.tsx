@@ -9,6 +9,7 @@ import styles from './dashboard.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, DamageChip, Empty, Icon, IconButton, Skeleton, button, cx, ui, useDismiss } from '../ui';
 import MiniMap, { type Footprint } from './MiniMap';
+import PriorityCard from '../priority/PriorityCard';
 import { DAMAGE_LABEL, DAMAGE_LEVELS, damageColor, damageShade, type DamageTone } from '@/lib/damage';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
@@ -33,7 +34,7 @@ const toneColor = (tone: DamageTone) => { const level = DAMAGE_LEVELS.find((item
 const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 /** A share that would round to 0% or 100% without being either keeps two decimals: 6 of 16,017 reads 0.04%, and the rest 99.96%. */
 const percentText = (value: number) => formatPercent(value, undefined, (value > 0 && value < 1) || (value > 99 && value < 100) ? 2 : value < 10 && value % 1 ? 1 : 0);
-const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments' };
+const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', priority_config: 'priority.log.config', priority_evaluation: 'priority.log.evaluation' };
 
 function Card({ title, action, children, className, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; id: string }) {
   return <section className={cx(styles.card, className)} aria-labelledby={id}>
@@ -196,6 +197,8 @@ export default function DashboardPage({ request, navigate, openMap, select, down
         </>}
       </Card>
     </div>
+
+    <PriorityCard request={request} openMap={openMap} navigate={navigate} select={select} download={download} can={can} />
 
     <div className={styles.rowB}>
       <Card id="dash-top" title={t('console.dashboard.top.title')} className={styles.wide} action={data && data.mostDamaged.length > 0 ? <button type="button" className={styles.link} onClick={() => navigate('buildings', { quick: 'damaged', sort: 'damagePercent' })}>{t('console.dashboard.top.all')}</button> : undefined}>

@@ -18,6 +18,7 @@ const REPORTS: Report[] = [
   { id: 'buildings', title: 'console.dashboard.exportCsv', body: 'console.dashboard.exportCsvHelp', icon: 'building', path: '/assets/export/buildings.csv', file: 'aleppo-buildings.csv', needs: ['export'] },
   { id: 'costs', title: 'access.reports.costs', body: 'access.reports.costsHelp', icon: 'coin', path: '/assets/export/costs.csv', file: 'aleppo-repair-costs.csv', needs: ['export.costs'] },
   { id: 'assets', title: 'console.dashboard.exportGeojson', body: 'console.dashboard.exportGeojsonHelp', icon: 'map', path: '/assets/geojson', file: 'aleppo-assets.geojson', needs: ['export'] },
+  { id: 'priorities', title: 'priority.report.title', body: 'priority.report.help', icon: 'sort', path: '/priorities/export/priorities.csv', file: 'priorities.csv', needs: ['export'] },
   { id: 'networks', title: 'access.reports.networks', body: 'access.reports.networksHelp', icon: 'network', path: '/networks/export.geojson', file: 'aleppo-utility-networks.geojson', needs: ['export', 'networks.view'], sample: true },
 ];
 

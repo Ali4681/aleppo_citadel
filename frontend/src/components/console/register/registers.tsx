@@ -57,6 +57,7 @@ export const BUILDINGS: RegisterConfig = {
     { key: 'status', label: 'admin.field.status', className: ['hideNarrow'], cell: statusCell },
     { key: 'condition', label: 'admin.table.condition', className: ['hideNarrow', 'hideWithPanel'], cell: (record) => enumCell(record.condition) },
     { key: 'damage', label: 'admin.table.damage', sort: 'damagePercent', className: ['damageCell'], cell: (record) => <DamageChip value={record.damagePercent} /> },
+    { key: 'priority', label: 'priority.column', sort: 'priority', requires: 'dashboard.view', className: ['num', 'hideWithPanel'], cell: (record) => record.priority == null ? <Empty /> : <bdi className={styles.figure} dir="ltr">{formatNumber(Number(record.priority), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</bdi> },
     updated,
   ],
   details: (record, ctx) => {

@@ -27,6 +27,7 @@ type Query = { q: string; entityType: string; action: string; from: string; to: 
 const TYPES: { id: string; label: MessageKey; kind?: EditableKind }[] = [
   { id: 'building', label: 'admin.section.buildings', kind: 'buildings' }, { id: 'road', label: 'admin.section.roads', kind: 'roads' }, { id: 'network', label: 'admin.section.networks', kind: 'networks' },
   { id: 'networkNode', label: 'admin.section.network-nodes', kind: 'network-nodes' }, { id: 'networkSegment', label: 'admin.section.network-segments', kind: 'network-segments' },
+  { id: 'priority_config', label: 'priority.log.config' }, { id: 'priority_evaluation', label: 'priority.log.evaluation' },
 ];
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'SUBMIT', 'APPROVE', 'REJECT'] as const;
 const SKIP = new Set(['updatedAt', 'createdAt', 'geometry', 'minLongitude', 'maxLongitude', 'minLatitude', 'maxLatitude', 'id']);

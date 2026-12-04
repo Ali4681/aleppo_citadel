@@ -102,6 +102,13 @@ Rules:
 - Swatches, chips and meters carry a 1px inset edge of 40% text colour, which keeps every step at ≥4.1:1 against both surfaces (step 1 on light 4.6:1, step 5 on dark 4.1:1).
 - **No green inside map data.** The olive accent and the success green never encode anything on the map, in the legend or in damage readouts (selection is the scene's yellow `#FFDA68`). The scene's own vegetation colours (parks, trees) are the city's appearance, not a data encoding, and stay.
 
+### Intervention priority (map mode, dashboard, panel)
+
+The priority score is a suggestion; every view that shows it says so ("ترتيب مقترح يحسبه النظام، والقرار للمختصّين.").
+
+- **Map scale (sequential, "colour buildings by: priority").** One violet hue (OKLCH h 300), lightness falling at every step so the order survives every colour-vision deficiency: `#E3D7FB` `#C7AFF5` `#AD87ED` `#9260DA` `#7941C0` `#5E2B9A` `#421A71` (0 → 100, blended, drawn in 5-point steps). Violet keeps clear of the damage reds, the scene's water blue and the reserved greens. Unscored buildings keep their own colour. Source: `src/lib/priority.ts`. The legend swaps the damage scale for this one; the choice is a segmented switch at the top of the legend, remembered in `localStorage` (`map.colorBy`), offered only with `dashboard.view`.
+- **Criteria (categorical, stacked contribution bars).** Damage, usage, heritage, collapse risk, cost: light `#257de0` `#f47230` `#6a4ce2` `#f2a600` `#ee7fac`, dark `#338ced` `#e76624` `#9887ef` `#d28e05` `#e24d8b` (validated with the dataviz checks; no green, no red). Three light steps are below 3:1 on white, so a bar always has its legend beside it and its numbers in a tooltip or table. Bars sit on a 0–100 track with 2px gaps between segments. Source: `src/components/console/priority/priority.module.css`.
+
 ### Map chrome tokens
 
 `--color-label` / `--color-on-label`: map labels, a graphite chip over the city in both themes (`oklch(20% 0.006 262 / 0.9)` with `#F6F7F8` text). `--color-scrim`: light `oklch(16% 0.006 262 / 0.40)`, dark `oklch(0% 0 0 / 0.60)`, behind dialogs and the drawer.
@@ -281,6 +288,7 @@ One `Collapsible` primitive: a `<button aria-expanded aria-controls>` header (En
 | By district | Where is the damage? | `Building.district` | data gap: 1 of 16,017 recorded; coverage shown |
 | By use | Which kinds of building? | `Building.use` | thin: 151 of 16,017 not "Other"; coverage shown |
 | Repair cost | What would rehabilitation cost? | `repairCost` by currency | estimates for 4 buildings; labelled as such |
+| Intervention priorities | Where to intervene first (a suggestion) | `GET /priorities`: AHP-weighted SAW over damage, usage, heritage, collapse risk, cost | top 20; 8 real + 80 demo buildings scored (2026-12-04) |
 
 **Buildings (List pattern).** Page header (h1 24px, one-line description, refresh icon button, primary "إضافة مبنى"), the dismissible source banner, the collapsible KPI strip (registered, damaged, severe, not assessed — from `/assets/buildings/facets`), quick-filter tabs with counts (all, damaged, severe, not assessed, heritage), the toolbar (search with `/`, filters toggle, sort), the filters panel (status, condition, district, include deleted), the table with inline expansion, and pagination. Selecting a name opens the detail panel: docked at the inline-end of the table at wide (420px, the table narrows), a full-height sheet below wide. The panel has view and edit modes on the same accordion; saving uses the existing `PATCH /assets/buildings/:id` payload (details, damage, cost, `displayColor`, editor note).
 
