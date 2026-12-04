@@ -136,8 +136,8 @@ export class PriorityService implements OnApplicationBootstrap {
 
   /**
    * Re-scores the given buildings inside the caller's transaction (deleted or unassessed ones lose their score).
-   * Returns true when the largest repair cost moved, which changes every cost criterion: the caller then runs
-   * schedule() after its transaction commits.
+   * Returns true when the caller must run schedule() after its transaction commits: the largest repair cost moved
+   * (which changes every cost criterion), or a batch is running and may already have read the old values.
    */
   async refreshBuildings(ids: string[], tx: Tx): Promise<boolean> {
     if (!ids.length) return false;
@@ -152,7 +152,7 @@ export class PriorityService implements OnApplicationBootstrap {
       await tx.priorityScore.upsert({ where: { buildingId: row.id }, create: { buildingId: row.id, ...data }, update: data });
     }
     const stale = await tx.priorityScore.count({ where: { buildingId: { notIn: ids }, OR: [{ maxCost: maxCost == null ? { not: null } : { not: maxCost } }, ...(maxCost == null ? [] : [{ maxCost: null }])] } });
-    return stale > 0;
+    return stale > 0 || this.current !== null;
   }
 
   /** Runs the batch now, or once more after the running one ends. Never throws; the result is in jobStatus(). */

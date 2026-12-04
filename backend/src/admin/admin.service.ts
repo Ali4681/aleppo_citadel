@@ -7,6 +7,7 @@ import { PERMISSION_KEYS, SYSTEM_ADMIN } from '../access/catalog.js';
 import { AuthService, LOCKOUT_MINUTES, MAX_FAILED_LOGINS, SESSION_SECONDS } from '../auth/auth.service.js';
 import { PASSWORD_MIN_LENGTH, passwordProblem } from '../auth/password-policy.js';
 import { SecurityLogService, type SecurityContext, type SecurityEventType } from '../security/security-log.service.js';
+import { PriorityService } from '../priority/priority.service.js';
 import { CreateUserDto, NeighborhoodDto, ResetPasswordDto, RoleDto, SettingsDto, UpdateNeighborhoodDto, UpdateRoleDto, UpdateUserDto } from './admin.dto.js';
 
 const USER_SELECT = {
@@ -37,7 +38,7 @@ function temporaryPassword() {
  */
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly security: SecurityLogService) {}
+  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly security: SecurityLogService, private readonly priority: PriorityService) {}
 
   private async log(type: SecurityEventType, actor: Actor, context: SecurityContext, entityType: string, entityId: string | null, before: unknown, after: unknown, tx: Prisma.TransactionClient, email?: string) {
     await this.security.record(type, { ...context, actor, targetId: entityId, email, details: { before, after } as Record<string, unknown> }, tx);
@@ -266,14 +267,18 @@ export class AdminService {
     };
   }
 
+  /** A new default currency changes which repair costs count for intervention priority: every score is recomputed. */
   async updateSettings(dto: SettingsDto, actor: Actor, context: SecurityContext) {
+    let currencyChanged = false;
     await this.prisma.$transaction(async (tx) => {
       const stored = await tx.setting.findUnique({ where: { key: 'general' } });
       const before = { ...DEFAULT_SETTINGS, ...((stored?.value as Record<string, unknown> | undefined) ?? {}) };
       const after = { ...before, ...Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined)) };
       await tx.setting.upsert({ where: { key: 'general' }, create: { key: 'general', value: after }, update: { value: after } });
       await this.log('SETTINGS_UPDATED', actor, context, 'settings', null, before, after, tx);
+      currencyChanged = after.defaultCurrency !== before.defaultCurrency;
     });
+    if (currencyChanged) void this.priority.schedule('currency');
     return this.settings();
   }
 }

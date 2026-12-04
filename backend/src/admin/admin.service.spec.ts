@@ -5,6 +5,7 @@ import type { SecurityLogService } from '../security/security-log.service.js';
 import type { Actor } from '../access/access.js';
 import { PERMISSION_KEYS } from '../access/catalog.js';
 import { AdminService } from './admin.service.js';
+import type { PriorityService } from '../priority/priority.service.js';
 
 const ADMIN_ROLE = 'role-admin', DIRECTOR_ROLE = 'role-director';
 type U = { id: string; email: string; name: string; isActive: boolean; roles: string[] };
@@ -30,10 +31,12 @@ function setup(users: U[]) {
     userArea: { deleteMany: async () => ({}), createMany: async () => ({}) },
     neighborhood: { count: async () => 0 },
     auditEvent: { create: async () => ({}) },
+    setting: { findUnique: async () => ({ value: { defaultCurrency: 'USD' } }), upsert: async () => ({}) },
   };
   const prisma = { ...tx, $transaction: async (callback: (client: typeof tx) => unknown) => callback(tx) };
   const security = { record: vi.fn(async () => undefined) };
-  return { admin: new AdminService(prisma as unknown as PrismaService, {} as AuthService, security as unknown as SecurityLogService), users, security };
+  const priority = { schedule: vi.fn(async () => undefined) };
+  return { admin: new AdminService(prisma as unknown as PrismaService, {} as AuthService, security as unknown as SecurityLogService, priority as unknown as PriorityService), users, security, priority };
 }
 const me = (id: string): Actor => ({ id, email: `${id}@aleppo.local`, name: id, roles: [], permissions: PERMISSION_KEYS, allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard' });
 
@@ -60,5 +63,15 @@ describe('AdminService lock-out rules', () => {
     const { admin } = setup([{ id: 'a1', email: 'a1@x', name: 'A1', isActive: true, roles: [ADMIN_ROLE] }]);
     await expect(admin.setActive('a1', false, me('a1'), {})).rejects.toBeInstanceOf(ConflictException);
     await expect(admin.updateRole(ADMIN_ROLE, { permissions: ['dashboard.view'] }, me('a1'), {})).rejects.toThrow('always holds every permission');
+  });
+});
+
+describe('AdminService settings', () => {
+  it('recomputes every priority score when the default currency changes, and not otherwise', async () => {
+    const { admin, priority } = setup([]);
+    await admin.updateSettings({ reviewOverdueDays: 9 }, me('a1'), {});
+    expect(priority.schedule).not.toHaveBeenCalled();
+    await admin.updateSettings({ defaultCurrency: 'SYP' }, me('a1'), {});
+    expect(priority.schedule).toHaveBeenCalledWith('currency');
   });
 });

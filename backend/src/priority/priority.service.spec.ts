@@ -159,6 +159,25 @@ describe('PriorityService', () => {
     expect(schedule).toHaveBeenCalledWith('max-cost');
   });
 
+  it('asks for another batch when a building is refreshed while a batch is running', async () => {
+    const { priority, assets, tables } = services();
+    await priority.recomputeAll();
+    // Hold the first batch open until the edit has been refreshed, as a slow batch over many buildings would be.
+    const original = priority.recomputeAll.bind(priority);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const batch = vi.spyOn(priority, 'recomputeAll').mockImplementationOnce(async () => { await gate; return original(); });
+    const running = priority.schedule('test');
+    const refresh = vi.spyOn(priority, 'refreshBuildings');
+    await assets.updateBuilding(A, { heritageProtected: true } as never, admin, request(admin));
+    expect(await refresh.mock.results[0].value).toBe(true);
+    release();
+    await running;
+    expect(batch).toHaveBeenCalledTimes(2); // the queued run re-read the edited building
+    await vi.waitFor(() => expect(priority.jobStatus().running).toBe(false));
+    expect(tables.priorityScore.find((row) => row.buildingId === A)!.heritage).toBe(1);
+  });
+
   it('drops the score of a deleted building and of one whose damage was cleared', async () => {
     const { priority, assets, tables } = services();
     await priority.recomputeAll();
