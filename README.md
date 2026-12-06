@@ -99,10 +99,7 @@ cd backend
 cp .env.example .env              # set DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 docker compose up -d postgres     # skip if you have PostgreSQL already
 npm install
-npm run db:deploy
-npm run db:import-map
-npm run db:seed-networks
-npm run dev                       # http://localhost:8000/api/v1, docs at /api/docs
+npm run dev                       # sets up the database, then http://localhost:8000/api/v1 (docs at /api/docs)
 ```
 
 **2. Web console**

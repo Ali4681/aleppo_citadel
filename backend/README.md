@@ -22,11 +22,12 @@ are its only clients.
 copy .env.example .env          # then edit it, see the table below
 docker compose up -d postgres   # or use a PostgreSQL you already have
 npm install                     # also runs prisma generate
-npm run db:deploy               # apply the migrations
-npm run db:import-map           # buildings and roads from the project's GeoJSON
-npm run db:seed-networks        # sample utility networks
-npm run dev                     # API with reload, on http://localhost:8000
+npm run dev                     # migrations + map import + sample networks, then the API with reload on :8000
 ```
+
+`npm run dev` runs `db:setup` before starting (npm's `predev` hook): pending migrations, the map import (skipped once
+done) and the sample networks (only what is missing). Test accounts are **not** part of it, because that seed resets
+their passwords and roles each time.
 
 The first administrator is created at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` when the database has no
 active system administrator. To get one test account per role:
@@ -55,7 +56,9 @@ Then start the console in `../frontend` with `NEXT_PUBLIC_API_URL=http://localho
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start with reload. `npm run build` + `npm run start:prod` for production |
+| `npm run dev` | Runs `db:setup` first, then starts the API with reload. `npm run build` + `npm run start:prod` for production |
+| `npm run dev:fast` | Starts the API with reload, without `db:setup` (about 25 s faster when the database is already set up) |
+| `npm run db:setup` | Apply migrations, import the map, add missing sample networks. Every step is safe to rerun and keeps edits made in the console |
 | `npm test` | Unit tests (Vitest). `npm run test:e2e` checks every route's access policy |
 | `npm run lint`, `npm run format` | oxlint and Prettier |
 | `npm run db:migrate -- --name <change>` | Create a migration after editing `prisma/schema.prisma` |
