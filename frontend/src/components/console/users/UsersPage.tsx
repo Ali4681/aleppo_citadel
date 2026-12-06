@@ -12,6 +12,7 @@ import access from '../access/access.module.css';
 import type { PageProps } from '../AdminConsole';
 import { displayName, initials, type RoleSummary } from '../session';
 import { Badge, Banner, Collapsible, Empty, Icon, IconButton, Skeleton, button, cx, ui, useCopy } from '../ui';
+import { Select } from '../Select';
 import Dialog, { ConfirmDialog } from '../../admin/Dialog';
 import { PASSWORD_FIELD_ERRORS, PASSWORD_MIN, tooShort } from '../password';
 import { useI18n } from '@/i18n/react';
@@ -210,9 +211,8 @@ export default function UsersPage({ request, user, notify }: PageProps) {
             <small id="user-password-help" data-error={formErrors.password ? '' : undefined}>{formErrors.password || t('access.users.initialPasswordHelp', { min: PASSWORD_MIN })}</small></div>
         </> : editing && <div className={ui.field}><span className={ui.fieldLabel}>{t('admin.login.email')}</span><bdi dir="ltr" className={styles.code}>{editing.email}</bdi></div>}
         <div className={ui.field}><label htmlFor="user-roleId">{t('admin.users.role')}</label>
-          <select id="user-roleId" className={ui.input} value={form.roleId} disabled={editingSelf} aria-describedby="user-role-help" onChange={(event) => setForm((old) => ({ ...old, roleId: event.target.value }))}>
-            {roles.map((role) => <option key={role.id} value={role.id}>{roleName(role)}</option>)}
-          </select>
+          <Select id="user-roleId" value={form.roleId} disabled={editingSelf} aria-describedby="user-role-help" onChange={(event) => setForm((old) => ({ ...old, roleId: event.target.value }))}
+            options={roles.map((role) => ({ value: role.id, label: roleName(role) }))} />
           <small id="user-role-help" data-error={formErrors.roleId ? '' : undefined}>{formErrors.roleId || (editingSelf ? t('console.users.ownRole') : selectedRole ? ((language === 'en' ? selectedRole.descriptionEn : selectedRole.descriptionAr) ?? '') : '')}</small></div>
         <fieldset className={access.area}>
           <legend>{t('access.users.neighborhoods')}</legend>

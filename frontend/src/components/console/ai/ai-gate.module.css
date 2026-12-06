@@ -1,0 +1,20 @@
+/* Settings → AI photo checks: the gate's status, threshold and the log of refused uploads. */
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.field { display: grid; gap: var(--space-1); max-inline-size: 320px; }
+.logHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.scroll { overflow-x: auto; }
+.table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-13); line-height: var(--leading-13); }
+.table th, .table td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--color-border); text-align: start; vertical-align: top; }
+.table th:first-child, .table td:first-child { padding-inline-start: 0; }
+.table thead th { color: var(--color-text-muted); font-weight: var(--weight-medium); white-space: nowrap; }
+.table .end { text-align: end; }
+.who { display: grid; gap: 2px; min-inline-size: 0; }
+.who span { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); overflow-wrap: anywhere; }
+.figure { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.why { display: grid; gap: 2px; }
+.why span { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.empty { display: grid; justify-items: start; gap: var(--space-1); padding-block: var(--space-2); color: var(--color-text-muted); }
+.empty strong { color: var(--color-text); font-weight: var(--weight-medium); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.pagerControls { display: flex; align-items: center; gap: var(--space-2); }
+@media (max-width: 640px) { .hideNarrow { display: none; } }

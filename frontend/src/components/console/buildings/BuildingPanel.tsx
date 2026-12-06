@@ -9,30 +9,41 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from '../register/register.module.css';
 import { Badge, Banner, Collapsible, DamageChip, DamageMeter, Empty, ExpandAll, Icon, IconButton, Skeleton, button, cx, ui, useCopy, useFocusTrap } from '../ui';
+import { Select } from '../Select';
+import { DatePicker } from '../DatePicker';
+import { PAST_DATE_FIELDS } from '../../admin/model';
 import { useStoredState } from '../storage';
 import type { Can, Request } from '../session';
 import type { AssessmentTarget } from '../assessments/AssessmentSheet';
 import { ALL_FIELDS, FIELDS, SECTIONS, centroid, editableFields, fieldLabel, recordTitle, toPayload, toValues, validate, type Building, type BuildingField, type SectionId } from './fields';
 import { ConfirmDialog } from '../../admin/Dialog';
 import PrioritySection from '../priority/PrioritySection';
+import ServicesSection from './ServicesSection';
+import EstimateBox from '../estimate/EstimateBox';
+import type { BuildingEstimate } from '@/lib/estimate';
 import { DEFAULT_BUILDING_COLOR } from '@/lib/map/scene-palette';
 import { parseDamagePercent } from '@/lib/damage';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
-import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, isolate, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
+import { Money } from '../Money';
+import { formatDate, formatDateTime, formatNumber, formatPercent, isolate, parseLocalizedNumber, todayIsoDay, toLatinDigits } from '@/i18n/format';
 
 type AuditEntry = { id: string; action: string; createdAt: string; actor?: string | null; actorName?: string | null; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null };
 export const statusTone = (record: Building) => record.deletedAt ? 'neutral' as const : record.status === 'ACTIVE' ? 'success' as const : record.status === 'DAMAGED' || record.status === 'DESTROYED' ? 'danger' as const : record.status === 'UNDER_MAINTENANCE' || record.status === 'PLANNED' ? 'warning' as const : 'neutral' as const;
 const SKIP_DIFF = new Set(['updatedAt', 'createdAt', 'geometry', 'minLongitude', 'maxLongitude', 'minLatitude', 'maxLatitude', 'id']);
 
-export default function BuildingPanel({ building: initial, request, can, docked, startInEdit, onAssess, onClose, onSaved, onRemoved }: {
+export default function BuildingPanel({ building: initial, request, can, docked, startInEdit, prefill, onAssess, onShowOnMap, onClose, onSaved, onRemoved }: {
   building: Building; request: Request; can: Can; docked: boolean; startInEdit?: boolean; onAssess?: (target: AssessmentTarget) => void;
+  /** Form values to start the edit form with ("Use estimate" from the review queue: repairCost and costCurrency). */
+  prefill?: Record<string, string>;
+  /** Opens the 3D map on this building (Services → Show on map). */
+  onShowOnMap?: (building: Building) => void;
   onClose: () => void; onSaved: (building: Building, message: string) => void; onRemoved: (building: Building, message: string) => void;
 }) {
   const { t, language } = useI18n();
   const [building, setBuilding] = useState<Building>(initial);
   const [editing, setEditing] = useState(Boolean(startInEdit));
-  const [values, setValues] = useState<Record<string, string>>(() => toValues(initial));
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...toValues(initial), ...prefill }));
   const [errors, setErrors] = useState<Record<string, { key: MessageKey; params?: Record<string, number> } | null>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,9 +68,9 @@ export default function BuildingPanel({ building: initial, request, can, docked,
 
   // A fresh copy of the record, then its change history (administrators only).
   useEffect(() => {
-    setBuilding(initial); setValues(toValues(initial)); setErrors({}); setError(''); setEditing(Boolean(startInEdit) && canEdit);
+    setBuilding(initial); setValues({ ...toValues(initial), ...prefill }); setErrors({}); setError(''); setEditing(Boolean(startInEdit) && canEdit);
     let cancelled = false;
-    request<Building>(`/assets/buildings/${encodeURIComponent(initial.id)}`).then((fresh) => { if (!cancelled) { setBuilding(fresh); setValues(toValues(fresh)); } }).catch(() => { /* keep the list copy */ });
+    request<Building>(`/assets/buildings/${encodeURIComponent(initial.id)}`).then((fresh) => { if (!cancelled) { setBuilding(fresh); setValues({ ...toValues(fresh), ...prefill }); } }).catch(() => { /* keep the list copy */ });
     if (!readsLog) { setHistoryState('forbidden'); setHistory(null); return () => { cancelled = true; }; }
     setHistoryState('loading');
     const term = initial.externalId || initial.nameAr || initial.name || '';
@@ -68,7 +79,27 @@ export default function BuildingPanel({ building: initial, request, can, docked,
       .then((result) => { if (!cancelled) { setHistory(result.data.filter((entry) => (entry as { entityId?: string }).entityId === initial.id || !('entityId' in entry))); setHistoryState('ready'); } })
       .catch((reason: Error & { status?: number }) => { if (!cancelled) setHistoryState(reason.status === 403 ? 'forbidden' : 'error'); });
     return () => { cancelled = true; };
-  }, [canEdit, readsLog, initial, request, startInEdit]);
+  }, [canEdit, readsLog, initial, request, startInEdit]); // eslint-disable-line react-hooks/exhaustive-deps -- prefill only seeds the form
+
+  // The latest automatic estimate (cost estimators, reviewers, editors): shown in the cost section beside the official cost.
+  const readsEstimate = can('costs.edit') || can('assessments.approve') || can('buildings.edit');
+  const [estimate, setEstimate] = useState<{ state: 'loading' | 'ready' | 'error'; data: BuildingEstimate | null }>({ state: 'loading', data: null });
+  const [estimateUsed, setEstimateUsed] = useState(false);
+  useEffect(() => {
+    if (!readsEstimate) return;
+    let cancelled = false;
+    setEstimate({ state: 'loading', data: null }); setEstimateUsed(false);
+    request<BuildingEstimate>(`/cost-estimates/buildings/${encodeURIComponent(initial.id)}`).then((data) => { if (!cancelled) setEstimate({ state: 'ready', data }); }).catch(() => { if (!cancelled) setEstimate({ state: 'error', data: null }); });
+    return () => { cancelled = true; };
+  }, [initial.id, readsEstimate, request]);
+  /** Pre-fills the official cost; it is saved (and logged) only through the form's own save. */
+  const applyEstimate = (amount: number, currency: string) => {
+    if (!editing) setEditing(true);
+    setValues((old) => ({ ...old, repairCost: String(amount), costCurrency: currency }));
+    setErrors((old) => ({ ...old, repairCost: null, costCurrency: null }));
+    setOpenSections((old) => ({ ...old, cost: true })); setEstimateUsed(true);
+    window.requestAnimationFrame(() => document.getElementById('building-repairCost')?.focus());
+  };
 
   // Sheet (below 1280px): focus moves in, Escape closes, focus returns to the row that opened it.
   useEffect(() => {
@@ -147,15 +178,15 @@ export default function BuildingPanel({ building: initial, request, can, docked,
   /** Edit mode: label above, helper or error below, LTR for IDs and numbers. */
   const control = (field: BuildingField) => {
     const id = `building-${field.key}`, problem = errors[field.key];
-    const common = { id, className: ui.input, value: values[field.key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem ? `${id}-error` : undefined, onBlur: () => blur(field) } as const;
+    const base = { id, value: values[field.key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem ? `${id}-error` : undefined, onBlur: () => blur(field) } as const;
+    const common = { ...base, className: ui.input } as const;
     let input: React.ReactNode;
-    if (field.type === 'select') input = <select {...common} onChange={(event) => setValue(field.key, event.target.value)}>
-      {field.key !== 'costCurrency' && <option value="">{t('admin.form.choose')}</option>}
-      {field.options?.map((option) => <option key={option} value={option}>{field.key === 'costCurrency' ? t('admin.damage.currencyOption', { name: dataLabel('admin.currency', option), code: option }) : dataLabel('admin.enum', option)}</option>)}
-    </select>;
-    else if (field.type === 'boolean') input = <select {...common} onChange={(event) => setValue(field.key, event.target.value)}><option value="false">{t('common.no')}</option><option value="true">{t('common.yes')}</option></select>;
+    if (field.type === 'select') input = <Select {...base} onChange={(event) => setValue(field.key, event.target.value)} placeholder={field.key !== 'costCurrency' ? t('admin.form.choose') : undefined}
+      options={(field.options ?? []).map((option) => ({ value: option, label: field.key === 'costCurrency' ? t('admin.damage.currencyOption', { name: dataLabel('admin.currency', option), code: option }) : dataLabel('admin.enum', option) }))} />;
+    else if (field.type === 'boolean') input = <Select {...base} onChange={(event) => setValue(field.key, event.target.value)} options={[{ value: 'false', label: t('common.no') }, { value: 'true', label: t('common.yes') }]} />;
     else if (field.type === 'textarea') input = <textarea {...common} rows={3} maxLength={4000} onChange={(event) => setValue(field.key, event.target.value)} />;
-    else input = <input {...common} type={field.type === 'date' ? 'date' : 'text'} dir={field.ltr ? 'ltr' : undefined} inputMode={field.type === 'number' ? (field.integer ? 'numeric' : 'decimal') : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
+    else if (field.type === 'date') input = <DatePicker {...base} max={PAST_DATE_FIELDS.has(field.key) ? todayIsoDay() : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
+    else input = <input {...common} type="text" dir={field.ltr ? 'ltr' : undefined} inputMode={field.type === 'number' ? (field.integer ? 'numeric' : 'decimal') : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
     return <div key={field.key} className={cx(ui.field, field.wide && styles.itemWide)}>
       <label htmlFor={id}>{t(field.label)}</label>
       {input}
@@ -181,16 +212,23 @@ export default function BuildingPanel({ building: initial, request, can, docked,
         </div>
         <small>{t('admin.building.colorHelp', { percent: isolate(formatPercent(0)) })}</small>
       </div> : <div className={styles.item}><dt>{t('admin.building.color')}</dt><dd>{building.displayColor ? <span className={styles.colorValue}><i style={{ background: String(building.displayColor) }} aria-hidden="true" /><code dir="ltr" className={styles.code}>{String(building.displayColor).toUpperCase()}</code></span> : t('admin.building.originalColor')}</dd></div>}
-    </> : id === 'cost' && !editing && cost != null && Number.isFinite(cost) && area > 0 ? <div className={cx(styles.item, styles.itemWide)}><dt>{t('console.building.costPerArea')}</dt><dd><bdi className={ui.figure} dir="ltr">{formatCurrency(cost / (area * levels), String(building.costCurrency || 'USD'))}</bdi></dd></div>
+    </> : id === 'cost' && !editing && cost != null && Number.isFinite(cost) && area > 0 ? <div className={cx(styles.item, styles.itemWide)}><dt>{t('console.building.costPerArea')}</dt><dd><Money className={ui.figure} amount={cost / (area * levels)} currency={String(building.costCurrency || 'USD')} /></dd></div>
       : id === 'sources' && !editing && building.properties ? <div className={cx(styles.item, styles.itemWide)}><dt>{t('map.info.sourceData')}</dt><dd><dl className={styles.tags}>{Object.entries(building.properties).filter(([key]) => !key.startsWith('_')).map(([key, value]) => <div key={key}><dt dir="ltr">{key}</dt><dd dir="ltr">{toLatinDigits(String(value))}</dd></div>)}</dl></dd></div> : null;
+    const estimateBox = id === 'cost' && readsEstimate ? <div className={cx(styles.itemWide, styles.estimateSlot)}>
+      <EstimateBox loading={estimate.state === 'loading'} error={estimate.state === 'error'}
+        result={estimate.data?.estimate ? { available: true, estimate: estimate.data.estimate } : estimate.data?.missing ? { available: false, missing: estimate.data.missing } : null}
+        source={estimate.data?.assessment ? t('estimate.from', { name: isolate(estimate.data.assessment.author.name), date: estimate.data.assessment.submittedAt ? formatDate(estimate.data.assessment.submittedAt) : '' }) : undefined}
+        onUse={mayEdit('repairCost') && !building.deletedAt ? applyEstimate : undefined} />
+      {estimateUsed && <p className={ui.muted} role="status">{t('estimate.used')}</p>}
+    </div> : null;
     if (id === 'cost' && !editing) {
-      return <dl className={styles.grid}>
-        <div className={cx(styles.item, styles.itemWide)}><dt>{t('map.info.repairCost')}</dt><dd>{cost != null && Number.isFinite(cost) ? <bdi className={cx(ui.figure, styles.bigFigure)} dir="ltr">{formatCurrency(cost, String(building.costCurrency || 'USD'))}</bdi> : shown(null)}</dd></div>
+      return <>{estimateBox}<dl className={styles.grid}>
+        <div className={cx(styles.item, styles.itemWide)}><dt>{t('map.info.repairCost')}</dt><dd>{cost != null && Number.isFinite(cost) ? <Money className={cx(ui.figure, styles.bigFigure)} amount={cost} currency={String(building.costCurrency || 'USD')} /> : shown(null)}</dd></div>
         {extra}
-      </dl>;
+      </dl></>;
     }
     const visible = fields.filter((field) => field.key !== 'editorNote' || can('notes.view'));
-    return editing ? <div className={styles.formGrid}>{visible.map((field) => mayEdit(field.key) ? control(field) : readOnly(field))}{extra}</div> : <dl className={styles.grid}>{visible.map(view)}{extra}</dl>;
+    return editing ? <div className={styles.formGrid}>{id === 'cost' && estimateBox}{visible.map((field) => mayEdit(field.key) ? control(field) : readOnly(field))}{extra}</div> : <dl className={styles.grid}>{visible.map(view)}{extra}</dl>;
   };
 
   const diff = (entry: AuditEntry) => {
@@ -251,6 +289,7 @@ export default function BuildingPanel({ building: initial, request, can, docked,
         </div>
         <div className={styles.panelBody}>
           {can('dashboard.view') && !editing && !building.deletedAt && <PrioritySection buildingId={building.id} request={request} version={building.updatedAt} />}
+          {can('networks.view') && !editing && !building.deletedAt && <ServicesSection buildingId={building.id} request={request} version={building.updatedAt} onShowOnMap={onShowOnMap && can('map.view') ? () => onShowOnMap(building) : undefined} />}
           {SECTIONS.map((section) => <Collapsible key={section.id} id={`building-${section.id}`} variant="section" title={t(section.label)} meta={count(section.id)}
             open={Boolean(openSections[section.id])} onOpenChange={(open) => setOpenSections((old) => ({ ...old, [section.id]: open }))}>
             {section.id === 'history' ? historyBody : sectionBody(section.id)}

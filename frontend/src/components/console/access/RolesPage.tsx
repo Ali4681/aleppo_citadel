@@ -9,6 +9,7 @@ import styles from '../register/register.module.css';
 import access from './access.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, IconButton, Skeleton, button, ui } from '../ui';
+import { Select } from '../Select';
 import Dialog, { ConfirmDialog } from '../../admin/Dialog';
 import { useI18n } from '@/i18n/react';
 import type { MessageKey } from '@/i18n/translate';
@@ -117,7 +118,7 @@ export default function RolesPage({ request, notify }: PageProps) {
           <div className={ui.field}><label htmlFor="role-desc-ar">{t('access.roles.descriptionAr')}</label><textarea id="role-desc-ar" className={ui.input} dir="rtl" rows={2} value={form.descriptionAr} onChange={(event) => setForm((old) => ({ ...old, descriptionAr: event.target.value }))} /></div>
           <div className={ui.field}><label htmlFor="role-desc-en">{t('access.roles.descriptionEn')}</label><textarea id="role-desc-en" className={ui.input} dir="ltr" rows={2} value={form.descriptionEn} onChange={(event) => setForm((old) => ({ ...old, descriptionEn: event.target.value }))} /></div>
           <div className={ui.field}><label htmlFor="role-landing">{t('access.roles.landing')}</label>
-            <select id="role-landing" className={ui.input} value={form.landing} onChange={(event) => setForm((old) => ({ ...old, landing: event.target.value }))}>{LANDINGS.map((value) => <option key={value} value={value}>{t(LANDING_LABEL[value])}</option>)}</select></div>
+            <Select id="role-landing" value={form.landing} onChange={(event) => setForm((old) => ({ ...old, landing: event.target.value }))} options={LANDINGS.map((value) => ({ value, label: t(LANDING_LABEL[value]) }))} /></div>
         </div>
         {locked && <Banner tone="info">{t('access.error.adminRoleLocked')}</Banner>}
         <section className={access.permTable} aria-labelledby="role-permissions-title">

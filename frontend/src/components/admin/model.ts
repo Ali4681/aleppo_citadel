@@ -61,7 +61,7 @@ export const FIELDS: Record<EditableKind, Field[]> = {
   ],
   'network-nodes': [
     f('networkId', 'admin.field.network', 'select', { required: true }), f('name', 'admin.field.siteName'),
-    f('nodeKind', 'admin.field.nodeKind', 'select', { required: true, options: ['JUNCTION', 'MANHOLE', 'VALVE', 'HYDRANT', 'PUMP', 'TANK', 'RESERVOIR', 'WELL', 'INTAKE', 'OUTFALL', 'DRAIN', 'CATCH_BASIN', 'POLE', 'TRANSFORMER', 'SUBSTATION', 'CABINET', 'HANDHOLE', 'TOWER', 'GENERATOR', 'METER', 'OTHER'] }),
+    f('nodeKind', 'admin.field.nodeKind', 'select', { required: true, options: ['JUNCTION', 'MANHOLE', 'VALVE', 'HYDRANT', 'PUMP', 'TANK', 'RESERVOIR', 'WELL', 'INTAKE', 'OUTFALL', 'DRAIN', 'CATCH_BASIN', 'POLE', 'TRANSFORMER', 'SUBSTATION', 'CABINET', 'HANDHOLE', 'TOWER', 'GENERATOR', 'METER', 'EXCHANGE', 'OTHER'] }),
     f('externalId', 'admin.field.externalId'), f('elevationM', 'admin.field.heightMeters', 'number'),
     f('status', 'admin.field.status', 'select', { options: STATUSES }), f('condition', 'admin.field.technicalCondition', 'select', { options: CONDITIONS }),
     f('installDate', 'admin.field.installDate', 'date'), f('lastInspectedAt', 'admin.field.lastInspection', 'date'),
@@ -147,6 +147,19 @@ export function recordTitle(t: Translate, language: string, kind: Kind, record: 
   if (kind === 'roads') return record.roadClass ? t('admin.unnamed.roadOfClass', { class: valueLabel(t, record.roadClass) }) : t('admin.unnamed.road');
   if (kind === 'network-nodes' && record.nodeKind) return valueLabel(t, record.nodeKind);
   return t('admin.unnamedRecord');
+}
+
+/**
+ * A network as a select option. The seeded sample networks carry their disclaimer in the name ("Water network
+ * (sample data)"); that bracket becomes a separate "Sample data" badge. source === 'simulated' marks them.
+ */
+/** Dates that record something that already happened (installed, inspected): the date picker stops at today. */
+export const PAST_DATE_FIELDS = new Set(['installDate', 'lastInspectedAt', 'inspectionDate']);
+
+export function networkOption(t: Translate, language: string, network: Asset): { value: string; label: string; badge?: string } {
+  const label = recordTitle(t, language, 'networks', network);
+  if (network.source !== 'simulated') return { value: String(network.id), label };
+  return { value: String(network.id), label: label.replace(/\s*\([^()]*\)\s*$/, '') || label, badge: t('access.sample.badge') };
 }
 
 export const typeOf = (kind: Kind, record: Asset) => kind === 'networks' ? record.utilityType : kind === 'network-nodes' ? record.nodeKind : kind === 'network-segments' ? record.assetKind : kind === 'roads' ? record.roadClass : record.use;

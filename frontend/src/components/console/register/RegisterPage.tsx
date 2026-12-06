@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './register.module.css';
 import { Badge, Banner, Collapsible, Empty, Icon, IconButton, Kbd, Skeleton, button, cx, ui } from '../ui';
+import { Select } from '../Select';
 import { useStoredState } from '../storage';
 import type { PageProps } from '../AdminConsole';
 import type { Permission } from '../session';
@@ -32,7 +33,7 @@ export type RegisterConfig = {
   quick: { id: string; label: MessageKey }[]; kpis: Kpi[]; columns: Column[];
   details: (record: Asset, ctx: Ctx) => [MessageKey, ReactNode][];
 };
-export type Selection = { building: Building; edit: boolean } | null;
+export type Selection = { building: Building; edit: boolean; prefill?: Record<string, string> } | null;
 type PageResult = { data: Asset[]; meta?: { page: number; limit: number; total: number; pages: number } };
 type Query = { q: string; quick: string; status: string; condition: string; district: string; deleted: boolean; sort: string; order: 'asc' | 'desc'; page: number };
 
@@ -60,7 +61,7 @@ function useWide() {
   return wide;
 }
 
-export default function RegisterPage({ config, request, can, selection, select, notify, assess, headerExtra }: PageProps & { config: RegisterConfig; headerExtra?: ReactNode }) {
+export default function RegisterPage({ config, request, can, selection, select, notify, assess, openMap, headerExtra }: PageProps & { config: RegisterConfig; headerExtra?: ReactNode }) {
   const { t, language } = useI18n();
   const { kind } = config;
   const wide = useWide();
@@ -89,7 +90,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
   const n = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
   const ctx: Ctx = { t, language, n };
   // Buildings share the console's selection (the palette and the map open them); other kinds keep their own.
-  const current = kind === 'buildings' ? (selection ? { record: selection.building as Asset, edit: selection.edit } : null) : local;
+  const current = kind === 'buildings' ? (selection ? { record: selection.building as Asset, edit: selection.edit, prefill: selection.prefill } : null) : local;
   const choose = (next: { record: Asset; edit: boolean } | null) => { if (kind === 'buildings') select(next ? { building: next.record as Building, edit: next.edit } : null); else setLocal(next); };
 
   useEffect(() => {
@@ -228,10 +229,10 @@ export default function RegisterPage({ config, request, can, selection, select, 
 
         <div id={`${kind}-filters`} className={styles.filters} hidden={!filtersOpen} role="group" aria-label={t('admin.filters.label')}>
           <div className={ui.field}><label htmlFor={`${kind}-filter-status`}>{t('admin.field.status')}</label>
-            <select id={`${kind}-filter-status`} className={ui.input} value={query.status} onChange={(event) => setQuery({ status: event.target.value })}><option value="">{t('admin.filters.allStatuses')}</option>{STATUSES.map((value) => <option key={value} value={value}>{dataLabel('admin.enum', value)}</option>)}</select>
+            <Select id={`${kind}-filter-status`} value={query.status} onChange={(event) => setQuery({ status: event.target.value })} options={[{ value: '', label: t('admin.filters.allStatuses') }, ...STATUSES.map((value) => ({ value, label: dataLabel('admin.enum', value) }))]} />
           </div>
           {config.conditionFilter && <div className={ui.field}><label htmlFor={`${kind}-filter-condition`}>{t('admin.table.condition')}</label>
-            <select id={`${kind}-filter-condition`} className={ui.input} value={query.condition} onChange={(event) => setQuery({ condition: event.target.value })}><option value="">{t('console.buildings.allConditions')}</option>{CONDITIONS.map((value) => <option key={value} value={value}>{dataLabel('admin.enum', value)}</option>)}</select>
+            <Select id={`${kind}-filter-condition`} value={query.condition} onChange={(event) => setQuery({ condition: event.target.value })} options={[{ value: '', label: t('console.buildings.allConditions') }, ...CONDITIONS.map((value) => ({ value, label: dataLabel('admin.enum', value) }))]} />
           </div>}
           {config.districtFilter && <div className={ui.field}><label htmlFor={`${kind}-filter-district`}>{t('admin.field.district')}</label>
             <input id={`${kind}-filter-district`} className={ui.input} value={query.district} onChange={(event) => setQuery({ district: event.target.value })} />
@@ -305,7 +306,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
       </section>
     </div>
 
-    {current && kind === 'buildings' && <BuildingPanel key={`${current.record.id}-${current.edit}`} building={current.record as Building} request={request} can={can} docked={docked} startInEdit={current.edit} onAssess={assess}
+    {current && kind === 'buildings' && <BuildingPanel onShowOnMap={(record) => openMap(String(record.externalId || '') || undefined)} key={`${current.record.id}-${current.edit}`} building={current.record as Building} request={request} can={can} docked={docked} startInEdit={current.edit} prefill={'prefill' in current ? current.prefill : undefined} onAssess={assess}
       onClose={() => choose(null)}
       onSaved={(saved, message) => { notify(message); setResult((old) => old && { ...old, data: old.data.map((row) => (row.id === saved.id ? { ...row, ...(saved as Asset) } : row)) }); }}
       onRemoved={(removed, message) => { notify(message); choose(null); setResult((old) => old && { ...old, data: old.data.filter((row) => row.id !== removed.id) }); void load(); }} />}

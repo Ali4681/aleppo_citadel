@@ -13,7 +13,8 @@ import PriorityCard from '../priority/PriorityCard';
 import { DAMAGE_LABEL, DAMAGE_LEVELS, damageColor, damageShade, type DamageTone } from '@/lib/damage';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
-import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/format';
+import { Money } from '../Money';
+import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/format';
 
 type Group = { key: string; total: number; assessed: number; damaged: number; averageDamage: number | null };
 type Change = { id: string; action: string; entityType: string; createdAt: string; actor: string | null; actorName: string | null; building?: { name?: string | null; nameAr?: string | null; externalId?: string | null } | null; road?: { name?: string | null; nameAr?: string | null } | null };
@@ -34,7 +35,7 @@ const toneColor = (tone: DamageTone) => { const level = DAMAGE_LEVELS.find((item
 const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 /** A share that would round to 0% or 100% without being either keeps two decimals: 6 of 16,017 reads 0.04%, and the rest 99.96%. */
 const percentText = (value: number) => formatPercent(value, undefined, (value > 0 && value < 1) || (value > 99 && value < 100) ? 2 : value < 10 && value % 1 ? 1 : 0);
-const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', priority_config: 'priority.log.config', priority_evaluation: 'priority.log.evaluation' };
+const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', priority_config: 'priority.log.config', priority_evaluation: 'priority.log.evaluation', cost_estimate_config: 'estimate.log.config' };
 
 function Card({ title, action, children, className, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; id: string }) {
   return <section className={cx(styles.card, className)} aria-labelledby={id}>
@@ -87,6 +88,16 @@ export default function DashboardPage({ request, navigate, openMap, select, down
     request<Dashboard>(`/assets/dashboard${includePending ? '?includePending=true' : ''}`).then(setData).catch((reason) => setError(reason instanceof Error ? reason.message : t('admin.error.server'))).finally(() => setLoading(false));
   }, [includePending, request, t]);
   useEffect(() => { load(); }, [load]);
+  // Buildings without service per network now (GET /networks/outage), for people who can see the networks.
+  type Outage = { networks: { utilityType: string; sampleData: boolean; counts: { buildingsWithoutService: number } }[]; buildingsWithoutService: number; buildingsNotCovered?: number; sampleData: boolean };
+  const [outage, setOutage] = useState<Outage | null>(null);
+  const seesNetworks = can('networks.view');
+  useEffect(() => {
+    if (!seesNetworks) return;
+    let cancelled = false;
+    request<Outage>('/networks/outage').then((value) => { if (!cancelled) setOutage(value); }).catch(() => { if (!cancelled) setOutage(null); });
+    return () => { cancelled = true; };
+  }, [request, seesNetworks, data]);
 
   const n = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
   const range = (tone: DamageTone) => { const level = DAMAGE_LEVELS.find((item) => item.tone === tone)!; return level.min === level.max ? t('damage.range.single', { min: level.min }) : t('damage.range.span', { min: level.min, max: level.max }); };
@@ -103,10 +114,15 @@ export default function DashboardPage({ request, navigate, openMap, select, down
       { id: 'unassessed', label: 'console.dashboard.kpi.unassessed', value: n(b.unassessed), note: t('console.dashboard.kpi.unassessedNote', { percent: isolate(percentText(share(b.unassessed, b.total))) }), go: () => navigate('buildings', { quick: 'unassessed' }) },
       { id: 'roads', label: 'console.dashboard.kpi.roads', value: n(data.roads.total), note: t('console.dashboard.kpi.roadsNote', { count: data.roads.attention }), go: () => navigate('roads') },
       { id: 'networks', label: 'console.dashboard.kpi.networks', value: n(data.networks.total), note: t('console.dashboard.kpi.networksNote', { nodes: data.networks.nodes, segments: data.networks.segments }), go: () => navigate('networks') },
+      ...(outage && outage.networks.length ? [{
+        id: 'outage', label: 'outage.kpi.label' as MessageKey, value: n(outage.buildingsWithoutService),
+        note: [...outage.networks.map((row) => `${t(`outage.type.${row.utilityType}` as MessageKey)} ${n(row.counts.buildingsWithoutService)}`), ...(outage.buildingsNotCovered ? [t('outage.kpi.notCovered', { count: n(outage.buildingsNotCovered) })] : []), t(outage.sampleData ? 'outage.kpi.note' : 'outage.kpi.noteReal')].join(' · '),
+        go: () => openMap(),
+      }] : []),
       ...(approver ? [{ id: 'pending', label: 'access.dashboard.pending', value: n(data.pendingReview ?? 0), note: t('access.dashboard.pendingNote'), go: () => navigate('review') }] : []),
-      ...b.costs.slice(0, 1).map((cost) => ({ id: 'cost', label: 'access.dashboard.repairCost', value: formatCurrency(cost.total, cost.currency), note: t('access.costs.buildings', { count: cost.buildings }), go: () => navigate(can('costs.edit') ? 'costs' : 'buildings', can('costs.edit') ? {} : { sort: 'repairCost' }) })),
-    ] as { id: string; label: MessageKey; value: string | null; note: string; go: () => void }[];
-  }, [approver, b, can, data, navigate, t]); // eslint-disable-line react-hooks/exhaustive-deps
+      ...b.costs.slice(0, 1).map((cost) => ({ id: 'cost', label: 'access.dashboard.repairCost', value: formatMoney(cost.total, cost.currency, { compact: true }), exact: formatMoney(cost.total, cost.currency), note: t('access.costs.buildings', { count: cost.buildings }), go: () => navigate(can('costs.edit') ? 'costs' : 'buildings', can('costs.edit') ? {} : { sort: 'repairCost' }) })),
+    ] as { id: string; label: MessageKey; value: string | null; exact?: string; note: string; go: () => void }[];
+  }, [approver, b, can, data, navigate, outage, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const assessedShare = b ? share(b.assessed, b.total) : 0;
   const levels = b ? TONES.map((tone) => ({ tone, count: b.distribution[tone] ?? 0 })) : [];
@@ -143,12 +159,14 @@ export default function DashboardPage({ request, navigate, openMap, select, down
 
     {error && <Banner tone="danger" onDismiss={() => setError('')} action={<button type="button" className={button('secondary', 'sm')} onClick={load}>{t('admin.retry')}</button>}>{error}</Banner>}
 
-    <ul className={styles.kpis} aria-label={t('console.dashboard.kpi.label')} aria-busy={loading && !data}>
+    <ul className={styles.kpis} data-count={kpis?.length ?? 7} aria-label={t('console.dashboard.kpi.label')} aria-busy={loading && !data}>
       {(kpis ?? Array.from({ length: 7 }, (_, index) => ({ id: `s${index}`, label: null, value: null, note: '', go: () => {} }))).map((kpi) => <li key={kpi.id}>
-        {kpi.label ? <button type="button" className={styles.kpi} onClick={kpi.go}>
+        {kpi.label ? <button type="button" className={styles.kpi} data-kpi={kpi.id} onClick={kpi.go}>
           <span className={styles.kpiLabel}>{t(kpi.label)}</span>
-          <span className={styles.kpiValue}>{kpi.value ?? <Empty />}</span>
-          <span className={styles.kpiNote}>{kpi.note}</span>
+          <span className={styles.kpiValue} style={kpi.value ? { '--len': [...kpi.value].length } as React.CSSProperties : undefined}>
+            {kpi.value == null ? <Empty /> : <bdi className={styles.money} title={kpi.exact && kpi.exact !== kpi.value ? kpi.exact : undefined}>{kpi.value}</bdi>}
+          </span>
+          <span className={styles.kpiNote}>{kpi.exact && kpi.exact !== kpi.value && <><bdi className={styles.money}>{kpi.exact}</bdi><span aria-hidden="true"> · </span></>}{kpi.note}</span>
         </button> : <div className={styles.kpi} aria-hidden="true"><Skeleton width="60%" /><Skeleton width={88} height={28} /><Skeleton width="80%" height={10} /></div>}
       </li>)}
     </ul>
@@ -193,7 +211,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
             <thead><tr><th scope="col">{t('console.dashboard.distribution.level')}</th><th scope="col">{t('console.dashboard.distribution.buildings')}</th></tr></thead>
             <tbody>{levels.map((level) => <tr key={level.tone}><th scope="row">{t(DAMAGE_LABEL[level.tone])} ({range(level.tone)})</th><td>{level.count}</td></tr>)}</tbody>
           </table>
-          {b.costs.length > 0 && <p className={styles.costLine}>{t('console.dashboard.distribution.cost')} {b.costs.map((cost) => <bdi key={cost.currency} dir="ltr" className={styles.mono}>{formatCurrency(cost.total, cost.currency)}</bdi>)} <span className={ui.muted}>{t('console.dashboard.distribution.costCoverage', { count: b.coverage.cost })}</span></p>}
+          {b.costs.length > 0 && <p className={styles.costLine}>{t('console.dashboard.distribution.cost')} {b.costs.map((cost) => <Money key={cost.currency} amount={cost.total} currency={cost.currency} className={styles.mono} />)} <span className={ui.muted}>{t('console.dashboard.distribution.costCoverage', { count: b.coverage.cost })}</span></p>}
         </>}
       </Card>
     </div>
@@ -212,7 +230,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
                 <small><bdi dir="ltr">{building.externalId || building.id}</bdi>{building.district ? <> <span aria-hidden="true">/</span> {toLatinDigits(building.district)}</> : null}</small>
               </div>
               <div className={styles.topDamage}><DamageChip value={building.damagePercent} /><span className={styles.meter} aria-hidden="true"><span className="damage-edge" style={{ inlineSize: `${building.damagePercent}%`, background: damageColor(building.damagePercent) ?? undefined }} /></span></div>
-              <span className={styles.topCost}>{building.repairCost != null ? <bdi dir="ltr">{formatCurrency(building.repairCost, building.costCurrency || 'USD')}</bdi> : <Empty />}</span>
+              <span className={styles.topCost}>{building.repairCost != null ? <Money amount={building.repairCost} currency={building.costCurrency || 'USD'} compact /> : <Empty />}</span>
               <IconButton icon="locate" label={t('console.dashboard.top.viewOnMap', { name: title })} onClick={() => openMap(building.externalId || undefined)} size="sm" side="bottom-end" disabled={!building.externalId} />
             </li>;
           })}</ol>}

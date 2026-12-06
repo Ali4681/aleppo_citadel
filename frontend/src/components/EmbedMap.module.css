@@ -1,0 +1,2 @@
+/* The embedded map's waiting screen: the app shows its own skeleton over it, so this stays plain. */
+.root { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-4); background: var(--color-bg); color: var(--color-text-muted); font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui); text-align: center; }

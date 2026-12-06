@@ -7,7 +7,8 @@ import {forwardLabelWheel} from './label-wheel';
 import {featureName,tagKey,tagValue,matchesFeatureQuery} from './locale';
 import {createUtilityModels} from './utility-models';
 import {mountNetworkPanel} from './network-panel';
-import {NETWORKS,NETWORK_KINDS,kindOf} from './networks';
+import {mountNetworkAnalysis,type AnalysisNode,type AnalysisSegment} from './network-analysis';
+import {NETWORKS,NETWORK_KINDS,UTILITY_TYPES,kindOf,type UtilityType} from './networks';
 import type {NetworkEdge,NetworkKind,NetworkNode} from './networks';
 import {mapSession} from './map-session';
 import {referenceElevation,referenceMatrix} from './reference-frame';
@@ -19,7 +20,7 @@ import {SCENE} from './scene-palette';
 import {priorityColor,priorityGradientCss} from '../priority';
 import {attr,el,label,text} from '@/i18n/dom';
 import {t,dataLabel,type MessageKey} from '@/i18n/translate';
-import {formatCurrency,formatNumber,formatPercent,toLatinDigits} from '@/i18n/format';
+import {formatMoney,formatNumber,formatPercent,toLatinDigits} from '@/i18n/format';
 import {directionOf} from '@/i18n/registry';
 import {getLanguage,subscribeLanguage} from '@/i18n/state';
 import type {Feature,FeatureCollection,Tags} from './types';
@@ -34,7 +35,16 @@ const LEGEND:[MessageKey,string,string][]=[['map.legend.residential','--scene-re
 const GREAT_MOSQUE_ALIASES='الجامع الكبير جامع حلب الكبير الجامع الأموي great mosque umayyad mosque'; // i18n-ignore
 
 type Entity={feature:Feature;tags:Tags;category:string;x:number;y:number;ground:number;height:number;bounds:number[];position:THREE.Vector3;label?:HTMLButtonElement};
-type Options={root:HTMLElement;scene:THREE.Scene;camera:THREE.Camera;canvas:HTMLCanvasElement;origin:[number,number];registration:ReferenceManifest;geographicBounds:[number,number,number,number];signal:AbortSignal;buildingCount:number;requestDraw:()=>void;focus:(position:[number,number,number],distance?:number)=>void;setCutaway:(enabled:boolean)=>void;setHeight:(factor:number)=>void;setShadows:(enabled:boolean)=>void;solidObjects:()=>THREE.Object3D[];roadsVisible:()=>boolean;buildingsVisible:()=>boolean;setBuildingsVisible:(visible:boolean)=>void;groundVisible:()=>boolean;greenVisible:()=>boolean};
+type Options={root:HTMLElement;scene:THREE.Scene;camera:THREE.Camera;canvas:HTMLCanvasElement;origin:[number,number];registration:ReferenceManifest;geographicBounds:[number,number,number,number];signal:AbortSignal;buildingCount:number;requestDraw:()=>void;focus:(position:[number,number,number],distance?:number)=>void;setCutaway:(enabled:boolean)=>void;setHeight:(factor:number)=>void;setShadows:(enabled:boolean)=>void;solidObjects:()=>THREE.Object3D[];roadsVisible:()=>boolean;buildingsVisible:()=>boolean;setBuildingsVisible:(visible:boolean)=>void;
+  /** Network X-ray: fade the buildings (and their colour overlays) so networks show through them. */
+  setBuildingsFaded?:(faded:boolean)=>void;groundVisible:()=>boolean;greenVisible:()=>boolean;
+  /** Embedded map only: metres around a footprint that still count as a tap on it (default 3). */
+  pickTolerance?:number;
+  /**
+   * Embedded map only: a building was selected (its city asset ID when the API sent its record, and its external ID);
+   * true when the host handles it, so the in-map panel stays closed.
+   */
+  onSelect?:(building:{id:string|null;externalId:string|null})=>boolean};
 
 const hasName=(t:Tags)=>Boolean(t.name||t['name:ar']||t['name:en']);
 const NETWORK_LABEL:Record<NetworkKind,MessageKey>={electricity:'utilities.network.electricity',sewer:'utilities.network.sewer',telephone:'utilities.network.telephone',water:'utilities.network.water'};
@@ -58,8 +68,10 @@ export async function mountReferenceTools(options:Options) {
   const bbox=geographicBounds.join(',');
   const managedUtilityFeatures:Feature[]=[];
   let sampleNetworks=false;
-  // Networks come from the database, signed in and limited to the person's neighbourhoods.
-  const networksLoaded=session.fetch(`/networks/geojson?bbox=${bbox}`,signal).then(async response=>{if(!response.ok)return;const data=await response.json() as FeatureCollection;for(const feature of data.features){managedUtilityFeatures.push(feature);if(feature.properties?.sampleData)sampleNetworks=true;}}).catch(error=>{if(signal.aborted)throw error;});
+  // Networks come from the database, signed in and limited to the person's neighbourhoods. A failed request is reported
+  // as such in the Networks panel (not as "no networks"); unassignedHidden counts rows hidden for having no neighbourhood yet.
+  let networksFailed=false,unassignedNetworks=0;
+  const networksLoaded=session.fetch(`/networks/geojson?bbox=${bbox}`,signal).then(async response=>{if(!response.ok){networksFailed=true;return;}const data=await response.json() as FeatureCollection&{unassignedHidden?:number};unassignedNetworks=Number(data.unassignedHidden)||0;for(const feature of data.features){managedUtilityFeatures.push(feature);if(feature.properties?.sampleData)sampleNetworks=true;}}).catch(error=>{if(signal.aborted)throw error;networksFailed=true;});
   // Intervention priority per building (dashboard.view), for "colour buildings by priority". Keyed by external ID (the
   // local footprints' feature id) and by city asset ID (buildings added in the console).
   const priorityScores=new Map<string,number>();let prioritiesReady=false;
@@ -179,7 +191,7 @@ export async function mountReferenceTools(options:Options) {
   /** Damage colours or priority colours: one overlay group at a time (only people with dashboard.view get the choice). */
   const MODE_KEY='map.colorBy';let colorBy:'damage'|'priority'=prioritiesReady&&localStorage.getItem(MODE_KEY)==='priority'?'priority':'damage';
   const syncOverlays=()=>{const visible=options.buildingsVisible();overlayGroup.visible=visible&&colorBy==='damage';priorityGroup.visible=visible&&colorBy==='priority';};
-  const cleanupNetworkPanel=mountNetworkPanel(ui,{models:managedNetworkModels,present:new Set<NetworkKind>([...managedNetworkEdges,...managedNetworkNodes].map(item=>item.kind)),label:NETWORK_LABEL,
+  const cleanupNetworkPanel=mountNetworkPanel(ui,{models:managedNetworkModels,present:new Set<NetworkKind>([...managedNetworkEdges,...managedNetworkNodes].map(item=>item.kind)),emptyReason:networksFailed?'failed':unassignedNetworks?'unassigned':'none',label:NETWORK_LABEL,
     namesVisible:()=>names,setNamesVisible:setNames,buildingsVisible:options.buildingsVisible,setBuildingsVisible:visible=>{options.setBuildingsVisible(visible);syncOverlays();},requestDraw});
   {const present=new Set<NetworkKind>(managedNetworkEdges.map(edge=>edge.kind));
     if(present.size){const block=el('div',undefined,undefined,'legend-networks');const head=el('strong','access.map.networksTitle');block.append(head);
@@ -205,10 +217,17 @@ export async function mountReferenceTools(options:Options) {
   const serviceGeometry=new THREE.SphereGeometry(1.5,8,6),serviceMaterial=new THREE.MeshBasicMaterial({color:SCENE.service});
   const markers=new THREE.InstancedMesh(serviceGeometry,serviceMaterial,points.length);const matrix=new THREE.Matrix4();points.forEach((p,i)=>markers.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z)));serviceGroup.add(markers);
   const selection=new THREE.Mesh(new THREE.RingGeometry(4,5,32),new THREE.MeshBasicMaterial({color:SCENE.selection,side:THREE.DoubleSide,depthTest:false}));selection.rotation.x=-Math.PI/2;selection.visible=false;selection.renderOrder=10;legacy.add(selection);
-  function select(entity:Entity){selected=entity;const model=root.querySelector<HTMLDetailsElement>('[data-voxel-model-panel]');if(model)model.open=false;info.replaceChildren();info.style.display='block';const title=document.createElement('h2');title.textContent=displayName(entity);
+  const externalIdOf=(entity:Entity)=>entity.tags.osm_type&&entity.tags.osm_id?`${entity.tags.osm_type}/${entity.tags.osm_id}`:String(entity.feature.id||'');
+  function select(entity:Entity,notify=true){
+    // Embedded: a building the engineer can assess opens in the app instead of the in-map panel.
+    const assetId=String(entity.feature.properties?.cityAssetId||'');
+    if(notify&&options.onSelect&&entity.tags.building&&options.onSelect({id:assetId||null,externalId:externalIdOf(entity)||null})){
+      selected=entity;info.style.display='none';selection.position.set(entity.x,entity.ground+.3,-entity.y);selection.visible=true;requestDraw();return;
+    }
+    selected=entity;const model=root.querySelector<HTMLDetailsElement>('[data-voxel-model-panel]');if(model)model.open=false;info.replaceChildren();info.style.display='block';const title=document.createElement('h2');title.textContent=displayName(entity);
     const close=document.createElement('button');close.type='button';close.className='info-close';label(close,'map.info.close');close.innerHTML=viewerIconMarkup('close');close.onclick=()=>{info.style.display='none';selection.visible=false;requestDraw();};
     const go=document.createElement('button');go.type='button';go.className='info-go';go.innerHTML=viewerIconMarkup('pin');go.append(el('span','map.info.go'));go.onclick=()=>{const p=world(entity.x,entity.y,entity.ground+entity.height*heightFactor);options.focus(p.toArray() as [number,number,number],140);};
-    const edit=document.createElement('button');edit.type='button';edit.className='building-edit-button';edit.innerHTML=viewerIconMarkup('edit');edit.append(el('span','map.info.edit'));edit.style.display=entity.tags.building&&window.parent!==window?'block':'none';edit.onclick=()=>{const externalId=entity.tags.osm_type&&entity.tags.osm_id?`${entity.tags.osm_type}/${entity.tags.osm_id}`:String(entity.feature.id||'');window.parent.postMessage({type:'ALEPPO_BUILDING_EDIT_REQUEST',buildingId:String(entity.feature.properties?.cityAssetId||''),externalId},window.location.origin);};
+    const edit=document.createElement('button');edit.type='button';edit.className='building-edit-button';edit.innerHTML=viewerIconMarkup('edit');edit.append(el('span','map.info.edit'));edit.style.display=entity.tags.building&&window.parent!==window?'block':'none';edit.onclick=()=>{const externalId=externalIdOf(entity);window.parent.postMessage({type:'ALEPPO_BUILDING_EDIT_REQUEST',buildingId:String(entity.feature.properties?.cityAssetId||''),externalId},window.location.origin);};
     const note=el('p','map.info.sourceNote',undefined,'info-note');
     const id=el('p',undefined,undefined,'info-id');id.dir='ltr';id.textContent=String(entity.feature.id||'');const table=document.createElement('table');table.className='info-tags';
     for(const [key,value] of Object.entries(entity.tags)){const row=table.insertRow();row.dataset.sourceKey=key;row.dataset.sourceValue=value;row.insertCell().textContent=tagKey(key);row.insertCell().textContent=tagValue(key,value,entity.tags);}
@@ -220,7 +239,7 @@ export async function mountReferenceTools(options:Options) {
       const value=el('bdi',undefined,undefined,'info-damage-value');value.textContent=formatPercent(Math.round(percent));head.append(name,value);
       const meter=el('div',undefined,undefined,'info-damage-meter');meter.setAttribute('role','meter');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.setAttribute('aria-valuenow',String(Math.round(percent)));attr(meter,'aria-label','map.info.damage');attr(meter,'aria-valuetext','damage.valueText',{percent:formatPercent(Math.round(percent)),level:t(DAMAGE_LABEL[level.tone])});const fill=document.createElement('span');fill.style.inlineSize=`${percent}%`;fill.style.background=damageColor(percent)||'transparent';meter.append(fill);
       damageBlock.append(head,meter,el('small','map.info.damageCaption'));}
-    if(damageBlock&&cost!==null){const currency=String(entity.feature.properties?.costCurrency||'USD');const row=el('div',undefined,undefined,'info-cost');row.dataset.repairCost=String(cost);const amount=el('bdi',undefined,undefined,'info-cost-value');amount.dir='ltr';amount.textContent=formatCurrency(cost,currency);row.append(el('span','map.info.repairCost'),amount);damageBlock.append(row);}
+    if(damageBlock&&cost!==null){const currency=String(entity.feature.properties?.costCurrency||'USD');const row=el('div',undefined,undefined,'info-cost');row.dataset.repairCost=String(cost);const amount=el('bdi',undefined,undefined,'info-cost-value');amount.textContent=formatMoney(cost,currency);row.append(el('span','map.info.repairCost'),amount);damageBlock.append(row);}
     const priorityScore=entity.feature.properties?.priorityScore;
     if(entity.tags.building&&typeof priorityScore==='number'){if(!damageBlock){damageBlock=document.createElement('section');damageBlock.className='info-damage';}const row=el('div',undefined,undefined,'info-cost info-priority');row.dataset.priorityScore=String(priorityScore);const value=el('bdi',undefined,undefined,'info-cost-value');value.dir='ltr';value.textContent=formatNumber(priorityScore,{minimumFractionDigits:1,maximumFractionDigits:1});row.append(el('span','priority.panelTitle'),value);damageBlock.append(row);}
     const actions=el('div',undefined,undefined,'info-actions');actions.append(go,edit);
@@ -236,7 +255,8 @@ export async function mountReferenceTools(options:Options) {
       const head=el('div',undefined,undefined,'info-head'),tools=el('div',undefined,undefined,'info-head-actions');tools.append(minimize,close);head.append(title,tools);
       const body=el('div',undefined,undefined,'info-body');body.id='info-body';info.append(grip,head,body);target=body;
     }
-    target.append(...(damageBlock?[damageBlock]:[]),actions);if(entity.tags['editor:note']){const editorNote=el('section',undefined,undefined,'info-editor-note');editorNote.dataset.editorNote='true';const body=document.createElement('p');body.textContent=toLatinDigits(entity.tags['editor:note']);editorNote.append(el('h3','map.info.editorNote',undefined,'info-section-title'),body);target.append(editorNote);}
+    const outageCard=entity.tags.building?analysis?.buildingCard({id:String(entity.feature.properties?.cityAssetId||''),externalId:externalIdOf(entity)}):null;
+    target.append(...(damageBlock?[damageBlock]:[]),...(outageCard?[outageCard]:[]),actions);if(entity.tags['editor:note']){const editorNote=el('section',undefined,undefined,'info-editor-note');editorNote.dataset.editorNote='true';const body=document.createElement('p');body.textContent=toLatinDigits(entity.tags['editor:note']);editorNote.append(el('h3','map.info.editorNote',undefined,'info-section-title'),body);target.append(editorNote);}
     {const source=document.createElement('details');source.className='info-source';source.append(el('summary','map.info.sourceData'),table,id,note);target.append(source);}
     selection.position.set(entity.x,entity.ground+.3,-entity.y);selection.visible=true;requestDraw();
     target.append(el('p','map.info.localeNote'));
@@ -259,18 +279,66 @@ export async function mountReferenceTools(options:Options) {
   const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:SCENE.tree,roughness:1}),treeCount*3);
   const dummy=new THREE.Object3D();for(let i=0;i<treeCount;i++){const x=treeData.getFloat32(i*12,true),y=treeData.getFloat32(i*12+4,true),h=treeData.getFloat32(i*12+8,true);dummy.position.set(x,0,-y);dummy.scale.set(1,h*.65,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);for(let j=0;j<3;j++){const a=j*Math.PI*2/3;dummy.position.set(x+Math.cos(a)*.5,h*(.55+j*.1),-y+Math.sin(a)*.5);dummy.scale.set(2+h*.4,h*.5,2+h*.4);dummy.updateMatrix();crowns.setMatrixAt(i*3+j,dummy.matrix);}}
   trunks.castShadow=crowns.castShadow=true;trunks.receiveShadow=crowns.receiveShadow=true;treeGroup.add(trunks,crowns);
-  // Street surfaces and markings use the same source highway/bridge/tunnel tags.
-  const roadVertices:number[]=[],roadColors:number[]=[],dashes:number[]=[],arrowVertices:number[]=[];
+  // Street surfaces and markings use the same source highway/bridge/tunnel tags. Roads saved later in the console are
+  // added the same way (addRoad), with the same materials, so the citadel scan mask and layer toggle apply to them too.
   const widths:Record<string,number>={motorway:12,trunk:12,primary:11,secondary:9,tertiary:7.5,residential:6,unclassified:6,living_street:4,service:4,pedestrian:3.8,footway:2.2,path:2.2,steps:2.2,cycleway:2.5,corridor:2.2};
-  const quad=(a:THREE.Vector2,b:THREE.Vector2,width:number,z:number,color:string)=>{const d=b.clone().sub(a),n=new THREE.Vector2(-d.y,d.x).normalize().multiplyScalar(width/2);const corners=[a.clone().add(n),a.clone().sub(n),b.clone().sub(n),b.clone().add(n)];const rgb=new THREE.Color(color);for(const i of [0,1,2,0,2,3]){roadVertices.push(corners[i].x,z,-corners[i].y);roadColors.push(rgb.r,rgb.g,rgb.b);}};
-  for(const feature of roads.features){const t=getTags(feature.properties),width=widths[t.highway]??(t.highway?4:0);if(!width)continue;const z=t.bridge==='yes'?3:t.tunnel&&t.tunnel!=='no'?-3:.08;for(const line of linesOf(feature.geometry)){for(let i=1;i<line.length;i++){const a=project(line[i-1]),b=project(line[i]),length=a.distanceTo(b);if(!length)continue;quad(a,b,width+.45,z-.02,SCENE.curb);quad(a,b,width,z,width>4?SCENE.asphalt:SCENE.alley);if(t.covered==='yes')quad(a,b,width,z+4.2,SCENE.coveredRoof);const direction=b.clone().sub(a).normalize();if(width>5.5){for(let at=0;at<length;at+=7){const x=a.clone().addScaledVector(direction,at),y=a.clone().addScaledVector(direction,Math.min(length,at+3));dashes.push(x.x,z+.03,-x.y,y.x,z+.03,-y.y);}}if(['yes','1','-1'].includes(t.oneway)&&length>10){const v=direction.clone().multiplyScalar(t.oneway==='-1'?-1:1),p=a.clone().lerp(b,.5),n=new THREE.Vector2(-v.y,v.x);for(const q of [p.clone().addScaledVector(v,1.2),p.clone().addScaledVector(v,-.8).addScaledVector(n,.6),p.clone().addScaledVector(v,-.8).addScaledVector(n,-.6)])arrowVertices.push(q.x,z+.04,-q.y);}}}}
-  const roadGeometry=new THREE.BufferGeometry();roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));roadGeometry.setAttribute('color',new THREE.Float32BufferAttribute(roadColors,3));roadGeometry.computeVertexNormals();roadGroup.add(new THREE.Mesh(roadGeometry,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));
-  roadGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(dashes,3)),new THREE.LineBasicMaterial({color:SCENE.roadMark})));
-  roadGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(arrowVertices,3)),new THREE.MeshBasicMaterial({color:SCENE.roadMark,side:THREE.DoubleSide})));
+  const roadSurface=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const roadMarkLines=new THREE.LineBasicMaterial({color:SCENE.roadMark}),roadMarkArrows=new THREE.MeshBasicMaterial({color:SCENE.roadMark,side:THREE.DoubleSide});
+  const buildRoads=(features:Feature[])=>{
+    const roadVertices:number[]=[],roadColors:number[]=[],dashes:number[]=[],arrowVertices:number[]=[];
+    const quad=(a:THREE.Vector2,b:THREE.Vector2,width:number,z:number,color:string)=>{const d=b.clone().sub(a),n=new THREE.Vector2(-d.y,d.x).normalize().multiplyScalar(width/2);const corners=[a.clone().add(n),a.clone().sub(n),b.clone().sub(n),b.clone().add(n)];const rgb=new THREE.Color(color);for(const i of [0,1,2,0,2,3]){roadVertices.push(corners[i].x,z,-corners[i].y);roadColors.push(rgb.r,rgb.g,rgb.b);}};
+    for(const feature of features){const t=getTags(feature.properties),width=widths[t.highway]??(t.highway?4:0);if(!width)continue;const z=t.bridge==='yes'?3:t.tunnel&&t.tunnel!=='no'?-3:.08;for(const line of linesOf(feature.geometry)){for(let i=1;i<line.length;i++){const a=project(line[i-1]),b=project(line[i]),length=a.distanceTo(b);if(!length)continue;quad(a,b,width+.45,z-.02,SCENE.curb);quad(a,b,width,z,width>4?SCENE.asphalt:SCENE.alley);if(t.covered==='yes')quad(a,b,width,z+4.2,SCENE.coveredRoof);const direction=b.clone().sub(a).normalize();if(width>5.5){for(let at=0;at<length;at+=7){const x=a.clone().addScaledVector(direction,at),y=a.clone().addScaledVector(direction,Math.min(length,at+3));dashes.push(x.x,z+.03,-x.y,y.x,z+.03,-y.y);}}if(['yes','1','-1'].includes(t.oneway)&&length>10){const v=direction.clone().multiplyScalar(t.oneway==='-1'?-1:1),p=a.clone().lerp(b,.5),n=new THREE.Vector2(-v.y,v.x);for(const q of [p.clone().addScaledVector(v,1.2),p.clone().addScaledVector(v,-.8).addScaledVector(n,.6),p.clone().addScaledVector(v,-.8).addScaledVector(n,-.6)])arrowVertices.push(q.x,z+.04,-q.y);}}}}
+    const roadGeometry=new THREE.BufferGeometry();roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));roadGeometry.setAttribute('color',new THREE.Float32BufferAttribute(roadColors,3));roadGeometry.computeVertexNormals();roadGroup.add(new THREE.Mesh(roadGeometry,roadSurface));
+    roadGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(dashes,3)),roadMarkLines));
+    roadGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(arrowVertices,3)),roadMarkArrows));
+  };
+  buildRoads(roads.features);
   text(find('counts'),'map.hud.counts',{buildings:options.buildingCount,trees:treeCount});
   const referenceCount=el('p','map.hud.searchable',{count:entities.length},'hud-meta');hud.append(referenceCount);
   const input=find<HTMLInputElement>('height');input.oninput=()=>{heightFactor=Number(input.value);find('factor').textContent=heightFactor.toFixed(1)+'×';treeGroup.scale.y=heightFactor;options.setHeight(heightFactor);update();requestDraw();};
-  const utilities={cutaway:false,handlePick:(_ray:THREE.Raycaster)=>false,dispose:()=>{}};
+  /*
+   * Network analysis (GET/POST /networks/outage/*): the segments and nodes as the map drew them, with their database
+   * ids, end nodes and heights. In the field app's embedded map it is the view-only "Service status" switch.
+   */
+  const asType=(value:unknown):UtilityType=>{const upper=String(value||'').toUpperCase();return (UTILITY_TYPES as readonly string[]).includes(upper)?upper as UtilityType:'WATER';};
+  const partsById=new Map<string,NetworkEdge[]>();for(const edge of managedNetworkEdges){const id=edge.id.slice(0,edge.id.lastIndexOf(':'));const list=partsById.get(id)??[];list.push(edge);partsById.set(id,list);}
+  const nodeById=new Map(managedNetworkNodes.map(node=>[node.id,node]));
+  const analysisSegments:AnalysisSegment[]=[],analysisNodes:AnalysisNode[]=[];
+  // Not built yet (PLANNED): left out of the analysis, as on the API (networks/outage/outage.config.ts NOT_BUILT_STATUSES).
+  for(const feature of managedUtilityFeatures){const props=feature.properties??{},id=String(feature.id||'');if(!id||!feature.geometry||props.status==='PLANNED')continue;const kind=kindOf(props.utilityType);
+    if(props.kind==='network-segment'){const parts=partsById.get(id)??[];if(!parts.length)continue;analysisSegments.push({id,utilityType:asType(props.utilityType),kind,externalId:props.externalId?String(props.externalId):null,assetKind:String(props.assetKind||'PIPE'),fromNodeId:props.fromNodeId?String(props.fromNodeId):null,toNodeId:props.toNodeId?String(props.toNodeId):null,lengthM:Number(props.lengthMeters)||parts.reduce((sum,part)=>sum+part.length,0),parts:parts.map(part=>({from:part.from,to:part.to,fromHeight:part.fromHeight,toHeight:part.toHeight}))});}
+    else if(props.kind==='network-node'&&feature.geometry.type==='Point'){const node=nodeById.get(id);if(!node)continue;analysisNodes.push({id,utilityType:asType(props.utilityType),kind,externalId:props.externalId?String(props.externalId):null,nodeKind:String(props.nodeKind||'JUNCTION'),point:node.point,level:NETWORKS[kind].overhead?node.height:-node.depth,isSource:Boolean(props.isSource)});}}
+  const buildingByAsset=new Map<string,Entity>();for(const entity of entities){if(!entity.tags.building)continue;const asset=String(entity.feature.properties?.cityAssetId||'');if(asset)buildingByAsset.set(asset,entity);buildingByAsset.set(String(entity.feature.id||''),entity);buildingByAsset.set(externalIdOf(entity),entity);if(entity.tags.full_id)buildingByAsset.set(String(entity.tags.full_id),entity);}
+  /** Buildings faded for the network X-ray, colour overlays included. */
+  const setFaded=(faded:boolean)=>{options.setBuildingsFaded?.(faded);for(const group of [overlayGroup,priorityGroup])group.traverse(object=>{if(object instanceof THREE.Mesh){const value=object.material as THREE.Material;value.transparent=faded;value.opacity=faded?.18:1;value.depthWrite=!faded;value.needsUpdate=true;}});requestDraw();};
+  const analysis=analysisSegments.length&&session.can('networks.view')?mountNetworkAnalysis({
+    ui,group:legacy,session,models:managedNetworkModels,camera,canvas,segments:analysisSegments,nodes:analysisNodes,sampleData:sampleNetworks,embedded:Boolean(options.onSelect),requestDraw,setFaded,
+    focus:(x,height,y,distance)=>options.focus(world(x,y,height).toArray() as [number,number,number],distance),
+    footprints:list=>{
+      // Undamaged buildings: a violet extrusion over the footprint. Damaged ones keep their damage colour and get a
+      // violet band instead: flat along the roof edge (seen from above) with a short skirt down the walls (seen from the side).
+      const parts:THREE.BufferGeometry[]=[],band:number[]=[];
+      for(const item of list){const entity=buildingByAsset.get(item.id)??(item.externalId?buildingByAsset.get(item.externalId):undefined);if(!entity?.feature.geometry)continue;
+        const depth=Math.max(entity.height*heightFactor,2)+.4,top=entity.ground+.1+depth,damaged=damageColor(entity.feature.properties?.damagePercent)!==null;
+        for(const rings of polygonsOf(entity.feature.geometry)){if(!rings[0]?.length)continue;
+          if(!damaged){const shape=new THREE.Shape(rings[0].map(project));for(const hole of rings.slice(1))shape.holes.push(new THREE.Path(hole.map(project)));const overlay=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});overlay.rotateX(-Math.PI/2);overlay.translate(0,entity.ground+.1,0);parts.push(overlay);continue;}
+          const ring=rings[0].map(project);let twice=0;for(let i=0,j=ring.length-1;i<ring.length;j=i++)twice+=ring[j].x*ring[i].y-ring[i].x*ring[j].y;const side=twice>=0?1:-1;
+          const width=.9,skirt=Math.min(1.6,depth);
+          for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(length<.05)continue;
+            const nx=dy/length*side,ny=-dx/length*side; // outward
+            const quad=(p:number[][])=>band.push(...p[0],...p[1],...p[2],...p[0],...p[2],...p[3]);
+            const at=(x:number,y:number,h:number)=>[x,h,-y];
+            quad([at(a.x-nx*width/2,a.y-ny*width/2,top+.06),at(b.x-nx*width/2,b.y-ny*width/2,top+.06),at(b.x+nx*width/2,b.y+ny*width/2,top+.06),at(a.x+nx*width/2,a.y+ny*width/2,top+.06)]);
+            quad([at(a.x+nx*.08,a.y+ny*.08,top+.06),at(b.x+nx*.08,b.y+ny*.08,top+.06),at(b.x+nx*.08,b.y+ny*.08,top-skirt),at(a.x+nx*.08,a.y+ny*.08,top-skirt)]);}}}
+      const tint=parts.length?mergeGeometries(parts):null;parts.forEach(part=>part.dispose());
+      const rim=band.length?new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(band,3)):null;
+      return {tint,rim};},
+    onAffectedChange:()=>{if(selected&&info.style.display!=='none')select(selected);},
+  }):null;
+  // The Networks panel's X-ray switch and the analysis panel's stay in step; its type chips show or hide source marks too.
+  if(analysis){const setXray=managedNetworkModels.setXray.bind(managedNetworkModels);managedNetworkModels.setXray=(enabled:boolean)=>{setXray(enabled);analysis.setXray(enabled);};
+    for(const chipButton of ui.querySelectorAll<HTMLButtonElement>('#utility-panel .network-chip'))chipButton.addEventListener('click',()=>analysis.syncVisibility());}
+  const utilities={cutaway:false,handlePick:(ray:THREE.Raycaster)=>analysis?.handlePick(ray)??false,dispose:()=>analysis?.dispose()};
   const cleanupInterface=createMapInterface(ui,root);
   const cleanupWorkspace=mountViewerInterface(ui,root);
   let selected:Entity|undefined;
@@ -289,10 +357,41 @@ export async function mountReferenceTools(options:Options) {
     if(target){select(target);const p=world(target.x,target.y,target.ground+target.height*heightFactor);window.setTimeout(()=>{if(!disposed)options.focus(p.toArray() as [number,number,number],140);},300);}}
   listeners.push(subscribeLanguage(()=>{renderLabels();if(selected&&info.style.display!=='none')select(selected);if(search.value.trim())runSearch();update();requestDraw();}));
   return {entities,utilities,ui,update,
+    /** Every road on the map (source data and roads from the console), for snapping when drawing a new one. */
+    roadFeatures:()=>roads.features as Feature[],
+    /** A road saved in the console while this map is open: drawn now, without reloading the map. */
+    addRoad(feature:Feature){
+      const id=String(feature.id||'');if(id&&roads.features.some(item=>String(item.id||'')===id))return;
+      roads.features.push(feature);buildRoads([feature]);requestDraw();
+    },
+    /** Selects a building by its city asset ID or external ID (way/123) and flies to it; false when it is not on the map. */
+    focusBuilding(...ids:string[]){
+      const wanted=new Set(ids.filter(Boolean));
+      const target=entities.find(e=>e.tags.building&&(wanted.has(String(e.feature.properties?.cityAssetId||''))||wanted.has(String(e.feature.id))||wanted.has(String(e.tags.full_id||''))||wanted.has(externalIdOf(e))));
+      if(!target)return false;
+      select(target,false);const p=world(target.x,target.y,target.ground+target.height*heightFactor);options.focus(p.toArray() as [number,number,number],140);return true;
+    },
+    /**
+     * Centre and size (scene metres) of an area: a longitude/latitude box when given (the field app sends the extent of
+     * the engineer's buildings), otherwise the buildings the API returned a record for (also limited to their areas).
+     */
+    extent(bounds?:[number,number,number,number]){
+      const points=bounds?[[bounds[0],bounds[1]],[bounds[2],bounds[3]]].map(([lon,lat])=>{const q=project([lon,lat]);return world(q.x,q.y,0);})
+        :entities.filter(e=>e.tags.building&&e.feature.properties?.cityAssetId).map(e=>world(e.x,e.y,e.ground));
+      if(!points.length)return null;
+      const box=new THREE.Box3().setFromPoints(points),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+      return {center:[center.x,0,center.z] as [number,number,number],span:Math.max(size.x,size.z)};
+    },
     surfaceMaterials(){const result=new Set<THREE.Material>();for(const group of [landGroup,roadGroup,greenGroup])group.traverse(object=>{if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){const list=Array.isArray(object.material)?object.material:[object.material];list.forEach(m=>result.add(m));}});return [...result];},
     handlePick(ray:THREE.Raycaster){if(utilities.handlePick(ray)){info.style.display='none';selection.visible=false;requestDraw();return true;}if(utilities.cutaway)return false;
       const hit=ray.intersectObjects(options.solidObjects(),true)[0];if(!hit)return false;const p=legacy.worldToLocal(hit.point.clone());let best:Entity|undefined,distance=Infinity;
-      for(const entity of entities){const [a,b,c,d]=entity.bounds;if(p.x<a-3||p.x>c+3||-p.z<b-3||-p.z>d+3)continue;const delta=(entity.x-p.x)**2+(entity.y+p.z)**2;if(delta<distance){distance=delta;best=entity;}}
+      const tolerance=options.pickTolerance??3;
+      // Embedded (wider tolerance for fingers): a building near the tap wins over a street or a land area.
+      const candidates=options.onSelect?entities.filter(entity=>entity.tags.building):entities;
+      for(const pass of options.onSelect?[candidates,entities]:[entities]){
+        for(const entity of pass){const [a,b,c,d]=entity.bounds;if(p.x<a-tolerance||p.x>c+tolerance||-p.z<b-tolerance||-p.z>d+tolerance)continue;const delta=(entity.x-p.x)**2+(entity.y+p.z)**2;if(delta<distance){distance=delta;best=entity;}}
+        if(best)break;
+      }
       if(best){selected=best;select(best);return true;}return false;},
     dispose(){if(disposed)return;disposed=true;clearTimeout(searchTimer);cleanupSheet();listeners.forEach(stop=>stop());cleanupLabelWheel();cleanupWorkspace();cleanupInterface();cleanupNetworkPanel();utilities.dispose();managedNetworkModels.dispose();legacy.traverse(object=>{if(object instanceof THREE.InstancedMesh)object.dispose();if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(m=>m.dispose());}});legacy.removeFromParent();ui.remove();},
   };

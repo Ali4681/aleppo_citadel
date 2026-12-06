@@ -11,6 +11,7 @@ import styles from './priority.module.css';
 import settings from '../access/settings.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, Skeleton, button, ui } from '../ui';
+import { Select } from '../Select';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, formatNumber, formatPercent, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
@@ -100,10 +101,9 @@ export default function PrioritySettings({ request, notify }: Pick<PageProps, 'r
       <ul className={styles.pairs}>
         {PAIRS.map((_, index) => <li key={index} className={styles.pair} data-flagged={flagged.has(index) ? '' : undefined}>
           <label htmlFor={`ahp-${index}`}>{label(index)}</label>
-          <select id={`ahp-${index}`} className={ui.input} value={String(SAATY.findIndex((value) => same(value, comparisons[index])))} aria-invalid={flagged.has(index) || undefined}
-            onChange={(event) => setPair(index, SAATY[Number(event.target.value)])}>
-            {SAATY.map((value, position) => <option key={position} value={position}>{option(index, value)}</option>)}
-          </select>
+          <Select id={`ahp-${index}`} value={String(SAATY.findIndex((value) => same(value, comparisons[index])))} aria-invalid={flagged.has(index) || undefined}
+            onChange={(event) => setPair(index, SAATY[Number(event.target.value)])}
+            options={SAATY.map((value, position) => ({ value: String(position), label: option(index, value) }))} />
         </li>)}
       </ul>
 

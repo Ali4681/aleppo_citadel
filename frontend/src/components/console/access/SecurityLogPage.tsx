@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import styles from '../register/register.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Empty, Icon, IconButton, Skeleton, button, ui, type Tone } from '../ui';
+import { Select } from '../Select';
+import { DatePicker } from '../DatePicker';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, toLatinDigits } from '@/i18n/format';
@@ -59,9 +61,9 @@ export default function SecurityLogPage({ request }: PageProps) {
       </div>
       <div className={styles.filters} role="group" aria-label={t('admin.filters.label')}>
         <div className={ui.field}><label htmlFor="security-type">{t('access.security.type')}</label>
-          <select id="security-type" className={ui.input} value={type} onChange={(event) => { setType(event.target.value); setPage(1); }}><option value="">{t('access.security.allTypes')}</option>{TYPES.map((value) => <option key={value} value={value}>{dataLabel('access.security.event', value)}</option>)}</select></div>
-        <div className={ui.field}><label htmlFor="security-from">{t('access.security.from')}</label><input id="security-from" className={ui.input} type="date" dir="ltr" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} /></div>
-        <div className={ui.field}><label htmlFor="security-to">{t('access.security.to')}</label><input id="security-to" className={ui.input} type="date" dir="ltr" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} /></div>
+          <Select id="security-type" value={type} onChange={(event) => { setType(event.target.value); setPage(1); }} options={[{ value: '', label: t('access.security.allTypes') }, ...TYPES.map((value) => ({ value, label: dataLabel('access.security.event', value) }))]} /></div>
+        <div className={ui.field}><label htmlFor="security-from">{t('access.security.from')}</label><DatePicker id="security-from" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1); }} /></div>
+        <div className={ui.field}><label htmlFor="security-to">{t('access.security.to')}</label><DatePicker id="security-to" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); }} /></div>
       </div>
       <div className={styles.tableScroll} aria-busy={loading}>
         <table className={styles.table}>

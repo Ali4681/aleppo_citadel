@@ -59,6 +59,9 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
+  /* Network outage analysis (light values and roles in the scene block below) */
+  --network-cut-off: #a1a7b3;
+  --network-no-service: #a78bfa;
   --color-bg: oklch(14.1% 0.004 262);           /* #08090B */
   --color-surface: oklch(17.8% 0.004 262);      /* #101113 */
   --color-raised: oklch(21.2% 0.005 262);       /* #17191B */
@@ -209,6 +212,19 @@
   --scene-tree: #547d3d;
   --scene-service: #edb657;
   --scene-selection: #ffda68;
+  /* Utility networks on the 3D map (src/lib/map/networks.ts NETWORKS / OUTAGE), mirrored by the analysis legend */
+  --network-water: #4f9fae;
+  --network-sewer: #ba7952;
+  --network-electricity: #e8b946;
+  --network-telephone: #a899c2;
+  --network-source: #f4f1e4;
+  /* Network outage analysis. Red stays reserved for damage: only broken parts (damaged status or picked in a what-if)
+     are red; parts cut off from every source are a muted gray and buildings without service violet. The light values
+     reach 4.5:1 on --color-surface and --color-raised as text; dark mode overrides them in [data-theme='dark'] below. */
+  --network-broken: #cc2f2a;
+  --network-cut-off: #646a75;
+  --network-no-service: #7c3aed;
+  --network-hover: #ffda68;
   --voxel-buildings: #d6c5a5;
   --voxel-roads: #7fc7d3;
   --voxel-green: #568a6b;

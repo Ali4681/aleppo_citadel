@@ -12,7 +12,8 @@ import { BOOLEAN_FIELDS, FIELDS, recordCentre, valueLabel, type Field } from '..
 import type { Asset, EditableKind } from '../../admin/api';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
 import { useI18n } from '@/i18n/react';
-import { formatCurrency, formatDate, formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
+import { Money } from '../Money';
+import { formatDate, formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
 
 const date = (value: unknown) => (value ? <span className={styles.date}>{formatDate(String(value))}</span> : <Empty />);
 const enumCell = (value: unknown) => (value ? dataLabel('admin.enum', String(value)) : <Empty />);
@@ -67,7 +68,7 @@ export const BUILDINGS: RegisterConfig = {
       ['admin.table.condition', enumCell(record.condition)], ['admin.field.buildingMaterial', enumCell(record.material)],
       ['admin.field.levels', record.levels != null ? <bdi className={styles.figure}>{ctx.n(Number(record.levels))}</bdi> : <Empty />],
       ['admin.field.footprintArea', record.footprintAreaSqm != null ? <bdi className={styles.figure} dir="ltr">{formatNumber(String(record.footprintAreaSqm))}</bdi> : <Empty />],
-      ['map.info.repairCost', cost != null && Number.isFinite(cost) ? <bdi className={styles.figure} dir="ltr">{formatCurrency(cost, String(record.costCurrency || 'USD'))}</bdi> : <Empty />],
+      ['map.info.repairCost', cost != null && Number.isFinite(cost) ? <Money className={styles.figure} amount={cost} currency={String(record.costCurrency || 'USD')} /> : <Empty />],
       ['admin.field.lastInspection', date(record.inspectionDate)], ['console.building.coordinates', coordinates(record)], ['admin.table.updated', date(record.updatedAt)],
     ];
   },

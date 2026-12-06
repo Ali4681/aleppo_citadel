@@ -1,0 +1,3 @@
+/* Money: each amount is its own isolate and never wraps inside; a range may wrap only at its dash. */
+.amount { unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.range { display: inline; }

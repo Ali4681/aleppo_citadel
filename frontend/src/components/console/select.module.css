@@ -1,0 +1,76 @@
+/* Graphite & Olive select (Select.tsx). Tokens only: both themes and RTL come from tokens.css and logical properties. */
+
+.field { position: relative; display: block; min-inline-size: 0; }
+
+/* Trigger: ui.input supplies height, radius, border, focus ring, hover, disabled and aria-invalid. */
+.trigger {
+  display: flex; align-items: center; gap: var(--space-2); padding-inline-end: var(--space-2);
+  text-align: start; cursor: pointer; unicode-bidi: normal;
+}
+.trigger:disabled { cursor: not-allowed; }
+.field[data-open] .trigger { border-color: var(--color-text-muted); }
+.value { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-inline-size: 0; }
+.label { overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; text-align: start; }
+.placeholder { color: var(--color-text-muted); }
+.chevron { --icon: 16px; color: var(--color-text-muted); transition: transform var(--dur-short) var(--ease-out); }
+.field[data-open] .chevron { transform: rotate(180deg); }
+
+/* Secondary text, e.g. the sample-data tag split off a network name. */
+.badge {
+  display: inline-flex; flex: none; align-items: center; block-size: 18px; padding: 0 var(--space-2);
+  border-radius: var(--radius-sm); background: var(--color-raised); color: var(--color-text-muted);
+  font: var(--weight-medium) var(--text-12) / 1 var(--font-ui); white-space: nowrap;
+}
+
+/* Kept for forms (name, required): present for submit and validation, invisible and out of the tab order. */
+.native {
+  position: absolute; inset-block-end: 0; inset-inline-start: 0; inline-size: 1px; block-size: 1px;
+  padding: 0; margin: 0; border: 0; opacity: 0; pointer-events: none; clip-path: inset(50%);
+}
+
+/* Menu: top-layer popover, positioned by Select.tsx (fixed, below or above the trigger). */
+.menu {
+  position: fixed; inset: auto; margin: 0; padding: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui);
+}
+.menu:not([data-placed]) { visibility: hidden; }
+.menu[data-placed] { animation: menuIn var(--dur-short) var(--ease-out); transform-origin: top center; }
+.menu[data-placed='above'] { transform-origin: bottom center; }
+@keyframes menuIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+
+.search {
+  display: flex; flex: none; align-items: center; gap: var(--space-2);
+  padding: 0 var(--space-3); border-block-end: 1px solid var(--color-border); color: var(--color-text-muted);
+}
+.search > span { --icon: 16px; }
+.search input {
+  flex: 1; min-inline-size: 0; block-size: var(--control-h); padding: 0; margin: 0; border: 0;
+  background: transparent; color: var(--color-text); font: inherit; outline: none;
+}
+.search input::placeholder { color: var(--color-text-muted); }
+
+.list { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: var(--space-1); list-style: none; }
+.option {
+  display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-h); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm); color: var(--color-text); cursor: pointer; user-select: none;
+}
+.option[data-active] { background: var(--color-accent-tint); }
+.option[aria-selected='true'] { font-weight: var(--weight-medium); color: var(--color-accent-text); }
+.option[aria-selected='true'] .badge { background: var(--color-surface); }
+.option[aria-disabled='true'] { cursor: default; }
+.option[aria-disabled='true']:not(.placeholderRow) { opacity: 0.55; }
+.placeholderRow { color: var(--color-text-muted); }
+.option .label { flex: 1; }
+.check { --icon: 16px; margin-inline-start: auto; color: var(--color-accent-text); }
+.empty { padding: var(--space-3); color: var(--color-text-muted); text-align: center; }
+
+@media (forced-colors: active) {
+  .option[data-active] { outline: 1px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu[data-placed] { animation: none; }
+  .chevron { transition: none; }
+}

@@ -15,7 +15,7 @@ export type AssessmentRow = {
 export const TYPE_LABEL: Record<AssessableType, MessageKey> = { building: 'access.assessment.type.building', road: 'access.assessment.type.road', networkNode: 'access.assessment.type.networkNode', networkSegment: 'access.assessment.type.networkSegment' };
 export const FIELD_LABEL: Record<string, MessageKey> = {
   damagePercent: 'map.info.damage', condition: 'admin.field.structuralCondition', status: 'admin.field.status', damageNotes: 'admin.field.damageNotes',
-  inspectionDate: 'admin.field.lastInspection', lastInspectedAt: 'admin.field.lastInspection', photos: 'access.assessment.photosLabel', geometry: 'access.assessment.location',
+  inspectionDate: 'admin.field.lastInspection', lastInspectedAt: 'admin.field.lastInspection', photos: 'access.assessment.photosLabel', geometry: 'access.assessment.location', levels: 'admin.field.levels',
 };
 export const statusTone = (status: AssessmentRow['status']) => (status === 'APPROVED' ? 'success' : status === 'REJECTED' ? 'danger' : status === 'SUBMITTED' ? 'warning' : 'neutral') as 'success' | 'danger' | 'warning' | 'neutral';
 

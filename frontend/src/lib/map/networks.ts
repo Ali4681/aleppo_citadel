@@ -32,3 +32,29 @@ export const kindOf = (value: unknown): NetworkKind => {
   const type = String(value || '').toUpperCase();
   return type === 'WATER' ? 'water' : type === 'WASTEWATER' || type === 'STORMWATER' ? 'sewer' : type === 'ELECTRICITY' ? 'electricity' : 'telephone';
 };
+
+/**
+ * Outage analysis colours, read from the design tokens (tokens.css --network-*) so the 3D layer, the legend, the
+ * dashboard and the embed share one source and follow the theme: broken parts in the damage red (red is reserved
+ * for damage), parts cut off from every source muted gray, buildings without service violet, sources ivory, hover
+ * gold. Read again when the theme changes (see onThemeChange).
+ */
+export type OutageColors = { broken: string; cutOff: string; noService: string; source: string; hover: string };
+const OUTAGE_TOKENS: Record<keyof OutageColors, [string, string]> = {
+  broken: ['--network-broken', '#cc2f2a'], cutOff: ['--network-cut-off', '#646a75'], noService: ['--network-no-service', '#7c3aed'],
+  source: ['--network-source', '#f4f1e4'], hover: ['--network-hover', '#ffda68'],
+};
+export function outageColors(): OutageColors {
+  const style = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
+  return Object.fromEntries(Object.entries(OUTAGE_TOKENS).map(([key, [token, fallback]]) => [key, style?.getPropertyValue(token).trim() || fallback])) as OutageColors;
+}
+/** Calls back when the theme (data-theme on <html>) changes; returns the unsubscribe function. */
+export function onThemeChange(callback: () => void): () => void {
+  if (typeof MutationObserver === 'undefined') return () => {};
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+/** The analysis API's utility types in the order the panel lists them, with their drawing kind. */
+export const UTILITY_TYPES = ['WATER', 'WASTEWATER', 'STORMWATER', 'ELECTRICITY', 'TELECOMMUNICATIONS'] as const;
+export type UtilityType = (typeof UTILITY_TYPES)[number];

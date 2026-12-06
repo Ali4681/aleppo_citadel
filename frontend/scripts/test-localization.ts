@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {featureName,tagKey,tagValue,matchesFeatureQuery} from '../src/lib/map/locale';
 import {setLanguage,getLanguage} from '../src/i18n/state';
 import {translate} from '../src/i18n/translate';
-import {formatNumber,formatPercent,formatCurrency,formatDate,toLatinDigits} from '../src/i18n/format';
+import {formatNumber,formatPercent,formatMoney,formatMoneyRange,formatDate,toLatinDigits} from '../src/i18n/format';
 
 const source=JSON.parse(readFileSync('public/old/details.geojson','utf8'));
 const arabicIndic=/[\u0660-\u0669\u06F0-\u06F9]/;
@@ -33,11 +33,22 @@ assert.equal(translate('en','map.hud.title'),'Scene settings');
 assert.ok(matchesFeatureQuery({name:'القلعة كافيه'},'Citadel Cafe'));
 // Numbers: Western digits in every language, Arabic included.
 for(const language of ['ar','en'] as const){
-  for(const text of [formatNumber(1234567.891,{},language),formatPercent(80,language),formatCurrency(1500,'SYP',language),formatDate('2026-05-20T10:00:00Z',language),translate(language,'scene.status.chunks',{loaded:12,total:126})])
+  for(const text of [formatNumber(1234567.891,{},language),formatPercent(80,language),formatMoney(1500,'SYP',{},language),formatDate('2026-05-20T10:00:00Z',language),translate(language,'scene.status.chunks',{loaded:12,total:126})])
     assert.ok(!arabicIndic.test(text)&&/[0-9]/.test(text),`${language}: ${text}`);
 }
 assert.equal(toLatinDigits('\u0661\u0662\u0663\u066B\u0664'),'123.4');
 assert.equal(toLatinDigits('\u06F2\u06F0\u06F2\u06F6'),'2026');
+// Money: full grouped amounts without decimals below 1,000,000 (never "3 ألف $"), a narrow "$", no bidi marks
+// (each amount is isolated on its own), a no-break space between number and symbol; compact only on request and only from 1,000,000 up.
+assert.equal(formatMoney(3323.4,'USD',{},'ar'),'3,323 $');
+assert.equal(formatMoney(3323.4,'USD',{},'en'),'$3,323');
+assert.equal(formatMoney(4660,'USD',{compact:true},'ar'),'4,660 $','no compact form below 1,000,000');
+assert.deepEqual(formatMoneyRange(3323,4660,'USD',{},'ar'),['3,323 $','4,660 $']);
+assert.deepEqual(formatMoneyRange(3323,4660,'USD',{},'en'),['$3,323','$4,660']);
+assert.equal(formatMoney(1241410,'USD',{compact:true},'en'),'$1.24m','en-GB (the app English) writes m for million');
+assert.equal(formatMoney(1241410,'USD',{compact:true},'ar'),'1.24 مليون $');
+assert.equal(formatMoney(1241410,'USD',{},'en'),'$1,241,410');
+assert.ok(!/[\u200e\u200f\u061c]/.test(formatMoney(3323,'USD',{},'ar')),'no LRM/RLM/ALM');
 const untouched={name:'نهر قويق',height_source:'levels'},copy=JSON.stringify(untouched);featureName(untouched,'en');assert.equal(JSON.stringify(untouched),copy);
 setLanguage('en');assert.equal(getLanguage(),'en');setLanguage('ar');
 console.log('Passed: names from source fields only, Arabic metadata coverage, enums, Western digits in both languages, search and unchanged source records.');

@@ -11,11 +11,14 @@ import styles from '../register/register.module.css';
 import access from '../access/access.module.css';
 import type { Request } from '../session';
 import { Banner, DamageChip, Icon, IconButton, button, cx, ui } from '../ui';
+import { Select } from '../Select';
+import { DatePicker } from '../DatePicker';
+import { PAST_DATE_FIELDS } from '../../admin/model';
 import Dialog from '../../admin/Dialog';
 import { CONDITIONS, STATUSES } from '../buildings/fields';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
-import { formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
+import { formatNumber, parseLocalizedNumber, todayIsoDay, toLatinDigits } from '@/i18n/format';
 
 export type AssessableType = 'building' | 'road' | 'networkNode' | 'networkSegment';
 type Entity = Record<string, unknown> & { id: string; name?: string | null; nameAr?: string | null; externalId?: string | null; district?: string | null; geometry?: unknown };
@@ -162,11 +165,14 @@ export default function AssessmentSheet({ target, request, onClose, onSaved }: {
 
   const control = (key: string) => {
     const id = `assess-${key}`, problem = errors[key];
-    const common = { id, className: ui.input, value: values[key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${id}-help`, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { const value = event.target.value; setValues((old) => ({ ...old, [key]: value })); if (problem) setErrors((old) => ({ ...old, [key]: '' })); }, onBlur: () => setErrors((old) => ({ ...old, [key]: check(key, values[key] ?? '') })) };
+    const update = (value: string) => { setValues((old) => ({ ...old, [key]: value })); if (problem) setErrors((old) => ({ ...old, [key]: '' })); };
+    const field = { id, value: values[key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${id}-help`, onBlur: () => setErrors((old) => ({ ...old, [key]: check(key, values[key] ?? '') })) };
+    const common = { ...field, className: ui.input, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => update(event.target.value) };
     const input = key === 'condition' || key === 'status'
-      ? <select {...common}><option value="">{t('admin.form.choose')}</option>{(key === 'condition' ? CONDITIONS : STATUSES).map((option) => <option key={option} value={option}>{dataLabel('admin.enum', option)}</option>)}</select>
+      ? <Select {...field} onChange={(event) => update(event.target.value)} placeholder={t('admin.form.choose')} options={(key === 'condition' ? CONDITIONS : STATUSES).map((option) => ({ value: option, label: dataLabel('admin.enum', option) }))} />
       : key === 'damageNotes' ? <textarea {...common} rows={3} maxLength={4000} dir="auto" />
-      : <input {...common} type={key === 'damagePercent' ? 'text' : 'date'} dir="ltr" inputMode={key === 'damagePercent' ? 'numeric' : undefined} />;
+      : key === 'damagePercent' ? <input {...common} type="text" dir="ltr" inputMode="numeric" />
+      : <DatePicker {...field} max={PAST_DATE_FIELDS.has(key) ? todayIsoDay() : undefined} onChange={(event) => update(event.target.value)} />;
     return <div key={key} className={cx(ui.field, key === 'damageNotes' && styles.itemWide)}>
       <label htmlFor={id}>{t(LABEL[key])}</label>{input}
       <small id={`${id}-help`} data-error={problem ? '' : undefined}>{problem || (key === 'damagePercent' ? t('console.building.damageHelp') : '')}</small>

@@ -11,7 +11,8 @@ import { Banner, DamageChip, Empty, Icon, Skeleton, button, ui } from '../ui';
 import { SettingsSection } from './PrioritySettings';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
-import { formatCurrency, formatDateTime, formatPercent, toLatinDigits } from '@/i18n/format';
+import { Money } from '../Money';
+import { formatDateTime, formatPercent, toLatinDigits } from '@/i18n/format';
 
 type SampleBuilding = { id: string; name: string | null; nameAr: string | null; externalId: string | null; district: string | null; use: string; damagePercent: number | null; heritageProtected: boolean; repairCost: number | null; costCurrency: string | null; nearMajorRoad: boolean };
 type Saved = { id: string; k: number; precision: number; expertIds: string[]; systemIds: string[]; hits: string[]; createdAt: string };
@@ -89,7 +90,7 @@ export default function PriorityEvaluation({ request, notify }: Pick<PageProps, 
                 <td><ul className={styles.facts}>
                   {item.heritageProtected && <li>{t('priority.reason.heritage')}</li>}
                   {item.nearMajorRoad && <li>{t('priority.reason.nearRoad')}</li>}
-                  {item.repairCost != null ? <li><bdi dir="ltr">{formatCurrency(item.repairCost, item.costCurrency || 'USD')}</bdi></li> : null}
+                  {item.repairCost != null ? <li><Money amount={item.repairCost} currency={item.costCurrency || 'USD'} /></li> : null}
                   {!item.heritageProtected && !item.nearMajorRoad && item.repairCost == null && <li><Empty /></li>}
                 </ul></td>
               </tr>;

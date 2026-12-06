@@ -83,3 +83,26 @@
 .permKey { color: var(--color-text-muted); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-mono); }
 @media (max-width: 599px) { .perms th:nth-child(3), .perms td:nth-child(3) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .permRow { transition: none; } }
+
+/* Assessment review: the field app's photos with the damage classifier's suggestion and heatmaps */
+.aiReview { display: grid; gap: var(--space-4); }
+.aiBox { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--color-border); border-inline-start: 3px solid var(--color-info); border-radius: var(--radius-md); background: var(--color-surface); }
+.aiBox p { margin: 0; font-size: var(--text-13); line-height: var(--leading-13); }
+.aiHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-2); }
+.aiBox .aiHead { margin-block-end: 0; }
+.aiBox .aiValue { font-size: var(--text-16); line-height: var(--leading-16); font-weight: var(--weight-medium); }
+.aiPhotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); }
+.aiPhoto { display: grid; gap: var(--space-1); margin: 0; }
+.aiPhoto figcaption { font-size: var(--text-13); line-height: var(--leading-13); color: var(--color-text-muted); }
+.aiFrame { position: relative; display: block; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-sunken); aspect-ratio: 4 / 3; }
+.aiFrame img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; display: block; }
+.aiFrame .aiOverlay { opacity: 0; transition: opacity var(--dur-short) var(--ease-out); pointer-events: none; }
+.aiFrame .aiOverlay[data-visible='true'] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .aiFrame .aiOverlay { transition: none; } }
+.aiBadges { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.aiSwatch { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 3px; margin-inline-end: var(--space-2); vertical-align: baseline; }
+.aiBars { display: grid; gap: var(--space-1); margin: var(--space-1) 0; padding: 0; list-style: none; font-size: var(--text-13); line-height: var(--leading-13); }
+.aiBars li { display: grid; grid-template-columns: minmax(96px, auto) 1fr 48px; align-items: center; gap: var(--space-2); }
+.aiBars bdi { text-align: end; font-variant-numeric: tabular-nums; }
+.aiBar { display: block; block-size: 6px; border-radius: 3px; background: var(--color-sunken); overflow: hidden; }
+.aiBar > span { display: block; block-size: 100%; border-radius: 3px; }

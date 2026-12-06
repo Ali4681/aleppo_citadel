@@ -2,6 +2,7 @@ export const viewerIcons={
   layers:['m12 3 9 5-9 5-9-5 9-5Z','m3 12 9 5 9-5','m3 16 9 5 9-5'],
   scene:['M4 7h16M4 17h16','M8 4v6m8 4v6','M4 12h16'],
   network:['M5 5h5v5H5zM15 14h5v5h-5z','M10 7h7v7M7 10v7h8'],
+  analysis:['M4 6h6v4H4zM14 14h6v4h-6z','M7 10v4h4','M17 10v4','m14 5 6 6m0-6-6 6'],
   legend:['M8 5h12M8 12h12M8 19h12','M3 5h.01M3 12h.01M3 19h.01'],
   city:['M3 21V9h6v12m0 0V3h7v18m0 0V12h5v9M1 21h22','M12 7h1m-1 4h1m-1 4h1'],
   castle:['M4 21V10H2V4h4v3h4V4h4v3h4V4h4v6h-2v11H4Z','M9 21v-5a3 3 0 0 1 6 0v5'],

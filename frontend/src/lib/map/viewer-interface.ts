@@ -5,14 +5,14 @@ import type {MessageKey} from '@/i18n/translate';
 /** Arrange existing GIS controls without replacing their data or event handlers. */
 export function mountViewerInterface(ui:HTMLElement,root:HTMLElement){
   const find=<T extends HTMLElement=HTMLElement>(id:string)=>ui.querySelector<T>('#'+id)!;
-  const hud=find('hud'),utility=ui.querySelector<HTMLDetailsElement>('#utility-panel'),legend=find<HTMLDetailsElement>('legend'),info=find('info');
+  const hud=find('hud'),utility=ui.querySelector<HTMLDetailsElement>('#utility-panel'),analysisPanel=ui.querySelector<HTMLDetailsElement>('#analysis-panel'),legend=find<HTMLDetailsElement>('legend'),info=find('info');
   const model=root.querySelector<HTMLDetailsElement>('[data-voxel-model-panel]')!;
   const rail=document.createElement('nav');rail.className='workspace-tools';attr(rail,'aria-label','map.tools.rail');
   const openHud=find<HTMLButtonElement>('hud-open');rail.append(openHud);ui.append(rail);
   const items:{id:string;title:MessageKey;icon:ViewerIconName;panel:HTMLElement;button:HTMLButtonElement}[]=[];
-  const tools:[string,MessageKey,ViewerIconName,HTMLElement|null][]=[['scene','map.tools.scene','scene',hud],['model','map.tools.layers','layers',model],['networks','map.tools.networks','network',utility],['legend','map.tools.legend','legend',legend]];
+  const tools:[string,MessageKey,ViewerIconName,HTMLElement|null][]=[['scene','map.tools.scene','scene',hud],['model','map.tools.layers','layers',model],['networks','map.tools.networks','network',utility],['analysis','map.tools.analysis','analysis',analysisPanel],['legend','map.tools.legend','legend',legend]];
   for(const [id,title,icon,panel] of tools){
-    if(!panel)continue; // The utility-network panel is optional; skip its button when it is not mounted.
+    if(!panel)continue; // The utility-network and analysis panels are optional; skip their buttons when not mounted.
     const button=id==='scene'?openHud:document.createElement('button');
     button.type='button';button.className='workspace-tool';button.dataset.panel=id;
     button.innerHTML=viewerIconMarkup(icon);button.append(text(document.createElement('span'),title));
@@ -22,15 +22,16 @@ export function mountViewerInterface(ui:HTMLElement,root:HTMLElement){
   const isOpen=(panel:HTMLElement)=>panel instanceof HTMLDetailsElement?panel.open:!panel.hidden;
   const setOpen=(panel:HTMLElement,value:boolean)=>{if(panel instanceof HTMLDetailsElement)panel.open=value;else panel.hidden=!value;};
   const sync=()=>items.forEach(({panel,button})=>{button.setAttribute('aria-expanded',String(isOpen(panel)));button.classList.toggle('is-active',isOpen(panel));});
-  const closeAll=()=>{for(const item of items)setOpen(item.panel,false);sync();};
+  const closeAll=(keep?:HTMLElement|null)=>{for(const item of items)if(item.panel!==keep)setOpen(item.panel,false);sync();};
   const show=(panel:HTMLElement)=>{closeAll();const close=info.querySelector<HTMLButtonElement>('.info-close');if(info.style.display!=='none')close?.click();setOpen(panel,true);sync();};
   for(const item of items)item.button.onclick=()=>{const open=isOpen(item.panel);closeAll();if(!open)show(item.panel);};
-  const close=find<HTMLButtonElement>('hud-close');close.innerHTML=viewerIconMarkup('close');label(close,'map.hud.close');close.onclick=closeAll;
+  const close=find<HTMLButtonElement>('hud-close');close.innerHTML=viewerIconMarkup('close');label(close,'map.hud.close');close.onclick=()=>closeAll();
   const toggles=items.filter(item=>item.panel instanceof HTMLDetailsElement).map(item=>{
     const listener=()=>{if(isOpen(item.panel)){for(const other of items)if(other!==item)setOpen(other.panel,false);}sync();};
     item.panel.addEventListener('toggle',listener);return ()=>item.panel.removeEventListener('toggle',listener);
   });
-  const infoObserver=new MutationObserver(()=>{if(info.style.display!=='none')closeAll();});infoObserver.observe(info,{attributes:true,attributeFilter:['style']});
+  // The analysis panel stays open beside the building panel: its result is what the building card explains.
+  const infoObserver=new MutationObserver(()=>{if(info.style.display!=='none')closeAll(analysisPanel);});infoObserver.observe(info,{attributes:true,attributeFilter:['style']});
   const search=find<HTMLInputElement>('search'),results=find('results');
   search.dir='auto';attr(search,'placeholder','map.header.searchPlaceholder');attr(search,'aria-label','map.header.searchLabel');
   search.setAttribute('role','combobox');search.setAttribute('aria-autocomplete','list');search.setAttribute('aria-controls','results');search.setAttribute('aria-expanded','false');

@@ -16,6 +16,8 @@ export function applyTheme(storageKey: string) {
   const root = document.documentElement;
   let stored: string | null = null;
   try { stored = localStorage.getItem(storageKey); } catch { /* storage disabled */ }
+  // The map embedded in the field app (/embed/map?theme=light|dark) follows the app, never a saved choice.
+  if (location.pathname.indexOf('/embed') === 0) { const forced = new URLSearchParams(location.search).get('theme'); if (forced === 'light' || forced === 'dark') stored = forced; }
   const preference = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : location.pathname.indexOf('/admin') === 0 ? 'light' : 'system';
   let theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
   // A map framed by the admin console takes the console's theme unless a choice was saved.
@@ -60,6 +62,9 @@ export function subscribeTheme(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
+/** Applies the theme again without saving anything (the embedded map changes ?theme= and calls this). */
+export function reapplyTheme() { start(); refresh(); }
 
 /** Saves the choice and applies it with a short colour cross-fade (skipped under prefers-reduced-motion). */
 export function setThemePreference(preference: ThemePreference) {

@@ -56,11 +56,41 @@ export function formatPercent(value: number | string, language: Language = getLa
   return numberFormat(language, { style: 'percent', maximumFractionDigits }).format(number / 100);
 }
 
-export function formatCurrency(amount: number | string, currency: string, language: Language = getLanguage()): string {
+/**
+ * Narrow symbols we trust. Intl's `narrowSymbol` still gives "US$" for USD in Arabic, and "£" for SYP (which reads
+ * as sterling); so a currency missing here keeps its standard symbol (SYP → "SYP" / "ل.س.").
+ */
+const NARROW_SYMBOL: Record<string, string> = { USD: '$', EUR: '€', TRY: '₺' };
+/** LRM, RLM and ALM: Intl adds them in Arabic. Each amount is isolated on its own (<bdi>), so they are not needed. */
+const BIDI_MARKS = /[‎‏؜]/gu;
+/** Compact notation starts here: below it, amounts are always shown in full ("3,323 $", never "3 ألف $"). */
+export const COMPACT_FROM = 1_000_000;
+
+/**
+ * The one money formatter: currency style, the app locale with Western digits, a narrow symbol, no decimals
+ * ("$3,323" / "3,323 $"). `compact` is only for tight spaces such as KPI cards, and only applies from 1,000,000 up
+ * ("$1.24M" / "1.24 مليون $"); show the full value beside it (title or note). Render every amount in its own
+ * isolate (<Money> / <bdi>, or isolate() inside a sentence); never wrap a range with Arabic words in one LTR element.
+ */
+export function formatMoney(amount: number | string, currency: string, options: { compact?: boolean } = {}, language: Language = getLanguage()): string {
   const number = parseLocalizedNumber(amount);
   if (!Number.isFinite(number)) return '—';
-  try { return numberFormat(language, { style: 'currency', currency, maximumFractionDigits: 2 }).format(number); }
-  catch { return `${formatNumber(number, {}, language)} ${currency}`; }
+  const code = (currency || 'USD').toUpperCase();
+  const narrow = NARROW_SYMBOL[code];
+  const compact = options.compact && Math.abs(number) >= COMPACT_FROM;
+  try {
+    const format = numberFormat(language, { style: 'currency', currency: code, currencyDisplay: narrow ? 'narrowSymbol' : 'symbol', ...(compact ? { notation: 'compact', maximumSignificantDigits: 3 } : { maximumFractionDigits: 0, minimumFractionDigits: 0 }) });
+    return format.formatToParts(number).map((part) => (part.type === 'currency' && narrow ? narrow : part.value)).join('').replace(BIDI_MARKS, '').trim();
+  } catch { return `${formatNumber(number, { maximumFractionDigits: 0 }, language)} ${code}`; }
+}
+
+/**
+ * A range as its two ends, formatted separately so each can be isolated on its own, with "–" between them in the
+ * page direction (see <MoneyRange>). Intl's formatRange is not used: it returns one string with the symbol shared
+ * ("$3,323–4,660"), which cannot be isolated per amount.
+ */
+export function formatMoneyRange(low: number | string, high: number | string, currency: string, options: { compact?: boolean } = {}, language: Language = getLanguage()): [string, string] {
+  return [formatMoney(low, currency, options, language), formatMoney(high, currency, options, language)];
 }
 
 const toDate = (value: unknown) => (value instanceof Date ? value : new Date(String(value)));
@@ -79,3 +109,80 @@ export function formatDateTime(value: unknown, language: Language = getLanguage(
 /** Unicode isolates FSI (U+2068) and PDI (U+2069): the plain-text equivalent of <bdi>, for numbers inside strings. */
 const FSI = String.fromCodePoint(0x2068), PDI = String.fromCodePoint(0x2069);
 export const isolate = (text: string) => FSI + text + PDI;
+
+/*
+ * Calendar dates (YYYY-MM-DD, no time): the date picker's formats. Days are built with Date.UTC and formatted in UTC,
+ * so a stored day is shown, and saved, as that same day in every time zone (never the day before).
+ */
+const utcFormat = (language: Language, options: Intl.DateTimeFormatOptions) => {
+  const key = `u|${language}|${JSON.stringify(options)}`;
+  let format = cache.get(key) as Intl.DateTimeFormat | undefined;
+  if (!format) { format = new Intl.DateTimeFormat(intlLocaleOf(language), { numberingSystem: 'latn', timeZone: 'UTC', ...options }); cache.set(key, format); }
+  return format;
+};
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A YYYY-MM-DD string as a UTC Date, or null if it is not a real calendar day (2026-02-30 is rejected). */
+export function parseIsoDay(value: string): Date | null {
+  const match = ISO_DAY.exec(toLatinDigits(value).trim());
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+}
+
+/** A UTC Date (or year, 0-based month, day) as YYYY-MM-DD. */
+export function isoDay(date: Date): string {
+  return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** Today in Aleppo time, as YYYY-MM-DD (the zone formatDate shows dates in). */
+export function todayIsoDay(now: Date = new Date()): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Damascus', year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn' }).formatToParts(now).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** "5 ديسمبر 2026" / "5 Dec 2026". */
+export function formatIsoDay(value: string, language: Language = getLanguage()): string {
+  const date = parseIsoDay(value);
+  return date ? utcFormat(language, { year: 'numeric', month: 'short', day: 'numeric' }).format(date) : '';
+}
+
+/** "السبت، 5 ديسمبر 2026" / "Saturday, 5 December 2026": the spoken name of a calendar cell. */
+export function formatIsoDayLong(date: Date, language: Language = getLanguage()): string {
+  return utcFormat(language, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+}
+
+/** "ديسمبر 2026" / "December 2026". */
+export function formatMonthYear(year: number, month: number, language: Language = getLanguage()): string {
+  return utcFormat(language, { year: 'numeric', month: 'long' }).format(new Date(Date.UTC(year, month, 1)));
+}
+
+/** The year alone, in Western digits. */
+export function formatYear(year: number, language: Language = getLanguage()): string {
+  return utcFormat(language, { year: 'numeric' }).format(new Date(Date.UTC(year, 0, 1)));
+}
+
+/** Month names, January first. */
+export function monthNames(language: Language = getLanguage(), width: 'short' | 'long' = 'short'): string[] {
+  return Array.from({ length: 12 }, (_, month) => utcFormat(language, { month: width }).format(new Date(Date.UTC(2026, month, 1))));
+}
+
+/** Weekday names indexed by Date.getUTCDay() (0 = Sunday): narrow in Arabic, short in English, and long for labels. */
+export function weekdayNames(language: Language = getLanguage()): { short: string[]; long: string[] } {
+  const day = (index: number) => new Date(Date.UTC(2026, 1, 1 + index)); // 1 Feb 2026 is a Sunday
+  return {
+    short: Array.from({ length: 7 }, (_, index) => utcFormat(language, { weekday: language === 'ar' ? 'narrow' : 'short' }).format(day(index))),
+    long: Array.from({ length: 7 }, (_, index) => utcFormat(language, { weekday: 'long' }).format(day(index))),
+  };
+}
+
+/** First day of the week for the language's locale (0 = Sunday … 6 = Saturday): Saturday for Arabic, Monday for en-GB. */
+export function firstDayOfWeek(language: Language = getLanguage()): number {
+  try {
+    const locale = new Intl.Locale(intlLocaleOf(language)) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const info = locale.getWeekInfo?.() ?? locale.weekInfo;
+    if (info?.firstDay) return info.firstDay % 7;
+  } catch { /* older engines: fall through */ }
+  return language === 'ar' ? 6 : 1;
+}

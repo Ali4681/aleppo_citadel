@@ -29,7 +29,7 @@ for (const file of files) {
   readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
     if (INDIC.test(line)) failures.push(`FAIL ${file}:${index + 1} Arabic-Indic digit: ${line.trim().slice(0, 120)}`);
     if (/\.(tsx?)$/.test(file) && file.startsWith('src/') && !FORMATTER_HOME.has(file) && DIRECT_FORMAT.test(line))
-      failures.push(`FAIL ${file}:${index + 1} formats directly; use formatNumber/formatPercent/formatCurrency/formatDate: ${line.trim().slice(0, 120)}`);
+      failures.push(`FAIL ${file}:${index + 1} formats directly; use formatNumber/formatPercent/formatMoney/formatDate: ${line.trim().slice(0, 120)}`);
   });
 }
 for (const failure of failures) console.log(failure);

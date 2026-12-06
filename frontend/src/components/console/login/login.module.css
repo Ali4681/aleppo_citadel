@@ -20,16 +20,22 @@
 .title { margin: 0; font: var(--weight-medium) var(--text-32) / var(--leading-32, 40px) var(--font-ui); letter-spacing: var(--tracking-heading); text-wrap: balance; }
 .intro { margin: calc(-1 * var(--space-2)) 0 var(--space-2); color: var(--color-text-muted); font-size: var(--text-14); line-height: var(--leading-14); text-wrap: pretty; }
 .form { display: grid; gap: var(--space-3); }
-.password { position: relative; }
-.password input { padding-inline-end: calc(var(--control-h) + var(--space-1)); }
+/* Show/hide sits inside the field at the page's inline-end (right in English, left in Arabic), with a 40px hit area
+   (44px on touch) centred on the field; the field reserves that room so the dots never run under the icon. */
+.password { --reveal-size: 40px; position: relative; }
+.password input { padding-inline-end: calc(var(--reveal-size) + var(--space-1)); }
+/* The password field is LTR text, so in an Arabic page its own inline-end is the far side from the icon:
+   reserve the room at its inline-start, which is where the page's inline-end falls. */
+[dir='rtl'] .password input[dir='ltr'] { padding-inline: calc(var(--reveal-size) + var(--space-1)) var(--space-3); }
 .reveal {
-  position: absolute; inset-block: 0; inset-inline-end: 0; display: grid; place-items: center; inline-size: var(--control-h); padding: 0; margin: 0;
-  border: 0; border-radius: 0 var(--radius-md) var(--radius-md) 0; background: transparent; color: var(--color-text-muted); cursor: pointer;
+  position: absolute; inset-block-start: 50%; inset-inline-end: 0; translate: 0 -50%;
+  display: grid; place-items: center; inline-size: var(--reveal-size); block-size: var(--reveal-size); padding: 0; margin: 0;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); cursor: pointer;
   transition: color var(--dur-micro) var(--ease-out);
 }
-[dir='rtl'] .reveal { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.reveal svg { inline-size: 16px; block-size: 16px; }
 .reveal:hover { color: var(--color-text); }
-.reveal:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.reveal:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; }
 .submit { inline-size: 100%; margin-block-start: var(--space-1); }
 .footnote { margin: 0; color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
 .back {
@@ -42,7 +48,7 @@
 @media (pointer: coarse) and (max-width: 419.98px) {
   .brandName { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (pointer: coarse) { .reveal { inline-size: 44px; } .password input { padding-inline-end: 48px; } .back { min-block-size: 44px; } }
+@media (pointer: coarse) { .password { --reveal-size: 44px; } .back { min-block-size: 44px; } }
 @media (prefers-reduced-motion: reduce) { .reveal { transition: none; } }
 
 /* ---------- Sign in: split layout. From 1024px a showcase panel with the Citadel survey plate sits at the inline-end. ---------- */
@@ -50,6 +56,12 @@
 .side { display: grid; grid-template-rows: auto 1fr; min-block-size: 100dvh; min-inline-size: 0; }
 .split .main { align-content: center; padding-block: var(--space-7); }
 .split .column { inline-size: min(380px, 100%); }
+/* Sign in and "Update your password": the whole form sits in one card on the page background. */
+.card, .split .card {
+  inline-size: min(440px, 100%); padding: var(--space-6);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-pop);
+}
+@media (max-width: 479.98px) { .split .main, .centered { padding-inline: var(--space-3); } .card, .split .card { padding: var(--space-5); } }
 
 .badge {
   display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; min-block-size: 24px; padding-inline: var(--space-2);
@@ -139,3 +151,43 @@
   .plate, .showcaseBody { animation: none; }
   .spinner { animation-duration: 2s; }
 }
+
+/* ---------- Update your password: the card, centred, with the live policy checklist. ---------- */
+.centered { align-content: center; padding-block: var(--space-7); }
+/* Field groups: label, field, then what belongs to the field; one rhythm between groups (the form's gap). */
+.card .form { gap: var(--space-5); }
+.group { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.group > label { color: var(--color-text); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+
+.strength { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--leading-12); }
+.meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); flex: 1; }
+.meter i { block-size: 4px; border-radius: var(--radius-full); background: var(--color-sunken); transition: background-color var(--dur-short) var(--ease-out); }
+.strength[data-level='weak'] .meter i:nth-child(1) { background: var(--color-danger); }
+.strength[data-level='fair'] .meter i:nth-child(-n + 2) { background: var(--color-warning); }
+.strength[data-level='strong'] .meter i { background: var(--color-accent); }
+.strengthLabel { flex: none; min-inline-size: 9ch; color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); text-align: end; }
+.strength[data-level='weak'] .strengthLabel { color: var(--color-danger); }
+.strength[data-level='fair'] .strengthLabel { color: var(--color-warning); }
+.strength[data-level='strong'] .strengthLabel { color: var(--color-accent-text); }
+
+.rules { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.rules li { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); transition: color var(--dur-short) var(--ease-out); }
+.rules li[data-met] { color: var(--color-accent-text); }
+.ruleMark { display: grid; place-items: center; flex: none; inline-size: 16px; block-size: 16px; border-radius: var(--radius-full); }
+.ruleMark i { inline-size: 6px; block-size: 6px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.rules li[data-met] .ruleMark { background: var(--color-accent-tint); }
+.ruleMark svg { inline-size: 12px; block-size: 12px; }
+
+.match { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--leading-13); margin: 0; color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); }
+.match svg { inline-size: 14px; block-size: 14px; flex: none; }
+.match[data-state='ok'] { color: var(--color-accent-text); }
+.match[data-state='error'] { color: var(--color-danger); }
+
+.cardFoot { display: grid; gap: var(--space-2); padding-block-start: var(--space-4); border-block-start: 1px solid var(--color-border); }
+.cardFoot .footnote { display: flex; align-items: flex-start; gap: var(--space-2); }
+.cardFoot .footnote svg { inline-size: 14px; block-size: 14px; flex: none; margin-block-start: 1px; color: var(--color-accent-text); }
+.cardFoot .back { margin-block-start: 0; margin-inline-start: calc(-1 * var(--space-2)); }
+.submit:disabled { cursor: not-allowed; }
+
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .meter i, .rules li { transition: none; } }

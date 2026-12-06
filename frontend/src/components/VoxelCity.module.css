@@ -28,7 +28,7 @@
 /* ───────── Shared floating surface ───────── */
 .panel,
 .root :global(.voxel-map-tools #hud),
-.root :global(.voxel-map-tools #utility-panel),
+.root :global(.voxel-map-tools #utility-panel), .root :global(.voxel-map-tools #analysis-panel),
 .root :global(.voxel-map-tools #info),
 .root :global(.voxel-map-tools #legend) {
   background: var(--color-overlay) !important; color: var(--color-text) !important;
@@ -39,7 +39,7 @@
 /* Panels opened from the rail sit beside it at the inline-start edge, one at a time. */
 .panel,
 .root :global(.voxel-map-tools #hud),
-.root :global(.voxel-map-tools #utility-panel) {
+.root :global(.voxel-map-tools #utility-panel), .root :global(.voxel-map-tools #analysis-panel) {
   position: fixed !important; z-index: var(--z-sticky) !important; transform: none !important;
   inset-block-start: var(--map-top) !important; inset-block-end: auto !important;
   inset-inline-start: calc(var(--map-gap) + var(--rail-w) + var(--space-2)) !important; inset-inline-end: auto !important;
@@ -49,23 +49,23 @@
   animation: panelIn var(--dur-base) var(--ease-out);
 }
 .panel:not([open]),
-.root :global(.voxel-map-tools #utility-panel:not([open])),
+.root :global(.voxel-map-tools #utility-panel:not([open])), .root :global(.voxel-map-tools #analysis-panel:not([open])),
 .root :global(.voxel-map-tools #hud[hidden]) { display: none !important; }
 
 /* Panel heads: the <summary> of a details panel closes it; a CSS chevron, no icon font, no colour literal */
 .panel > summary,
-.root :global(.voxel-map-tools #utility-panel > summary) {
+.root :global(.voxel-map-tools #utility-panel > summary), .root :global(.voxel-map-tools #analysis-panel > summary) {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
   margin: calc(-1 * var(--space-1)) 0 var(--space-3); padding-block-end: var(--space-3); border-block-end: 1px solid var(--color-border);
   font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui) !important; color: var(--color-text) !important; letter-spacing: var(--tracking-heading);
   list-style: none; cursor: pointer;
 }
 .panel > summary::-webkit-details-marker,
-.root :global(.voxel-map-tools #utility-panel > summary::-webkit-details-marker),
+.root :global(.voxel-map-tools #utility-panel > summary::-webkit-details-marker), .root :global(.voxel-map-tools #analysis-panel > summary::-webkit-details-marker),
 .root :global(.voxel-map-tools #legend > summary::-webkit-details-marker),
 .root :global(.voxel-map-tools .info-source > summary::-webkit-details-marker) { display: none; }
 .panel > summary::after,
-.root :global(.voxel-map-tools #utility-panel > summary::after),
+.root :global(.voxel-map-tools #utility-panel > summary::after), .root :global(.voxel-map-tools #analysis-panel > summary::after),
 .root :global(.voxel-map-tools .info-source > summary::after) {
   content: ''; flex: none; inline-size: 7px; block-size: 7px; margin-inline: var(--space-2);
   border-inline-end: 1.5px solid var(--color-text-muted); border-block-end: 1.5px solid var(--color-text-muted);
@@ -73,7 +73,7 @@
 }
 .root :global(.voxel-map-tools .info-source:not([open]) > summary::after) { transform: rotate(var(--chevron-closed, 135deg)); }
 :global([dir='ltr']) .root :global(.voxel-map-tools .info-source:not([open]) > summary::after) { --chevron-closed: -45deg; }
-.panel > summary:hover, .root :global(.voxel-map-tools #utility-panel > summary:hover) { color: var(--color-text); }
+.panel > summary:hover, .root :global(.voxel-map-tools #utility-panel > summary:hover), .root :global(.voxel-map-tools #analysis-panel > summary:hover) { color: var(--color-text); }
 .panel > summary:focus-visible { outline-offset: 4px; border-radius: var(--radius-sm); }
 
 /* ───────── Layers panel (React) ───────── */
@@ -351,12 +351,12 @@
 .root :global(.voxel-map-tools #info .info-note) { margin-block-start: var(--space-2); }
 
 /* ───────── Networks panel and badge ───────── */
-.root :global(.voxel-map-tools #utility-panel label) { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; margin: 0; padding: 0; font-size: var(--text-14); }
-.root :global(.voxel-map-tools #utility-panel button) { block-size: var(--control-h-sm); margin: var(--space-1) 0; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); }
-.root :global(.voxel-map-tools #utility-panel button:hover) { background: var(--color-hover); }
-.root :global(.voxel-map-tools #utility-panel .utility-warning) { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid color-mix(in oklab, var(--color-warning) 30%, transparent); border-radius: var(--radius-md); background: var(--color-warning-tint); color: var(--color-text); font-size: var(--text-13); line-height: var(--leading-13); }
-.root :global(.voxel-map-tools #utility-panel p) { font-size: var(--text-13) !important; color: var(--color-text-muted) !important; }
-.root :global(.voxel-map-tools #utility-panel td) { border-color: var(--color-border); font-size: var(--text-12); }
+.root :global(.voxel-map-tools #utility-panel label), .root :global(.voxel-map-tools #analysis-panel label) { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; margin: 0; padding: 0; font-size: var(--text-14); }
+.root :global(.voxel-map-tools #utility-panel button), .root :global(.voxel-map-tools #analysis-panel button) { block-size: var(--control-h-sm); margin: var(--space-1) 0; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); }
+.root :global(.voxel-map-tools #utility-panel button:hover), .root :global(.voxel-map-tools #analysis-panel button:hover) { background: var(--color-hover); }
+.root :global(.voxel-map-tools #utility-panel .utility-warning), .root :global(.voxel-map-tools #analysis-panel .utility-warning), .root :global(.voxel-map-tools #service-status .utility-warning) { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid color-mix(in oklab, var(--color-warning) 30%, transparent); border-radius: var(--radius-md); background: var(--color-warning-tint); color: var(--color-text); font-size: var(--text-13); line-height: var(--leading-13); }
+.root :global(.voxel-map-tools #utility-panel p), .root :global(.voxel-map-tools #analysis-panel p), .root :global(.voxel-map-tools #service-status p) { font-size: var(--text-13) !important; color: var(--color-text-muted) !important; }
+.root :global(.voxel-map-tools #utility-panel td), .root :global(.voxel-map-tools #analysis-panel td) { border-color: var(--color-border); font-size: var(--text-12); }
 .root :global(.voxel-map-tools #utility-badge) {
   inset-block-start: auto !important; inset-block-end: calc(var(--foot-h) + var(--map-gap) + 48px) !important; inset-inline-start: auto !important; inset-inline-end: var(--map-gap) !important; left: auto; right: auto; transform: none;
   max-inline-size: 320px; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in oklab, var(--color-warning) 30%, transparent); border-radius: var(--radius-md);
@@ -428,6 +428,65 @@
 .travel { display: flex; align-items: center; gap: var(--space-2); }
 .travel i { inline-size: 8px; block-size: 8px; border-radius: var(--radius-full); background: var(--color-text-muted); animation: breathe 1.2s var(--ease-in-out) infinite; }
 
+/* Line drawing for the console's create form (src/lib/map/road-draw.ts). The bar sits at the top centre (the legend
+ * chip holds the bottom); the overlay is DOM/SVG above the canvas, so buildings never hide a marker or the line. Start is olive, end graphite. */
+.drawBar {
+  position: absolute; inset-block-start: var(--map-top); inset-inline-start: 50%; translate: calc(var(--start-x) * 50%) 0; z-index: var(--z-sticky);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-3);
+  inline-size: max-content; max-inline-size: calc(100% - 2 * var(--map-gap)); padding-block: var(--space-2); padding-inline: var(--space-3) var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-overlay); box-shadow: var(--shadow-pop);
+  font-size: var(--text-13); color: var(--color-text);
+}
+.drawBar p { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: 0; }
+.drawBar p strong { font-weight: var(--weight-medium, 500); }
+.drawBar p span { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.drawActions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.drawActions button {
+  display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 32px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text);
+  font: inherit; font-size: var(--text-13); cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.drawActions button:hover:not(:disabled) { background: var(--color-hover); }
+.drawActions button:disabled { color: var(--color-text-muted); cursor: not-allowed; opacity: 0.6; }
+.drawActions button[data-primary] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.drawActions button[data-primary]:hover:not(:disabled) { background: var(--color-accent-hover); }
+.drawActions button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.drawActions svg { inline-size: 16px; block-size: 16px; }
+.root[dir='rtl'] .drawActions svg { transform: scaleX(-1); }
+
+.root :global(.road-draw) { position: absolute; inset: 0; z-index: calc(var(--z-raised) + 1); pointer-events: none; overflow: hidden; }
+.root :global(.road-draw[hidden]), .root :global(.road-draw [hidden]) { display: none; }
+.root :global(.road-draw-lines) { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.root :global(.road-draw-ribbon polygon) { fill: color-mix(in oklab, var(--color-accent) 38%, transparent); stroke: var(--color-accent); stroke-width: 1; stroke-linejoin: round; }
+.root :global(.road-draw-halo) { fill: none; stroke: var(--color-surface); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.root :global(.road-draw-placed) { fill: none; stroke: var(--color-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.root :global(.road-draw-placed[data-wide]) { stroke-width: 2; }
+.root :global(.road-draw-preview) { stroke: var(--color-accent); stroke-width: 2.5; stroke-dasharray: 8 6; stroke-linecap: round; }
+.root :global(.road-draw-length), .root :global(.road-draw-snap), .root :global(.road-draw-marker) { position: absolute; inset-block-start: 0; left: 0; will-change: transform; }
+.root :global(.road-draw-length) {
+  margin: -30px 0 0 0; translate: -50% 0; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  background: var(--color-label); color: var(--color-on-label); font-size: var(--text-12); line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.root :global(.road-draw-length:empty) { display: none; }
+.root :global(.road-draw-snap) {
+  inline-size: 22px; block-size: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--color-accent); border-radius: var(--radius-full);
+  background: color-mix(in oklab, var(--color-accent) 18%, transparent); box-shadow: 0 0 0 2px var(--color-surface);
+}
+.root :global(.road-draw-snap span) {
+  position: absolute; inset-block-start: calc(100% + 4px); left: 50%; translate: -50% 0; padding: 1px var(--space-1); border-radius: var(--radius-sm);
+  background: var(--color-overlay); color: var(--color-accent-text); border: 1px solid var(--color-border); font-size: var(--text-12); white-space: nowrap;
+}
+.root :global(.road-draw-marker) {
+  display: grid; place-items: center; min-inline-size: 26px; block-size: 26px; margin: -13px 0 0 0; translate: -50% 0; padding: 0 var(--space-2);
+  border: 2px solid var(--color-surface); border-radius: var(--radius-full); background: var(--color-accent); color: var(--color-on-accent);
+  font: 600 var(--text-12) / 1 var(--font-ui); box-shadow: 0 1px 4px oklch(16% 0.006 262 / 0.35); cursor: grab; pointer-events: auto; touch-action: none;
+}
+.root :global(.road-draw-marker[data-role='end']) { background: var(--color-text); color: var(--color-surface); }
+.root :global(.road-draw-marker[data-role='vertex']) { min-inline-size: 20px; block-size: 20px; margin-block-start: -10px; padding: 0 var(--space-1); background: var(--color-surface); color: var(--color-accent-text); border-color: var(--color-accent); font-size: 11px; }
+.root :global(.road-draw-marker[data-dragging]) { cursor: grabbing; box-shadow: 0 0 0 4px var(--color-selection); }
+.root :global(.road-draw-marker:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
 .root ::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
 .root ::-webkit-scrollbar-thumb { border-radius: var(--radius-full); background: var(--color-border); }
 
@@ -455,12 +514,12 @@
   .root :global(.voxel-map-tools .header-actions) { padding: var(--space-half); }
   .panel,
   .root :global(.voxel-map-tools #hud),
-  .root :global(.voxel-map-tools #utility-panel) {
+  .root :global(.voxel-map-tools #utility-panel), .root :global(.voxel-map-tools #analysis-panel) {
     inset-inline-end: var(--map-gap) !important; inline-size: auto; max-inline-size: none;
     max-block-size: calc(100dvh - var(--map-top) - var(--foot-h) - 2 * var(--map-gap) - 52px) !important; padding: var(--space-3) !important;
   }
   .sceneMeta { display: none; }
-  .status, .error, .travel { inset-block-start: calc(var(--map-top) + 52px); }
+  .status, .error, .travel, .drawBar { inset-block-start: calc(var(--map-top) + 52px); }
   .root :global(.voxel-map-tools #legend) { max-inline-size: calc(100vw - 2 * var(--map-gap) - 2 * var(--rail-w)); }
   .root :global(.voxel-map-tools #legend[open]) { inset-inline-start: var(--map-gap) !important; translate: none; inline-size: auto; inset-inline-end: var(--map-gap) !important; max-inline-size: none; }
   .root :global(.voxel-map-tools #utility-badge) { inset-inline-end: var(--map-gap) !important; inset-block-end: calc(var(--foot-h) + var(--map-gap) + 48px) !important; max-inline-size: calc(100vw - 2 * var(--map-gap) - var(--rail-w) - var(--space-2)); }
@@ -495,6 +554,98 @@
 }
 @keyframes sheetUp { from { transform: translateY(100%); } }
 
+/* ───────── Embedded in the field app (/embed/map, data-embed) ─────────
+ * The app has its own search, header and building screen: only the scene, the camera tools (44px touch targets),
+ * the legend chip, status and credit stay. */
+.root[data-embed], .root[data-embed] :global(.voxel-map-tools) { --map-top: calc(env(safe-area-inset-top, 0px) + var(--space-3)); --foot-h: 24px; }
+.root[data-embed] :global(.voxel-map-tools #app-header),
+.root[data-embed] :global(.workspace-tools),
+.root[data-embed] :global(.voxel-map-tools #hud),
+.root[data-embed] :global(.voxel-map-tools #utility-panel), .root[data-embed] :global(.voxel-map-tools #analysis-panel),
+.root[data-embed] :global(.voxel-map-tools .footer-location),
+.root[data-embed] :global(.skip-link),
+.root[data-embed] .panel,
+.root[data-embed] .sceneMeta { display: none !important; }
+.root[data-embed] .cameraTools { inset-block-end: calc(var(--foot-h) + var(--map-gap) + env(safe-area-inset-bottom, 0px)); }
+.root[data-embed] .cameraTools button { inline-size: 44px; block-size: 44px; }
+.root[data-embed] .cameraTools button::after { display: none; }
+.root[data-embed] :global(.voxel-map-tools #legend) {
+  inset-inline-start: auto !important; inset-inline-end: var(--map-gap) !important; translate: none;
+  inset-block-end: calc(var(--foot-h) + var(--map-gap) + env(safe-area-inset-bottom, 0px)) !important;
+  max-inline-size: calc(100vw - 2 * var(--map-gap) - 44px - 2 * var(--space-1) - var(--space-2)); max-block-size: 45dvh;
+}
+.root[data-embed] :global(.voxel-map-tools #legend[open]) { inline-size: calc(100vw - 2 * var(--map-gap)); padding: var(--space-3) !important; }
+.root[data-embed] :global(.voxel-map-tools #legend > summary) { block-size: 44px; padding: 0 var(--space-3); }
+.root[data-embed] :global(.voxel-map-tools #legend-items), .root[data-embed] :global(.voxel-map-tools .legend-damage ul) { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.root[data-embed]:has(:global(#legend[open])) .cameraTools { visibility: hidden; }
+.root[data-embed] :global(.voxel-map-tools #app-footer) { padding-block-end: env(safe-area-inset-bottom, 0px); }
+.root[data-embed] .status, .root[data-embed] .error, .root[data-embed] .travel { inset-block-start: var(--map-top); }
+
 @media (prefers-reduced-motion: reduce) {
   .root *, .root *::after { animation: none !important; transition: none !important; }
 }
+
+/* ───────── Network analysis panel (lib/map/network-analysis.ts) ───────── */
+.root :global(.voxel-map-tools #analysis-panel) { display: grid; gap: var(--space-2); align-content: start; }
+.root :global(.voxel-map-tools #analysis-panel[data-busy]) { cursor: progress; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-label) { margin-block-start: var(--space-1); color: var(--color-text-muted); font: var(--weight-medium) var(--text-12) / var(--leading-12) var(--font-ui); }
+.root :global(.voxel-map-tools #analysis-panel .network-chip[aria-checked='true']), .root :global(.voxel-map-tools #service-status .network-chip[aria-checked='true']) { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-accent-text); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-status), .root :global(.voxel-map-tools #service-status .analysis-status) { margin: 0; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-status[data-error]), .root :global(.voxel-map-tools #service-status .analysis-status[data-error]) { color: var(--color-danger) !important; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts), .root :global(.voxel-map-tools #service-status .analysis-counts) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts > div), .root :global(.voxel-map-tools #service-status .analysis-counts > div) { display: grid; gap: var(--space-1); align-content: start; min-inline-size: 0; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts dt), .root :global(.voxel-map-tools #service-status .analysis-counts dt) { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts dd), .root :global(.voxel-map-tools #service-status .analysis-counts dd) { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts > [data-tone='no-service'] dd), .root :global(.voxel-map-tools #service-status .analysis-counts > [data-tone='no-service'] dd) { color: var(--network-no-service); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-counts > [data-tone='cut-off'] dd), .root :global(.voxel-map-tools #service-status .analysis-counts > [data-tone='cut-off'] dd) { color: var(--network-cut-off); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-whatif),
+.root :global(.voxel-map-tools #analysis-panel .analysis-sources) { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-whatif[hidden]),
+.root :global(.voxel-map-tools #analysis-panel .analysis-sources[hidden]),
+.root :global(.voxel-map-tools #analysis-panel .analysis-critical[hidden]),
+.root :global(.voxel-map-tools #analysis-panel [hidden]) { display: none; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-picked) { color: var(--color-text) !important; font-variant-numeric: tabular-nums; }
+.root :global(.voxel-map-tools #analysis-panel button.analysis-primary) { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.root :global(.voxel-map-tools #analysis-panel button.analysis-primary:hover) { background: var(--color-accent-hover); }
+.root :global(.voxel-map-tools #analysis-panel button:disabled) { opacity: .5; cursor: not-allowed; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-critical > summary) { cursor: pointer; font-weight: var(--weight-medium); padding-block: var(--space-1); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-critical-list) { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.root :global(.voxel-map-tools #analysis-panel button.analysis-critical-item) { display: grid; gap: 2px; inline-size: 100%; block-size: auto; min-block-size: var(--control-h); padding: var(--space-2); text-align: start; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-critical-head) { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-rank) { flex: none; min-inline-size: 22px; padding-inline: var(--space-1); border-radius: var(--radius-sm); background: var(--color-sunken); font: var(--weight-medium) var(--text-12) / 20px var(--font-mono); text-align: center; }
+.root :global(.voxel-map-tools .analysis-id) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-12); unicode-bidi: isolate; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-critical-count) { color: var(--color-text-muted); font-size: var(--text-12); font-variant-numeric: tabular-nums; }
+.root :global(.voxel-map-tools #analysis-panel .analysis-legend), .root :global(.voxel-map-tools #service-status .analysis-legend) { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; border-block-start: 1px solid var(--color-border); list-style: none; font-size: var(--text-12); color: var(--color-text-muted); }
+.root :global(.voxel-map-tools #analysis-panel .analysis-legend li), .root :global(.voxel-map-tools #service-status .analysis-legend li) { display: flex; align-items: center; gap: var(--space-2); }
+.root :global(.voxel-map-tools .analysis-swatch) { flex: none; inline-size: 18px; block-size: 4px; border-radius: 2px; background: var(--swatch); }
+.root :global(.voxel-map-tools .analysis-swatch.is-dashed) { background: repeating-linear-gradient(90deg, var(--swatch) 0 4px, transparent 4px 7px); }
+.root :global(.voxel-map-tools .analysis-swatch.is-block) { block-size: 12px; inline-size: 12px; border-radius: var(--radius-sm); }
+.root :global(.voxel-map-tools .analysis-swatch.is-ring) { block-size: 12px; inline-size: 12px; border-radius: var(--radius-sm); background: var(--damage-3); box-shadow: inset 0 0 0 3px var(--swatch); }
+.root :global(.voxel-map-tools .analysis-swatch.is-diamond) { block-size: 10px; inline-size: 10px; border-radius: 1px; rotate: 45deg; box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.root :global(.voxel-map-tools .analysis-tooltip) { position: fixed; z-index: var(--z-tooltip); display: grid; gap: 2px; max-inline-size: 240px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-overlay); color: var(--color-text); box-shadow: var(--shadow-pop); font-size: var(--text-12); line-height: var(--leading-12); pointer-events: none; }
+.root :global(.voxel-map-tools .analysis-tooltip[hidden]) { display: none; }
+.root :global(.voxel-map-tools .analysis-tooltip .analysis-tip-action) { color: var(--color-accent-text); font-weight: var(--weight-medium); }
+.root :global(.voxel-map-tools #info .analysis-card) { border-color: color-mix(in oklab, var(--network-no-service) 45%, var(--color-border)); }
+.root :global(.voxel-map-tools #info .analysis-card-lost) { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--network-no-service); font-weight: var(--weight-medium); }
+.root :global(.voxel-map-tools #info .analysis-card .network-swatch) { inline-size: 10px; block-size: 10px; border-radius: 50%; }
+.root :global(.voxel-map-tools #info button.analysis-card-show) { justify-self: start; min-block-size: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.root :global(.voxel-map-tools #info button.analysis-card-show:focus-visible),
+.root :global(.voxel-map-tools #analysis-panel button:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (max-width: 767.98px) { .root :global(.voxel-map-tools #analysis-panel .analysis-counts) { grid-template-columns: minmax(0, 1fr); } }
+
+/* ───────── Field app: view-only "Service status" (network-analysis.ts, embedded) ─────────
+   A switch at the top start corner; on, it colours the current outage and shows the network chips, counts and legend. */
+.root :global(.voxel-map-tools #service-status) { position: fixed; z-index: var(--z-sticky); inset-block-start: var(--map-top, var(--space-3)); inset-inline-start: var(--map-gap, var(--space-3)); display: grid; gap: var(--space-2); max-inline-size: min(340px, calc(100vw - 2 * var(--map-gap, var(--space-3)))); max-block-size: calc(100dvh - var(--map-top, var(--space-3)) - 140px); overflow-y: auto; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-pop); font: var(--weight-regular) var(--text-14) / var(--leading-14) var(--font-ui); }
+.root :global(.voxel-map-tools #service-status:has(.service-status-body[hidden])) { padding: 0; border-radius: var(--radius-lg); }
+.root :global(.voxel-map-tools button.service-status-switch) { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--hit, 44px); padding: 0 var(--space-3); border: 0; border-radius: inherit; background: transparent; color: var(--color-text); font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); cursor: pointer; }
+.root :global(.voxel-map-tools button.service-status-switch:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.root :global(.voxel-map-tools .service-status-knob) { position: relative; flex: none; inline-size: 32px; block-size: 18px; border-radius: 9px; background: var(--color-border-strong); transition: background-color var(--dur-micro) var(--ease-out); }
+.root :global(.voxel-map-tools .service-status-knob)::after { content: ''; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--color-surface); transition: inset-inline-start var(--dur-micro) var(--ease-out); }
+.root :global(.voxel-map-tools button.service-status-switch[aria-checked='true'] .service-status-knob) { background: var(--color-accent); }
+.root :global(.voxel-map-tools button.service-status-switch[aria-checked='true'] .service-status-knob)::after { inset-inline-start: 16px; }
+.root :global(.voxel-map-tools .service-status-body) { display: grid; gap: var(--space-2); padding: 0 var(--space-1) var(--space-1); }
+.root :global(.voxel-map-tools .service-status-body[hidden]) { display: none; }
+.root :global(.voxel-map-tools #service-status .analysis-counts) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.root :global(.voxel-map-tools #service-status .analysis-legend) { font-size: var(--text-13); }
+.root :global(.voxel-map-tools #service-status .utility-warning) { margin: 0; padding: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .root :global(.voxel-map-tools .service-status-knob), .root :global(.voxel-map-tools .service-status-knob)::after { transition: none; } }

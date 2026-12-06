@@ -11,16 +11,19 @@ import access from '../access/access.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Empty, Icon, IconButton, Skeleton, button, cx, ui } from '../ui';
 import Dialog from '../../admin/Dialog';
+import AiReview, { type AiFields } from './AiReview';
+import EstimateBox from '../estimate/EstimateBox';
+import type { EstimateResult } from '@/lib/estimate';
 import { FIELD_LABEL, TYPE_LABEL, changeSummary, changeValue, rowTitle, statusTone, type AssessmentRow } from './shared';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, formatNumber, isolate } from '@/i18n/format';
 
 type Tab = 'SUBMITTED' | 'APPROVED' | 'REJECTED';
-type Detail = AssessmentRow & { record: Record<string, unknown> | null };
+type Detail = AssessmentRow & AiFields & { record: Record<string, unknown> | null; estimate?: EstimateResult | null };
 const TABS: Tab[] = ['SUBMITTED', 'APPROVED', 'REJECTED'];
 
-export default function ReviewPage({ request, user, notify, refreshCounts, select, navigate }: PageProps) {
+export default function ReviewPage({ request, user, notify, refreshCounts, select, navigate, can }: PageProps) {
   const { t, language } = useI18n();
   const [tab, setTab] = useState<Tab>('SUBMITTED');
   const [rows, setRows] = useState<AssessmentRow[] | null>(null);
@@ -120,6 +123,16 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
             <td data-changed="true">{changeValue(key, open.changes[key], t)}</td>
           </tr>)}</tbody>
         </table>
+        {open.entityType === 'building' && (() => {
+          const cost = open.record?.repairCost == null || open.record.repairCost === '' ? null : Number(open.record.repairCost);
+          // "Use estimate" opens the building record with the official cost pre-filled; it is saved (and logged) there.
+          const use = (can('costs.edit') || can('buildings.edit')) && open.record ? (amount: number, currency: string) => {
+            const building = open.record; setOpen(null); navigate('buildings');
+            select({ building: building as never, edit: true, prefill: { repairCost: String(amount), costCurrency: currency } });
+          } : undefined;
+          return <EstimateBox result={open.estimate ?? null} official={cost != null && Number.isFinite(cost) ? { amount: cost, currency: String(open.record?.costCurrency || 'USD') } : null} onUse={use} useHint={t('estimate.openToUse')} />;
+        })()}
+        <AiReview assessment={open} />
         {Array.isArray(open.changes.photos) && open.changes.photos.length > 0 && <div><strong>{t('access.assessment.photosLabel')}</strong>
           <div className={access.photos}>{(open.changes.photos as { dataUrl: string; name?: string }[]).map((photo, index) => <a key={index} className={access.photo} href={photo.dataUrl} target="_blank" rel="noreferrer"><img src={photo.dataUrl} alt={photo.name || t('access.assessment.photoAlt', { index: index + 1 })} /></a>)}</div></div>}
         {open.status === 'REJECTED' && open.rejectionReason && <div className={access.reason}><strong>{t('access.assessment.rejectedBecause')}</strong>{open.rejectionReason}</div>}

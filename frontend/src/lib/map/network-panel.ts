@@ -13,6 +13,8 @@ type Models=ReturnType<typeof createUtilityModels>;
 type PanelOptions={
   models:Models;
   present:Set<NetworkKind>;
+  /** Why present is empty: the request failed, the person's areas hide network data with no neighbourhood yet, or none. */
+  emptyReason:'failed'|'unassigned'|'none';
   label:Record<NetworkKind,MessageKey>;
   namesVisible:()=>boolean;
   setNamesVisible:(visible:boolean)=>void;
@@ -21,10 +23,10 @@ type PanelOptions={
   requestDraw:()=>void;
 };
 
-export function mountNetworkPanel(ui:HTMLElement,{models,present,label,namesVisible,setNamesVisible,buildingsVisible,setBuildingsVisible,requestDraw}:PanelOptions){
+export function mountNetworkPanel(ui:HTMLElement,{models,present,emptyReason,label,namesVisible,setNamesVisible,buildingsVisible,setBuildingsVisible,requestDraw}:PanelOptions){
   const panel=document.createElement('details');panel.id='utility-panel';
   panel.append(el('summary','map.tools.networks'));
-  if(!present.size){panel.append(el('p','map.networks.empty'));ui.append(panel);return ()=>panel.remove();}
+  if(!present.size){panel.append(el('p',emptyReason==='failed'?'map.networks.failed':emptyReason==='unassigned'?'map.networks.unassigned':'map.networks.empty'));ui.append(panel);return ()=>panel.remove();}
 
   const kinds=NETWORK_KINDS.filter(kind=>present.has(kind));
   const active=new Set<NetworkKind>();

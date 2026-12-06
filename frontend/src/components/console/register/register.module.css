@@ -222,3 +222,6 @@
   .filters, .rowDetails, .docked, .sheet, .sheetScrim { animation: none; }
   .rowChevron, .filtersChevron, .row :is(td, th), .quickButton { transition: none; }
 }
+
+/* Building panel → cost: the automatic estimate above the official cost (estimate/EstimateBox). */
+.estimateSlot { display: grid; gap: var(--space-2); margin-block-end: var(--space-3); min-inline-size: 0; }

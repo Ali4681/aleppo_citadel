@@ -1,0 +1,17 @@
+/* Building panel → Services: one row per network (tokens from src/app/tokens.css). */
+.root { display: grid; gap: var(--space-3); justify-items: start; }
+.list { display: grid; gap: var(--space-2); inline-size: 100%; margin: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); align-items: start; gap: var(--space-3); padding-block: var(--space-1); border-block-end: 1px solid var(--color-border); }
+.row:last-child { border-block-end: 0; }
+.row dt { color: var(--color-text-muted); font-size: var(--text-13); line-height: var(--leading-13); padding-block-start: 2px; }
+.row dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; min-inline-size: 0; }
+.detail { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); overflow-wrap: anywhere; }
+.muted { margin: 0; color: var(--color-text-muted); font-size: var(--text-13); }
+.note { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.note svg { flex: none; inline-size: 14px; block-size: 14px; }
+/* Service status pills. "No service" uses the network outage tokens (violet), never the damage red. */
+.status { display: inline-flex; align-items: center; gap: var(--space-1); block-size: 20px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); white-space: nowrap; }
+.status[data-status='available'] { background: var(--color-success-tint); color: var(--color-success); }
+.status[data-status='cutOff'] { border-color: color-mix(in oklab, var(--network-no-service) 40%, transparent); background: color-mix(in oklab, var(--network-no-service) 10%, var(--color-surface)); color: var(--network-no-service); }
+.status[data-status='notCovered'] { border-color: var(--color-border-strong); background: transparent; color: var(--color-text-muted); }
+.status[data-status='notLinked'] { background: var(--color-sunken); color: var(--color-text-muted); }

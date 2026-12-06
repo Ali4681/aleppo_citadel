@@ -14,6 +14,7 @@ import { Banner, Icon, button, cx, ui } from '../ui';
 import { apiErrorMessage } from '../../admin/errors';
 import { PASSWORD_MIN } from '../password';
 import SurveyPlate from './SurveyPlate';
+import PasswordInput from './PasswordInput';
 import PreferenceControls from '@/ui/PreferenceControls';
 import { useI18n } from '@/i18n/react';
 
@@ -23,7 +24,6 @@ export default function SignIn({ ended, onSignedIn }: { ended: boolean; onSigned
   const { t, language } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [visible, setVisible] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [problems, setProblems] = useState<Problems>({});
   const [error, setError] = useState('');
@@ -70,7 +70,7 @@ export default function SignIn({ ended, onSignedIn }: { ended: boolean; onSigned
         <PreferenceControls className={styles.prefs} />
       </header>
       <main className={styles.main}>
-        <div className={styles.column}>
+        <div className={cx(styles.column, styles.card)}>
           <span className={styles.badge}><Icon name="lock" />{t('access.login.showcase.secure')}</span>
           <h1 id="login-title" className={styles.title}>{t('admin.login.title')}</h1>
           <p className={styles.intro}>{t('admin.login.intro')}</p>
@@ -86,15 +86,10 @@ export default function SignIn({ ended, onSignedIn }: { ended: boolean; onSigned
             </div>
             <div className={ui.field}>
               <label htmlFor="login-password">{t('admin.login.password')}</label>
-              <div className={styles.password}>
-                <input id="login-password" ref={passwordRef} className={ui.input} type={visible ? 'text' : 'password'} dir="ltr" autoComplete="current-password" value={password}
-                  aria-invalid={problems.password ? true : undefined} aria-describedby="login-password-help"
-                  onChange={(event) => { setPassword(event.target.value); if (problems.password) setProblems((old) => ({ ...old, password: '' })); }}
-                  onKeyDown={caps} onKeyUp={caps} onBlur={() => setCapsLock(false)} />
-                <button type="button" className={styles.reveal} aria-pressed={visible} aria-controls="login-password" aria-label={t('console.login.showPassword')} onClick={() => setVisible((value) => !value)}>
-                  <Icon name={visible ? 'eyeOff' : 'eye'} />
-                </button>
-              </div>
+              <PasswordInput id="login-password" inputRef={passwordRef} autoComplete="current-password" value={password}
+                aria-invalid={problems.password ? true : undefined} aria-describedby="login-password-help"
+                onChange={(event) => { setPassword(event.target.value); if (problems.password) setProblems((old) => ({ ...old, password: '' })); }}
+                onKeyDown={caps} onKeyUp={caps} onBlur={() => setCapsLock(false)} />
               <small id="login-password-help" data-error={problems.password ? '' : undefined} data-caps={capsLock && !problems.password ? '' : undefined}>{problems.password || (capsLock ? t('console.login.capsLock') : '')}</small>
             </div>
             {error && <Banner tone="danger" onDismiss={() => setError('')}>{error}</Banner>}

@@ -7,15 +7,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './register.module.css';
 import { Badge, Banner, Collapsible, Empty, ExpandAll, Icon, IconButton, Skeleton, button, cx, ui, useCopy, useFocusTrap } from '../ui';
+import { Select, type SelectOption } from '../Select';
+import { DatePicker } from '../DatePicker';
 import { useStoredState } from '../storage';
 import type { Can, Request } from '../session';
 import type { AssessmentTarget } from '../assessments/AssessmentSheet';
 import { ConfirmDialog } from '../../admin/Dialog';
-import { BOOLEAN_FIELDS, ENDPOINTS, FIELDS, SECTIONS, SECTION_LABEL, clean, kindCopy, optionLabel, recordCentre, recordTitle, statusTone, valueLabel, type Field } from '../../admin/model';
+import { BOOLEAN_FIELDS, ENDPOINTS, FIELDS, SECTIONS, SECTION_LABEL, clean, kindCopy, optionLabel, recordCentre, PAST_DATE_FIELDS, networkOption, recordTitle, statusTone, valueLabel, type Field } from '../../admin/model';
 import type { Asset, EditableKind } from '../../admin/api';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey, type MessageParams } from '@/i18n/translate';
-import { formatDate, formatDateTime, formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
+import { formatDate, formatDateTime, formatNumber, parseLocalizedNumber, todayIsoDay, toLatinDigits } from '@/i18n/format';
 
 type AuditEntry = { id: string; action: string; createdAt: string; entityId?: string | null; actor?: string | null; actorName?: string | null; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null };
 const AUDIT_TYPE: Record<EditableKind, string> = { buildings: 'building', roads: 'road', networks: 'network', 'network-nodes': 'networkNode', 'network-segments': 'networkSegment' };
@@ -156,18 +158,17 @@ export default function RecordPanel({ kind, record: initial, request, can, docke
 
   const control = (field: Field) => {
     const id = `record-${field.key}`, problem = errors[field.key];
-    const common = { id, className: ui.input, value: values[field.key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || field.help ? `${id}-help` : undefined, onBlur: () => setErrors((old) => ({ ...old, [field.key]: validateField(field, values[field.key] ?? '', t(field.label)) })) } as const;
+    const base = { id, value: values[field.key] ?? '', 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || field.help ? `${id}-help` : undefined, onBlur: () => setErrors((old) => ({ ...old, [field.key]: validateField(field, values[field.key] ?? '', t(field.label)) })) } as const;
+    const common = { ...base, className: ui.input } as const;
     let input: React.ReactNode;
     if (field.type === 'select') {
-      const options = field.key === 'networkId' ? networks.map((network) => ({ value: String(network.id), label: recordTitle(t, language, 'networks', network) }))
+      const options = field.key === 'networkId' ? networks.map((network) => networkOption(t, language, network))
         : field.key === 'fromNodeId' || field.key === 'toNodeId' ? nodes.filter((node) => !values.networkId || node.networkId === values.networkId).map((node) => ({ value: String(node.id), label: recordTitle(t, language, 'network-nodes', node) }))
-        : (field.options ?? []).map((option) => ({ value: option, label: optionLabel(t, option) }));
-      input = <select {...common} onChange={(event) => setValue(field.key, event.target.value)}>
-        {!BOOLEAN_FIELDS.includes(field.key) && <option value="">{t('admin.form.choose')}</option>}
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>;
+        : (field.options ?? []).map((option): SelectOption => ({ value: option, label: optionLabel(t, option) }));
+      input = <Select {...base} onChange={(event) => setValue(field.key, event.target.value)} required={field.required} placeholder={BOOLEAN_FIELDS.includes(field.key) ? undefined : t('admin.form.choose')} options={options} />;
     } else if (field.type === 'textarea') input = <textarea {...common} rows={3} maxLength={4000} onChange={(event) => setValue(field.key, event.target.value)} />;
-    else input = <input {...common} type={field.type === 'date' ? 'date' : 'text'} dir={field.type === 'number' || field.key === 'externalId' || field.type === 'date' ? 'ltr' : undefined} inputMode={field.type === 'number' ? (field.integer ? 'numeric' : 'decimal') : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
+    else if (field.type === 'date') input = <DatePicker {...base} required={field.required} max={PAST_DATE_FIELDS.has(field.key) ? todayIsoDay() : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
+    else input = <input {...common} type="text" dir={field.type === 'number' || field.key === 'externalId' ? 'ltr' : undefined} inputMode={field.type === 'number' ? (field.integer ? 'numeric' : 'decimal') : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;
     return <div key={field.key} className={cx(ui.field, field.wide && styles.itemWide)}>
       <label htmlFor={id}>{t(field.label)}{field.required && <span className={ui.muted}> {t('admin.form.required')}</span>}</label>
       {input}

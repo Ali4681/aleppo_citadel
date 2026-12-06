@@ -2,44 +2,57 @@
 /**
  * "Update your password": shown right after sign-in when the stored password is below the current policy (shorter
  * than 12 characters, or reset by an administrator). Nothing else in the console answers until it is changed; the
- * API enforces the same. One column like sign-in: current password, new password with the rule, confirmation.
+ * API enforces the same.
+ *
+ * One card on the page background, like sign in: title and message, then current password, new password with a
+ * strength meter and a live checklist of the policy (the same rules as the API, which stays the authority), and the
+ * confirmation with a live match line. Every field has the sign-in show/hide toggle. The button waits until the form
+ * is complete; server refusals appear in a banner inside the card. The footer says other devices will be signed out.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './login.module.css';
 import type { ConsoleUser, Request } from '../session';
 import { displayName } from '../session';
-import { Banner, Icon, button, cx, ui } from '../ui';
-import { PASSWORD_FIELD_ERRORS, PASSWORD_MIN, tooShort } from '../password';
+import { Banner, Icon, button, cx } from '../ui';
+import { PASSWORD_FIELD_ERRORS, PASSWORD_MIN, meetsPolicy, passwordRules, passwordStrength } from '../password';
+import PasswordInput from './PasswordInput';
 import PreferenceControls from '@/ui/PreferenceControls';
 import { useI18n } from '@/i18n/react';
+import type { MessageKey } from '@/i18n/translate';
 
 type Form = { currentPassword: string; newPassword: string; confirmPassword: string };
-type Errors = Partial<Record<keyof Form, string>>;
+
+const RULES: Array<{ key: 'length' | 'common' | 'name' | 'different'; label: MessageKey }> = [
+  { key: 'length', label: 'access.passwordUpdate.ruleLength' },
+  { key: 'common', label: 'access.passwordUpdate.ruleCommon' },
+  { key: 'name', label: 'access.passwordUpdate.ruleName' },
+  { key: 'different', label: 'access.passwordUpdate.ruleDifferent' },
+];
 
 export default function PasswordUpdate({ user, request, onChanged, onSignOut }: { user: ConsoleUser | null; request: Request; onChanged: (user: ConsoleUser, token: string) => void; onSignOut: () => void }) {
   const { t, language } = useI18n();
   const [form, setForm] = useState<Form>({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  const [errors, setErrors] = useState<Errors>({});
+  /** The API said the current password is wrong: marks that field until it is edited. */
+  const [currentWrong, setCurrentWrong] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
 
-  const check = (key: keyof Form, values: Form) => key === 'currentPassword' ? (values.currentPassword ? '' : t('console.login.passwordRequired'))
-    : key === 'newPassword' ? (tooShort(values.newPassword) ? t('access.password.tooShort') : '')
-    : values.confirmPassword && values.confirmPassword === values.newPassword ? '' : t('console.profile.confirmMismatch');
-  const field = (key: keyof Form) => ({
-    value: form[key], 'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': `update-${key}-help`,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => { const value = event.target.value; setForm((old) => ({ ...old, [key]: value })); if (errors[key]) setErrors((old) => ({ ...old, [key]: '' })); },
-    onBlur: () => { if (form[key]) setErrors((old) => ({ ...old, [key]: check(key, form) })); },
-  });
+  const rules = passwordRules(form.newPassword, user, form.currentPassword);
+  const strength = passwordStrength(form.newPassword, rules);
+  const matches = form.confirmPassword !== '' && form.confirmPassword === form.newPassword;
+  const ready = form.currentPassword !== '' && meetsPolicy(rules) && matches;
+
+  const set = (key: keyof Form) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setForm((old) => ({ ...old, [key]: value }));
+    if (key === 'currentPassword') setCurrentWrong(false);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const found: Errors = { currentPassword: check('currentPassword', form), newPassword: check('newPassword', form), confirmPassword: check('confirmPassword', form) };
-    setErrors(found);
-    const missing = (['currentPassword', 'newPassword', 'confirmPassword'] as const).find((key) => found[key]);
-    if (missing) { document.getElementById(`update-${missing}`)?.focus(); return; }
+    if (!ready || busy) return;
     setBusy(true); setError('');
     try {
       const result = await request<{ accessToken: string; user: ConsoleUser }>('/me/change-password', { method: 'POST', body: JSON.stringify(form) });
@@ -47,43 +60,75 @@ export default function PasswordUpdate({ user, request, onChanged, onSignOut }: 
     } catch (reason) {
       const raw = String((reason as { raw?: string }).raw ?? '');
       const policy = Object.entries(PASSWORD_FIELD_ERRORS).find(([text]) => raw.includes(text));
-      if (policy) { setErrors((old) => ({ ...old, newPassword: t(policy[1]) })); document.getElementById('update-newPassword')?.focus(); }
-      else if (raw.includes('current password is incorrect')) { setErrors((old) => ({ ...old, currentPassword: t('admin.apiError.currentPassword') })); document.getElementById('update-currentPassword')?.focus(); }
+      if (policy) { setError(t(policy[1])); document.getElementById('update-newPassword')?.focus(); }
+      else if (raw.includes('current password is incorrect')) { setCurrentWrong(true); setError(t('admin.apiError.currentPassword')); document.getElementById('update-currentPassword')?.focus(); }
       else setError(reason instanceof Error ? reason.message : t('admin.error.changePassword'));
     } finally { setBusy(false); }
   };
+
+  const level = strength === 'none' ? '' : t(`access.passwordUpdate.${strength}`);
 
   return <div className={styles.page} dir={language === 'ar' ? 'rtl' : 'ltr'}>
     <header className={styles.bar}>
       <span className={styles.brand}><span className={styles.mark} aria-hidden="true">{t('brand.mark')}</span><span className={styles.brandName}>{t('brand.name')}</span></span>
       <PreferenceControls className={styles.prefs} />
     </header>
-    <main className={styles.main}>
-      <div className={styles.column}>
+    <main className={cx(styles.main, styles.centered)}>
+      <div className={cx(styles.column, styles.card)}>
+        <span className={styles.badge}><Icon name="lock" />{t('access.login.showcase.secure')}</span>
         <h1 className={styles.title}>{t('access.passwordUpdate.title')}</h1>
         <p className={styles.intro}>{t('access.passwordUpdate.intro', { name: displayName(user) })}</p>
+
         <form className={styles.form} onSubmit={submit} noValidate aria-busy={busy}>
           <input type="text" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
-          <div className={ui.field}>
+
+          <div className={styles.group}>
             <label htmlFor="update-currentPassword">{t('admin.password.current')}</label>
-            <input id="update-currentPassword" ref={first} className={ui.input} type="password" dir="ltr" autoComplete="current-password" {...field('currentPassword')} />
-            <small id="update-currentPassword-help" data-error={errors.currentPassword ? '' : undefined}>{errors.currentPassword}</small>
+            <PasswordInput id="update-currentPassword" inputRef={first} autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')}
+              aria-invalid={currentWrong || undefined} aria-describedby={currentWrong ? 'update-error' : undefined} />
           </div>
-          <div className={ui.field}>
+
+          <div className={styles.group}>
             <label htmlFor="update-newPassword">{t('admin.password.new')}</label>
-            <input id="update-newPassword" className={ui.input} type="password" dir="ltr" autoComplete="new-password" {...field('newPassword')} />
-            <small id="update-newPassword-help" data-error={errors.newPassword ? '' : undefined}>{errors.newPassword || t('access.password.hint', { min: PASSWORD_MIN })}</small>
+            <PasswordInput id="update-newPassword" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')}
+              aria-describedby="update-strength update-rules" />
+            <div id="update-strength" className={styles.strength} data-level={strength}>
+              <span className={styles.meter} aria-hidden="true"><i /><i /><i /></span>
+              <span className={styles.strengthLabel}>{level && t('access.passwordUpdate.strength', { level })}</span>
+            </div>
+            <ul id="update-rules" className={styles.rules} aria-label={t('access.passwordUpdate.rulesLabel')}>
+              {RULES.map((rule) => {
+                const met = rules[rule.key];
+                return <li key={rule.key} data-met={met || undefined}>
+                  <span className={styles.ruleMark} aria-hidden="true">{met ? <Icon name="check" /> : <i />}</span>
+                  <span>{t(rule.label, { min: PASSWORD_MIN })}</span>
+                  <span className={styles.srOnly}>{t(met ? 'access.passwordUpdate.met' : 'access.passwordUpdate.notMet')}</span>
+                </li>;
+              })}
+            </ul>
           </div>
-          <div className={ui.field}>
+
+          <div className={styles.group}>
             <label htmlFor="update-confirmPassword">{t('console.profile.confirmPassword')}</label>
-            <input id="update-confirmPassword" className={ui.input} type="password" dir="ltr" autoComplete="new-password" {...field('confirmPassword')} />
-            <small id="update-confirmPassword-help" data-error={errors.confirmPassword ? '' : undefined}>{errors.confirmPassword}</small>
+            <PasswordInput id="update-confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')}
+              aria-invalid={form.confirmPassword && !matches ? true : undefined} aria-describedby="update-match" />
+            <p id="update-match" className={styles.match} data-state={!form.confirmPassword ? undefined : matches ? 'ok' : 'error'} aria-live="polite">
+              {form.confirmPassword && <><Icon name={matches ? 'check' : 'alert'} />{t(matches ? 'access.passwordUpdate.match' : 'access.passwordUpdate.mismatch')}</>}
+            </p>
           </div>
-          {error && <Banner tone="danger" onDismiss={() => setError('')}>{error}</Banner>}
-          <button type="submit" className={cx(button('primary'), styles.submit)} disabled={busy}>{busy ? t('common.saving') : t('access.passwordUpdate.submit')}</button>
+
+          {error && <div id="update-error"><Banner tone="danger" onDismiss={() => setError('')}>{error}</Banner></div>}
+          <button type="submit" className={cx(button('primary'), styles.submit)} disabled={!ready || busy} aria-describedby={!ready ? 'update-incomplete' : undefined}>
+            {busy && <span className={styles.spinner} aria-hidden="true" />}
+            {busy ? t('common.saving') : t('access.passwordUpdate.submit')}
+          </button>
+          {!ready && <span id="update-incomplete" className={styles.srOnly}>{t('access.passwordUpdate.incomplete')}</span>}
         </form>
-        <p className={styles.footnote}>{t('console.profile.sessionsNote')}</p>
-        <button type="button" className={cx(button('ghost', 'sm'), styles.back)} onClick={onSignOut}><Icon name="logout" mirror />{t('admin.nav.logout')}</button>
+
+        <div className={styles.cardFoot}>
+          <p className={styles.footnote}><Icon name="shield" />{t('console.profile.sessionsNote')}</p>
+          <button type="button" className={cx(button('ghost', 'sm'), styles.back)} onClick={onSignOut}><Icon name="logout" mirror />{t('admin.nav.logout')}</button>
+        </div>
       </div>
     </main>
   </div>;

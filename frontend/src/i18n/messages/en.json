@@ -42,7 +42,8 @@
       "scene": "Scene",
       "layers": "Layers",
       "networks": "Networks",
-      "legend": "Legend"
+      "legend": "Legend",
+      "analysis": "Network analysis"
     },
     "hud": {
       "title": "Scene settings",
@@ -127,7 +128,106 @@
       "xrayNote": "Buried pipes and overhead lines are drawn on top of everything, in their legend colours.",
       "intro": "Choose a type to show it alone, then add others if you need them.",
       "empty": "No networks are recorded in your areas.",
+      "unassigned": "The network data has no neighbourhood assigned yet, so none of it shows in your areas. It will appear once it is assigned to neighbourhoods.",
+      "failed": "The networks could not be loaded. Reload the page; if it happens again, tell your system administrator.",
       "hideNames": "Hide names"
+    },
+    "analysis": {
+      "title": "Network analysis",
+      "serviceStatus": "Service status",
+      "intro": "Which nodes and buildings lose service when parts of a network are out of service.",
+      "simulated": "Results are based on simulated network data until real network data is imported.",
+      "simulatedShort": "Simulated network data.",
+      "network": "Network",
+      "mode": "Analysis",
+      "modes": {
+        "current": "Current state",
+        "whatIf": "What-if",
+        "sources": "Sources"
+      },
+      "type": {
+        "WATER": "Water",
+        "WASTEWATER": "Wastewater",
+        "STORMWATER": "Stormwater",
+        "ELECTRICITY": "Electricity",
+        "TELECOMMUNICATIONS": "Telecom"
+      },
+      "loading": "Analysing…",
+      "failed": "The analysis could not run: {detail}",
+      "resultCurrent": "Current state, from the parts out of service now ({ms} ms).",
+      "resultWhatIf": "What-if result. Nothing was saved ({ms} ms).",
+      "noSources": "This network has no source nodes, so each connected part is assumed to be fed through its largest piece, and no flow direction is shown. An administrator can mark source nodes in the Sources mode.",
+      "notCovered": "{count} more buildings are near parts of this network that no source reaches in the data. They are not counted as without service.",
+      "analyse": "Analyse",
+      "reset": "Reset",
+      "includeCurrent": "Include the parts out of service now",
+      "whatIfHint": "Click segments or nodes on the map to break them, then Analyse. The camera stays where it is.",
+      "picked": "Broken by you: {segments} segments, {nodes} nodes",
+      "critical": "Critical segments",
+      "criticalHint": "Segments whose failure alone cuts part of the network off, ranked by the buildings that would lose service in addition to today's outage. Choose one to see it on the map.",
+      "criticalNone": "No single segment cuts off any buildings.",
+      "criticalCount": "+{buildings} buildings · {nodes} nodes · {length} m",
+      "xray": "X-ray: fade the buildings",
+      "flow": "Show the flow direction",
+      "sourcesHint": "Click a node on the map to mark it as a service source, or click a source to unmark it. Changes are recorded in the change log.",
+      "sourceMarked": "Marked as a source. The analysis was run again.",
+      "sourceUnmarked": "No longer a source. The analysis was run again.",
+      "count": {
+        "nodes": "Cut-off nodes",
+        "buildings": "Buildings without service",
+        "km": "Network without service"
+      },
+      "km": "{value} km",
+      "legend": {
+        "served": "Served, with flow direction",
+        "servedStill": "Served",
+        "cut": "Cut off: intact, no path to a source",
+        "broken": "Broken: damaged or what-if",
+        "buildings": "Building without service",
+        "damagedBuildings": "Damaged building without service (rim)",
+        "source": "Source node"
+      },
+      "tip": {
+        "segment": "Segment",
+        "node": "Node",
+        "length": "{value} m long",
+        "source": "Service source",
+        "break": "Click to break it",
+        "restore": "Click to restore it",
+        "mark": "Click to mark it as a source",
+        "unmark": "Click to unmark this source"
+      },
+      "card": {
+        "title": "Services",
+        "lost": "No {network} service",
+        "node": "Linked node",
+        "cause": "Broken segment",
+        "causeNode": "Broken node",
+        "show": "Show the cause on the map",
+        "noCause": "This part of the network has no source feeding it."
+      }
+    },
+    "draw": {
+      "toolbar": "Line drawing",
+      "layer": "Line being drawn",
+      "stepStart": "Click the start point",
+      "stepEnd": "Click the end point",
+      "stepMore": "Click to add a bend · double-click or Enter to finish",
+      "stepAdjust": "Adjust or save",
+      "total": "Length {length}",
+      "undo": "Undo",
+      "undoHint": "Remove the last point (Backspace or right-click)",
+      "cancelHint": "Cancel drawing (Esc)",
+      "finish": "Finish",
+      "finishHint": "Finish the line (Enter or double-click)",
+      "save": "Save",
+      "startShort": "A",
+      "endShort": "B",
+      "startLabel": "Start point: drag it or use the arrow keys to move it, Delete removes it",
+      "endLabel": "End point: drag it or use the arrow keys to move it, Delete removes it",
+      "vertexLabel": "Point {number}: drag it or use the arrow keys to move it, Delete removes it",
+      "snapEnd": "Road end",
+      "snapJunction": "Intersection"
     }
   },
   "damage": {
@@ -409,6 +509,7 @@
       "TOWER": "Tower",
       "GENERATOR": "Generator",
       "METER": "Meter",
+      "EXCHANGE": "Telephone exchange",
       "CREATE": "Created",
       "UPDATE": "Updated",
       "DELETE": "Deleted",
@@ -434,7 +535,9 @@
       "start": "Click the map to choose the start point",
       "end": "Click the map to choose the end point",
       "point": "Click the map to choose the location",
-      "cancel": "Cancel picking"
+      "cancel": "Cancel picking",
+      "adjust": "Drag the points on the map to adjust, add bends, or save",
+      "cancelDrawing": "Cancel drawing"
     },
     "geometry": {
       "longitude": "Longitude",
@@ -444,7 +547,10 @@
       "startLongitude": "Start longitude",
       "startLatitude": "Start latitude",
       "endLongitude": "End longitude",
-      "endLatitude": "End latitude"
+      "endLatitude": "End latitude",
+      "pointLongitude": "Point {number} longitude",
+      "pointLatitude": "Point {number} latitude",
+      "removePoint": "Remove point {number}"
     },
     "field": {
       "buildingNameAr": "Building name (Arabic)",
@@ -506,9 +612,11 @@
     },
     "form": {
       "choose": "Choose…",
+      "searchOptions": "Search options",
+      "noResults": "No results",
       "required": "(required)",
       "location": "Location on the map",
-      "locationHelpLine": "Choose the start and end points on the map.",
+      "locationHelpLine": "Draw the line on the map (start, any bends, end) or type the coordinates.",
       "locationHelpPoint": "Choose the location on the map; the coordinates fill in automatically.",
       "pickOnMap": "Pick the location on the map",
       "saveChanges": "Save changes",
@@ -521,7 +629,28 @@
         "cost": "Cost",
         "details": "Specifications",
         "sources": "Sources"
-      }
+      },
+      "drawOnMap": "Draw on the map"
+    },
+    "date": {
+      "placeholder": "Choose a date",
+      "openCalendar": "Open calendar",
+      "calendar": "Calendar",
+      "clear": "Clear",
+      "clearDate": "Clear date",
+      "today": "Today",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "previousYear": "Previous year",
+      "nextYear": "Next year",
+      "previousYears": "Earlier years",
+      "nextYears": "Later years",
+      "chooseMonthYear": "Choose month and year",
+      "chooseYear": "Choose a year",
+      "format": "e.g. {example}",
+      "invalid": "Enter the date as {pattern}, for example {example}.",
+      "tooLate": "Choose a date on or before {date}.",
+      "tooEarly": "Choose a date on or after {date}."
     },
     "table": {
       "caption": "{section} register",
@@ -687,7 +816,8 @@
       "building": "Unnamed building",
       "roadOfClass": "Unnamed road ({class})",
       "road": "Unnamed road"
-    }
+    },
+    "mapFrameDraw": "Aleppo 3D map: draw the line"
   },
   "osm": {
     "name": {
@@ -1397,7 +1527,21 @@
     "passwordUpdate": {
       "title": "Update your password",
       "intro": "{name}, the password policy now needs at least 12 characters. Choose a new password to continue.",
-      "submit": "Update password and continue"
+      "submit": "Update password and continue",
+      "rulesLabel": "Your new password",
+      "ruleLength": "At least {min} characters",
+      "ruleCommon": "Not a common password",
+      "ruleName": "Doesn’t contain your name or e-mail",
+      "ruleDifferent": "Different from your current password",
+      "met": "done",
+      "notMet": "not yet",
+      "strength": "Strength: {level}",
+      "weak": "Weak",
+      "fair": "Fair",
+      "strong": "Strong",
+      "match": "Passwords match",
+      "mismatch": "Passwords don’t match",
+      "incomplete": "Complete every requirement above to continue."
     },
     "users": {
       "description": "Accounts, their role and the neighbourhoods they work in.",
@@ -1709,6 +1853,34 @@
       "networksTitle": "Utility networks",
       "exportNetworks": "Download networks (GeoJSON)",
       "includePending": "Show pending assessments"
+    },
+    "ai": {
+      "title": "AI suggestion",
+      "note": "Suggested by the damage classifier from {count} photos. It is advice only: the engineer's assessment is what you approve.",
+      "confidence": "Confidence {value}",
+      "model": "Model {version}",
+      "overridden": "Engineer overrode a confident AI suggestion",
+      "agreed": "Engineer agrees with the AI",
+      "heatmap": "Show heatmap",
+      "noModel": "No AI suggestion: the damage model was not available for these photos.",
+      "photoResult": "{label}, {value}",
+      "photoAlt": "Photo {index}",
+      "heatmapAlt": "Heatmap of photo {index}",
+      "open": "Open photo {index}",
+      "captured": "Recorded on site at {latitude}, {longitude} (within {accuracy} m)",
+      "capturedNoAccuracy": "Recorded on site at {latitude}, {longitude}",
+      "class": {
+        "intact": "Intact",
+        "partial": "Partial damage",
+        "severe": "Severe damage"
+      },
+      "severe": "Severe",
+      "notSevere": "Not severe",
+      "severeProbability": "Severe probability {value}",
+      "mostLikely": "Most likely: {label} ({value})",
+      "probabilities": "Class probabilities",
+      "confident": "Confident",
+      "needsJudgement": "Needs engineer judgement"
     }
   },
   "priority": {
@@ -1853,6 +2025,130 @@
     "report": {
       "title": "Priority ranking (CSV)",
       "help": "Every scored building in your neighbourhoods, with each criterion's value and contribution."
+    }
+  },
+  "embed": {
+    "connecting": "Connecting to the field app…",
+    "outsideApp": "This map opens inside the field app.",
+    "failed": "The map could not sign in. Go back and try again."
+  },
+  "estimate": {
+    "title": "Estimated repair cost",
+    "note": "Estimate only – confirmed by the cost estimator.",
+    "point": "Most likely {value}",
+    "official": "Official repair cost",
+    "noOfficial": "Not set yet",
+    "use": "Use estimate",
+    "useHelp": "Fills the official cost with the most likely value. Nothing is saved until you save the record; the change log records who set it.",
+    "used": "The estimate is filled in. Check it, then save.",
+    "openToUse": "Opens the building record with the estimate filled in.",
+    "none": "No estimate yet. It is calculated when a field engineer submits a damage assessment.",
+    "missingArea": "No estimate: the building has no footprint to measure.",
+    "missingDamage": "No estimate: the assessment has no damage level.",
+    "placeholder": "Placeholder unit costs",
+    "how": "How it was calculated",
+    "formula": "Area × floors × damage ratio × unit cost × usage factor × heritage factor",
+    "assumed": "Assumed",
+    "area": "Footprint area",
+    "sqm": "{value} m²",
+    "floors": "Floors",
+    "damageRatio": "Damage ratio",
+    "damageRatioValue": "{ratio} (range {low}–{high})",
+    "unitCost": "Unit cost",
+    "perSqm": "{value} per m²",
+    "usage": "Usage factor ({use})",
+    "heritage": "Heritage factor",
+    "normal": "Heritage factor (not protected)",
+    "from": "From the assessment by {name}, {date}",
+    "error": "The estimate could not be loaded.",
+    "settings": {
+      "title": "Repair cost estimate",
+      "description": "The unit cost and factors the automatic estimate uses. Estimates are advice: the official cost is set by the cost estimator.",
+      "placeholderBadge": "Placeholder values",
+      "placeholderNote": "These values were seeded as placeholders. Replace them with current local rates before relying on the estimates.",
+      "currency": "Currency",
+      "currencyHelp": "The currency of the unit cost and of every new estimate.",
+      "unitCost": "Unit cost per m²",
+      "unitCostHelp": "The cost of rebuilding one square metre of floor area, before factors.",
+      "usage": "Usage factors",
+      "usageHelp": "Multiplies the cost for each building use. 1 means no change.",
+      "heritage": "Protected heritage buildings",
+      "normal": "Other buildings",
+      "heritageHelp": "Multiplies the cost by whether the building is heritage protected.",
+      "save": "Save estimate settings",
+      "saved": "Estimate settings saved (version {version}). New estimates use them; earlier estimates keep their version.",
+      "range": "Enter a number from {min} to {max}.",
+      "changed": "Version {version} · changed by {name}, {date}",
+      "seeded": "Version {version} · seeded with the system",
+      "undo": "Undo changes",
+      "fixErrors": "Fix the highlighted values first."
+    },
+    "log": {
+      "config": "Cost estimate settings"
+    }
+  },
+  "outage": {
+    "kpi": {
+      "label": "Buildings without service",
+      "notCovered": "{count} more with no source in the data",
+      "note": "Now · simulated networks",
+      "noteReal": "Now, all networks"
+    },
+    "services": {
+      "title": "Services",
+      "loading": "Checking the networks…",
+      "error": "The service status could not be loaded.",
+      "none": "No network data covers this building.",
+      "showOnMap": "Show on map",
+      "simulated": "Simulated network data.",
+      "cause": "Cause: segment {id}",
+      "notCovered": "This building is near a part of the network that no source reaches in the data.",
+      "node": "Node {id} · {distance} m"
+    },
+    "status": {
+      "available": "Available",
+      "cutOff": "No service",
+      "notCovered": "No source in the data",
+      "notLinked": "Not linked"
+    },
+    "type": {
+      "WATER": "Water",
+      "WASTEWATER": "Wastewater",
+      "STORMWATER": "Stormwater",
+      "ELECTRICITY": "Electricity",
+      "TELECOMMUNICATIONS": "Telecom"
+    }
+  },
+  "aiGate": {
+    "title": "AI photo checks",
+    "description": "Assessment photos that don't show a building are refused on upload, before they are stored or analysed. The engineer is asked to retake them.",
+    "on": "Checking photos",
+    "off": "Not checking",
+    "offTitle": "The building check is not running",
+    "offBody": "Its model files are missing or could not be loaded, so photos are accepted without the check. See backend/models/building_gate/README.md.",
+    "changed": "Changed by {name}, {date}",
+    "defaultInUse": "Default threshold",
+    "threshold": "Threshold",
+    "thresholdHelp": "How sure the check must be that a photo shows a building, from 0 to 1. Lower refuses fewer photos. Measured default: {value}.",
+    "range": "Enter a number from {min} to {max}.",
+    "save": "Save threshold",
+    "saved": "Threshold saved ({value}). It applies to the next upload.",
+    "model": "Model {version} · {building} building descriptions, {other} other descriptions",
+    "logTitle": "Refused uploads",
+    "logHelp": "Who uploaded a photo the check refused, when, and its score. The photos themselves are not kept.",
+    "emptyTitle": "No photos refused yet",
+    "emptyBody": "Refused uploads appear here.",
+    "when": "Date",
+    "user": "User",
+    "score": "Score / threshold",
+    "reason": "Why",
+    "unknownUser": "Unknown user",
+    "closest": "Closest description:",
+    "reasons": {
+      "clip": "Doesn't look like a building",
+      "too_small": "Photo too small",
+      "blank": "Blank photo",
+      "too_dark": "Too dark to see"
     }
   }
 }

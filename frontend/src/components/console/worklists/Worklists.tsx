@@ -13,7 +13,9 @@ import { recordTitle, type Building } from '../buildings/fields';
 import { Banner, DamageChip, Empty, Icon, IconButton, Skeleton, button, cx, ui } from '../ui';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
-import { formatCurrency, formatDate, formatNumber } from '@/i18n/format';
+import { formatDate, formatNumber } from '@/i18n/format';
+import { Money } from '../Money';
+import EstimateSettings from '../estimate/EstimateSettings';
 
 type Cost = { currency: string; total: number; buildings: number };
 type Result = { data: Building[]; meta: { total: number; pages: number }; costs?: Cost[]; counts?: { protected: number; missing: number } };
@@ -25,7 +27,7 @@ function useWide() {
 }
 
 function Worklist({ props, kind }: { props: PageProps; kind: 'costs' | 'heritage' }) {
-  const { request, can, notify, assess, download } = props;
+  const { request, can, notify, assess, download, openMap } = props;
   const { t, language } = useI18n();
   const wide = useWide();
   const [filter, setFilter] = useState<'protected' | 'missing'>('protected');
@@ -59,7 +61,7 @@ function Worklist({ props, kind }: { props: PageProps; kind: 'costs' | 'heritage
       <dl className={styles.kpis}>
         {kind === 'costs' ? <>
           <div className={styles.kpi}><dt>{t('access.costs.missing')}</dt><dd>{result ? <bdi className={styles.kpiValue}>{n(result.meta.total)}</bdi> : <Skeleton width={56} height={24} />}</dd><dd className={styles.kpiNote}>{t('access.costs.missingNote')}</dd></div>
-          {(result?.costs ?? []).slice(0, 3).map((cost) => <div key={cost.currency} className={styles.kpi}><dt>{t('access.costs.total', { currency: cost.currency })}</dt><dd><bdi className={styles.kpiValue} dir="ltr">{formatCurrency(cost.total, cost.currency)}</bdi></dd><dd className={styles.kpiNote}>{t('access.costs.buildings', { count: cost.buildings })}</dd></div>)}
+          {(result?.costs ?? []).slice(0, 3).map((cost) => <div key={cost.currency} className={styles.kpi}><dt>{t('access.costs.total', { currency: cost.currency })}</dt><dd><Money className={styles.kpiValue} amount={cost.total} currency={cost.currency} compact /></dd><dd className={styles.kpiNote}>{t('access.costs.buildings', { count: cost.buildings })}</dd></div>)}
         </> : <>
           <div className={styles.kpi}><dt>{t('access.heritage.protected')}</dt><dd>{result?.counts ? <bdi className={styles.kpiValue}>{n(result.counts.protected)}</bdi> : <Skeleton width={56} height={24} />}</dd><dd className={styles.kpiNote}>{t('access.heritage.protectedNote')}</dd></div>
           <div className={styles.kpi}><dt>{t('access.heritage.missing')}</dt><dd>{result?.counts ? <bdi className={styles.kpiValue}>{n(result.counts.missing)}</bdi> : <Skeleton width={56} height={24} />}</dd><dd className={styles.kpiNote}>{t('access.heritage.missingNote')}</dd></div>
@@ -103,8 +105,10 @@ function Worklist({ props, kind }: { props: PageProps; kind: 'costs' | 'heritage
           </div>
         </footer>
       </section>
+      {/* Cost estimators set the estimate's unit cost and factors here; administrators also have them in Settings. */}
+      {kind === 'costs' && can('costs.edit') && !can('settings.manage') && <EstimateSettings request={request} notify={notify} />}
     </div>
-    {open && <BuildingPanel key={open.id} building={open} request={request} can={can} docked={wide} startInEdit onAssess={assess}
+    {open && <BuildingPanel onShowOnMap={(record) => openMap(String(record.externalId || '') || undefined)} key={open.id} building={open} request={request} can={can} docked={wide} startInEdit onAssess={assess}
       onClose={() => setOpen(null)} onSaved={(_, message) => { notify(message); setOpen(null); load(); }} onRemoved={(_, message) => { notify(message); setOpen(null); load(); }} />}
   </div>;
 }

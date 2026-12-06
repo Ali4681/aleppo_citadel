@@ -8,6 +8,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../register/register.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Empty, Icon, IconButton, Kbd, Skeleton, button, cx, ui, type Tone } from '../ui';
+import { Select } from '../Select';
+import { DatePicker } from '../DatePicker';
 import { useStoredState } from '../storage';
 import { FIELDS } from '../../admin/model';
 import { fieldLabel as buildingFieldLabel } from '../buildings/fields';
@@ -28,6 +30,7 @@ const TYPES: { id: string; label: MessageKey; kind?: EditableKind }[] = [
   { id: 'building', label: 'admin.section.buildings', kind: 'buildings' }, { id: 'road', label: 'admin.section.roads', kind: 'roads' }, { id: 'network', label: 'admin.section.networks', kind: 'networks' },
   { id: 'networkNode', label: 'admin.section.network-nodes', kind: 'network-nodes' }, { id: 'networkSegment', label: 'admin.section.network-segments', kind: 'network-segments' },
   { id: 'priority_config', label: 'priority.log.config' }, { id: 'priority_evaluation', label: 'priority.log.evaluation' },
+  { id: 'cost_estimate_config', label: 'estimate.log.config' },
 ];
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'SUBMIT', 'APPROVE', 'REJECT'] as const;
 const SKIP = new Set(['updatedAt', 'createdAt', 'geometry', 'minLongitude', 'maxLongitude', 'minLatitude', 'maxLatitude', 'id']);
@@ -135,13 +138,13 @@ export default function ChangeLogPage({ request, can }: PageProps) {
       </div>
       <div id="audit-filters" className={styles.filters} hidden={!filtersOpen} role="group" aria-label={t('admin.filters.label')}>
         <div className={ui.field}><label htmlFor="audit-type">{t('console.audit.type')}</label>
-          <select id="audit-type" className={ui.input} value={query.entityType} onChange={(event) => setQuery({ entityType: event.target.value })}><option value="">{t('console.audit.allTypes')}</option>{TYPES.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}</select>
+          <Select id="audit-type" value={query.entityType} onChange={(event) => setQuery({ entityType: event.target.value })} options={[{ value: '', label: t('console.audit.allTypes') }, ...TYPES.map((item) => ({ value: item.id, label: t(item.label) }))]} />
         </div>
         <div className={ui.field}><label htmlFor="audit-action">{t('admin.audit.action')}</label>
-          <select id="audit-action" className={ui.input} value={query.action} onChange={(event) => setQuery({ action: event.target.value })}><option value="">{t('console.audit.allActions')}</option>{ACTIONS.map((action) => <option key={action} value={action}>{dataLabel('admin.enum', action)}</option>)}</select>
+          <Select id="audit-action" value={query.action} onChange={(event) => setQuery({ action: event.target.value })} options={[{ value: '', label: t('console.audit.allActions') }, ...ACTIONS.map((action) => ({ value: action, label: dataLabel('admin.enum', action) }))]} />
         </div>
-        <div className={ui.field}><label htmlFor="audit-from">{t('console.audit.from')}</label><input id="audit-from" className={ui.input} type="date" dir="ltr" value={query.from} max={query.to || undefined} onChange={(event) => setQuery({ from: event.target.value })} /></div>
-        <div className={ui.field}><label htmlFor="audit-to">{t('console.audit.to')}</label><input id="audit-to" className={ui.input} type="date" dir="ltr" value={query.to} min={query.from || undefined} onChange={(event) => setQuery({ to: event.target.value })} /></div>
+        <div className={ui.field}><label htmlFor="audit-from">{t('console.audit.from')}</label><DatePicker id="audit-from" value={query.from} max={query.to || undefined} onChange={(event) => setQuery({ from: event.target.value })} /></div>
+        <div className={ui.field}><label htmlFor="audit-to">{t('console.audit.to')}</label><DatePicker id="audit-to" value={query.to} min={query.from || undefined} onChange={(event) => setQuery({ to: event.target.value })} /></div>
         {active > 0 && <button type="button" className={button('ghost', 'sm')} onClick={() => setQuery({ entityType: '', action: '', from: '', to: '' })}>{t('admin.filters.clearAll')}</button>}
       </div>
 

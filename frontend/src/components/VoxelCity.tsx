@@ -15,6 +15,8 @@ import {t as translateNow,type MessageKey,type MessageParams} from '@/i18n/trans
 import {formatNumber,isolate} from '@/i18n/format';
 import {SKY,VOXEL,VOXEL_SCENE} from '@/lib/map/scene-palette';
 import {getTheme,subscribeTheme} from '@/theme/theme';
+import {utm37ToWgs84,wgs84ToUtm37} from '@/lib/map/utm37';
+import type {DrawState,LonLat,RoadDraw} from '@/lib/map/road-draw';
 
 /** Status and data errors are kept as message keys, so they re-render when the language changes. */
 type Notice={key:MessageKey;params?:MessageParams};
@@ -33,27 +35,50 @@ type Manifest = {
 };
 type Landmark = {position: [number, number, number]; properties: Record<string, string>};
 type Layer = 'buildings' | 'roads' | 'green' | 'landmarks' | 'ground' | 'citadel' | 'mosque';
-function utm37ToWgs84(easting:number,northing:number):[number,number] {
-  const a=6378137,f=1/298.257223563,e2=f*(2-f),ep2=e2/(1-e2),k0=.9996,x=easting-500000,m=northing/k0;
-  const mu=m/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
-  const phi1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
-  const sin=Math.sin(phi1),cos=Math.cos(phi1),tan=Math.tan(phi1),n1=a/Math.sqrt(1-e2*sin*sin),t1=tan*tan,c1=ep2*cos*cos,r1=a*(1-e2)/(1-e2*sin*sin)**1.5,d=x/(n1*k0);
-  const lat=phi1-(n1*tan/r1)*(d*d/2-(5+3*t1+10*c1-4*c1*c1-9*ep2)*d**4/24+(61+90*t1+298*c1+45*t1*t1-252*ep2-3*c1*c1)*d**6/720);
-  const lon=(d-(1+2*t1+c1)*d**3/6+(5-2*c1+28*t1-3*c1*c1+8*ep2+24*t1*t1)*d**5/120)/cos+39*Math.PI/180;
-  return [lon*180/Math.PI,lat*180/Math.PI];
-}
+
+/**
+ * Set only by the field app's embedded map (/embed/map): phone-sized defaults (5 m model, light citadel scan, no
+ * shadows, pixel ratio at most 1.5, paused while hidden), tap-to-select handed to the app, and focus by building ID.
+ * Without it the component behaves exactly as on the dashboard.
+ */
+export type EmbedHooks={
+  /** A building was tapped (city asset ID when the API sent its record, and its external ID); true when the app handles it. */
+  onSelect:(building:{id:string|null;externalId:string|null})=>boolean;
+  onError:(message:string)=>void;
+  onLoaded:()=>void;
+  /** Receives the focus function once the map is mounted (null on unmount). */
+  register:(api:{focusBuilding:(ids:{id:string;externalId?:string|null})=>void}|null)=>void;
+  /** The engineer's area as a longitude/latitude box [west, south, east, north], to open the map on it. */
+  area?:[number,number,number,number]|null;
+};
 
 /** The 3D city with the Graphite & Olive map chrome (DESIGN.md §12). */
-export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local_scan'}) {
+export default function VoxelCity({citadelSource,embed}:{citadelSource:'legacy'|'local_scan';embed?:EmbedHooks}) {
   const localScan=citadelSource==='local_scan';
+  const embedded=Boolean(embed);
+  const embedRef=useRef(embed);
+  useEffect(()=>{embedRef.current=embed;},[embed]);
   const {language,dir,t}=useI18n();
   useDocumentTitle('meta.mapTitle');
   const n=(value:number|string,digits=2)=>formatNumber(value,{maximumFractionDigits:digits},language);
   const host = useRef<HTMLDivElement>(null);
   const locationPickMode = useRef(false);
+  // Line drawing for the console's create form (road-draw.ts). The form may ask before the scene exists, so its latest
+  // request waits here and is applied when the drawing layer mounts.
+  const drawRequest=useRef<{enabled:boolean;points:LonLat[];width:number}>({enabled:false,points:[],width:0});
+  const drawApi=useRef<RoadDraw|null>(null);
+  const [drawState,setDrawState]=useState<DrawState|null>(null);
   useEffect(() => {
+    const points=(value:unknown):LonLat[]=>Array.isArray(value)?value.filter((p):p is LonLat=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n))).map(p=>[p[0],p[1]]):[];
     const receiveMode = (event: MessageEvent) => {
-      if (event.origin === window.location.origin && event.source === window.parent && event.data?.type === 'ALEPPO_MAP_PICK_MODE') locationPickMode.current = event.data.enabled === true;
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
+      const data=event.data;
+      if (data?.type === 'ALEPPO_MAP_PICK_MODE') locationPickMode.current = data.enabled === true;
+      else if (data?.type === 'ALEPPO_MAP_DRAW') {
+        drawRequest.current={enabled:data.enabled===true,points:points(data.points),width:Number(data.width)||0};
+        drawApi.current?.setActive(drawRequest.current.enabled,drawRequest.current.points);drawApi.current?.setWidth(drawRequest.current.width);
+      } else if (data?.type === 'ALEPPO_MAP_DRAW_SET') { drawRequest.current.points=points(data.points); drawApi.current?.setPoints(drawRequest.current.points); }
+      else if (data?.type === 'ALEPPO_MAP_DRAW_WIDTH') { drawRequest.current.width=Number(data.width)||0; drawApi.current?.setWidth(drawRequest.current.width); }
     };
     window.addEventListener('message', receiveMode);
     if (window.parent !== window) window.parent.postMessage({ type: 'ALEPPO_MAP_READY' }, window.location.origin);
@@ -64,7 +89,7 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
   const invalidate=useRef<()=>void>(()=>{});
   const replacementMaterial=useRef<{visible:boolean}|undefined>(undefined);
   const updateCitadelLandmarks=useRef<(enabled:boolean)=>void>(()=>{});
-  const [preset, setPreset] = useState('2');
+  const [preset, setPreset] = useState(embedded?'5':'2');
   const [manifest, setManifest] = useState<Manifest>();
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
   const [status, setStatus] = useState<Notice|null>({key:'scene.status.preparing'});
@@ -74,8 +99,9 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
   const [citadel, setCitadel] = useState<CitadelMetadata>();
   const [citadelError,setCitadelError] = useState('');
   const [citadelSelected,setCitadelSelected] = useState(false);
-  const [citadelVariant,setCitadelVariant]=useState<CitadelVariant>(localScan?'scan-full':'enhanced');
-  const citadelVariantRef=useRef<CitadelVariant>(localScan?'scan-full':'enhanced');
+  const initialCitadel:CitadelVariant=localScan?(embedded?'scan-overview':'scan-full'):'enhanced';
+  const [citadelVariant,setCitadelVariant]=useState<CitadelVariant>(initialCitadel);
+  const citadelVariantRef=useRef<CitadelVariant>(initialCitadel);
   const [citadelBusy,setCitadelBusy]=useState(false);
   const switchCitadel=useRef<(variant:CitadelVariant)=>Promise<void>>(async()=>{});
   const [clearance,setClearance]=useState(localScan?0:50);
@@ -117,11 +143,15 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
     setError(''); setManifest(undefined); setLandmarks([]); setStatus({key:'scene.status.reading'});
     setCitadel(undefined);setCitadelError('');setCitadelSelected(false);
     setCitadelBusy(false);switchCitadel.current=async()=>{};
-    if(localScan&&!citadelVariantRef.current.startsWith('scan-'))citadelVariantRef.current='scan-full';
+    if(localScan&&!citadelVariantRef.current.startsWith('scan-'))citadelVariantRef.current=embedded?'scan-overview':'scan-full';
     if(!localScan&&citadelVariantRef.current.startsWith('scan-'))citadelVariantRef.current='enhanced';
     setMosque(undefined);setMosqueError('');
     setMoving(false);
-    setDataError(null);cutaway.current=false;shadowsEnabled.current=true;
+    setDataError(null);cutaway.current=false;shadowsEnabled.current=!embedded;
+    // Embedded: a building to focus that arrives before the names and footprints are mounted waits here.
+    type FocusTarget={id:string;externalId?:string|null};
+    let pendingFocus:FocusTarget|undefined;let focusBuilding=(target:FocusTarget)=>{pendingFocus=target;};
+    embedRef.current?.register({focusBuilding:target=>focusBuilding(target)});
     const base = `/aleppo-model-${preset}m`;
     async function fetchFile(file: string) {
       const response = await fetch(`${base}/${file}`, {signal});
@@ -140,12 +170,12 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
       try{const r=await fetch('/map-overlays/manifest.json',{signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);reference=await r.json() as ReferenceManifest;}
       catch(reason){if(signal.aborted)return;setDataError({key:'scene.error.overlays',params:{detail:String(reason)}});}
       if(signal.aborted)return;
-      const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-      renderer.setPixelRatio(localScan?Math.min(Math.max(window.devicePixelRatio,1.5),2):Math.min(window.devicePixelRatio,1.5));
+      const renderer = new THREE.WebGLRenderer({antialias:!embedded, powerPreference:'high-performance'});
+      renderer.setPixelRatio(embedded?Math.min(window.devicePixelRatio,1.5):localScan?Math.min(Math.max(window.devicePixelRatio,1.5),2):Math.min(window.devicePixelRatio,1.5));
       const sky=SKY;const paintSky=()=>{renderer.setClearColor(sky[getTheme()]);dirty=true;};renderer.setClearColor(sky[getTheme()]);const stopSky=subscribeTheme(paintSky);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-      renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      renderer.shadowMap.enabled=!embedded; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
       target!.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(45, 1, 1, 30000);
@@ -230,7 +260,13 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
       const interrupt=()=>{flight.cancel();interactionUntil=performance.now()+250;};
       const changed=()=>{interactionUntil=performance.now()+180;};
       controls.addEventListener('start',interrupt);controls.addEventListener('change',changed);
-      const keyNavigation=(event:KeyboardEvent)=>{if(event.key==='Escape')flight.cancel();if(event.target===renderer.domElement){if(['+','='].includes(event.key)){event.preventDefault();navigation.current.zoom(.72);}if(event.key==='-'){event.preventDefault();navigation.current.zoom(1.38);}}};
+      const keyNavigation=(event:KeyboardEvent)=>{
+        if(draw?.active&&!(event.target instanceof HTMLElement&&event.target.closest('input,textarea,select,[contenteditable]'))){
+          if(event.key==='Escape'){event.preventDefault();window.parent.postMessage({type:'ALEPPO_MAP_DRAW_COMMAND',command:'cancel'},window.location.origin);return;}
+          if(event.key==='Backspace'){event.preventDefault();draw.undo();return;}
+          if(event.key==='Enter'&&!(event.target instanceof HTMLElement&&event.target.closest('button,a'))){event.preventDefault();draw.finish();return;}
+        }
+        if(event.key==='Escape')flight.cancel();if(event.target===renderer.domElement){if(['+','='].includes(event.key)){event.preventDefault();navigation.current.zoom(.72);}if(event.key==='-'){event.preventDefault();navigation.current.zoom(1.38);}}};
       document.addEventListener('keydown',keyNavigation);
       const observer = new ResizeObserver(() => {
         const width=target!.clientWidth, height=target!.clientHeight;
@@ -241,19 +277,39 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
         renderer.setSize(width,height); camera.aspect=aspect; camera.updateProjectionMatrix();
         requestDraw();
       }); observer.observe(target!);
-      const lost = (event: Event) => { event.preventDefault(); setError('Graphics context lost. Reload or select the 5 m model.'); };
+      const lost = (event: Event) => { event.preventDefault(); setError('Graphics context lost. Reload or select the 5 m model.'); embedRef.current?.onError('webgl-context-lost'); };
       renderer.domElement.addEventListener('webglcontextlost',lost);
       const geometries: InstanceType<typeof THREE.BufferGeometry>[] = [];
       let disposeAsset=()=>{};
       let disposeSurfaceMask=()=>{};
       let disposeMosque=()=>{};
       let referenceTools:Awaited<ReturnType<typeof import('@/lib/map/reference-tools').mountReferenceTools>>|undefined;
+      let draw:RoadDraw|undefined;
+      // A road saved in the console (any tab) appears on this map at once (CreateRecordSheet posts it).
+      const roadChannel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('aleppo-map');
+      if(roadChannel)roadChannel.onmessage=(event:MessageEvent)=>{if(event.data?.type==='road-created'&&event.data.feature?.geometry){referenceTools?.addRoad(event.data.feature);draw?.refreshSnap();}};
       const pointerStart={x:0,y:0};
       const down=(event:PointerEvent)=>{pointerStart.x=event.clientX;pointerStart.y=event.clientY;renderer.domElement.focus({preventScroll:true});};
+      // Embedded (touch): a finger moves more than a mouse, and a double tap must not first fire the single tap, so
+      // a tap waits briefly for a second one before it selects.
+      let tapTimer=0,lastTap={at:0,x:0,y:0};
       const pick=(event:PointerEvent)=>{
-        if(Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y)>5) return;
+        if(Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y)>(embedded?10:5)) return;
+        // Drawing a line: a click places a point, a short right-click takes the last one back.
+        if(draw?.active){if(event.button===2)draw.undo();else if(event.button===0)draw.click(event.clientX,event.clientY);return;}
+        if(embedded){
+          if(!event.isPrimary)return;
+          const now=performance.now();
+          if(now-lastTap.at<300&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<30){window.clearTimeout(tapTimer);lastTap={at:0,x:0,y:0};approach(event);return;}
+          lastTap={at:now,x:event.clientX,y:event.clientY};
+          const {clientX,clientY}=event;window.clearTimeout(tapTimer);tapTimer=window.setTimeout(()=>selectAt(clientX,clientY),300);
+          return;
+        }
+        selectAt(event.clientX,event.clientY);
+      };
+      const selectAt=(clientX:number,clientY:number)=>{
         const rect=renderer.domElement.getBoundingClientRect();
-        const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);
+        const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),camera);
         if(window.parent!==window&&locationPickMode.current){
           const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
           if(point&&Math.abs(point.x)<span*.7&&Math.abs(point.z)<span*.7){const [longitude,latitude]=utm37ToWgs84(model.origin[0]+point.x,model.origin[1]-point.z);window.parent.postMessage({type:'ALEPPO_MAP_LOCATION_PICKED',longitude,latitude},window.location.origin);}
@@ -263,21 +319,29 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
         referenceTools?.handlePick(ray);
       };
       renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointerup',pick);
+      const hover=(event:PointerEvent)=>{if(draw?.active&&event.pointerType!=='touch')draw.hover(event.clientX,event.clientY);};
+      const leave=()=>draw?.leave();
+      const menu=(event:MouseEvent)=>{if(draw?.active)event.preventDefault();};
+      renderer.domElement.addEventListener('pointermove',hover);renderer.domElement.addEventListener('pointerleave',leave);renderer.domElement.addEventListener('contextmenu',menu);
       const approach=(event:MouseEvent)=>{
+        if(draw?.active){draw.finish();return;}
         const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);
         const hit=ray.intersectObjects([layerGroups.buildings,layerGroups.citadel,layerGroups.mosque,layerGroups.ground].filter(g=>g.visible),true)[0];
         if(hit){const offset=camera.position.clone().sub(controls.target);offset.setLength(THREE.MathUtils.clamp(offset.length()*.4,35,180));flight.to(hit.point.clone().add(offset),hit.point,900);}
       };
-      renderer.domElement.addEventListener('dblclick',approach);
+      if(!embedded)renderer.domElement.addEventListener('dblclick',approach);
+      // Embedded: stop drawing while the app is in the background or the page is hidden.
+      const visibility=()=>{cancelAnimationFrame(frame);if(document.visibilityState==='visible'){requestDraw();animate();}};
       cleanup = () => {
         cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
         document.removeEventListener('fullscreenchange',requestDraw);
         cleanupCanvasLanguage();stopSky();
         flight.cancel();navigation.current={zoom:()=>{},north:()=>{},top:()=>{}};
         document.removeEventListener('keydown',keyNavigation);renderer.domElement.removeEventListener('dblclick',approach);
+        window.clearTimeout(tapTimer);document.removeEventListener('visibilitychange',visibility);focusBuilding=()=>{};
         controls.removeEventListener('start',interrupt);controls.removeEventListener('change',changed);
-        referenceTools?.dispose();
+        referenceTools?.dispose();draw?.dispose();drawApi.current=null;roadChannel?.close();setDrawState(null);
         controls.removeEventListener('change',requestDraw);invalidate.current=()=>{};
         replacementMaterial.current=undefined;sun.shadow.dispose();
         updateCitadelLandmarks.current=()=>{};
@@ -285,6 +349,7 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
         disposeAsset();disposeSurfaceMask();citadelFocus.current=()=>{};
         disposeMosque();mosqueFocus.current=()=>{};mosqueOriginal.current=undefined;
         renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointerup',pick);
+        renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('pointerleave',leave);renderer.domElement.removeEventListener('contextmenu',menu);
         renderer.domElement.removeEventListener('webglcontextlost',lost);
         scene.traverse(object => { if ('geometry' in object) (object as InstanceType<typeof THREE.Mesh>).geometry.dispose(); });
         // Includes material instances not yet attached when a fetch fails.
@@ -296,14 +361,37 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
       const animate = () => {
         frame=requestAnimationFrame(animate);const now=performance.now();flight.update(now);controls.update();
         const interacting=flight.active||now<interactionUntil;
-        const pixelRatio=localScan
+        const pixelRatio=embedded?Math.min(window.devicePixelRatio,interacting?1:1.5):localScan
           ?(interacting?Math.min(window.devicePixelRatio,1.5):Math.min(Math.max(window.devicePixelRatio,1.5),2))
           :Math.min(window.devicePixelRatio,interacting?1:1.5);
         if(renderer.getPixelRatio()!==pixelRatio){renderer.setPixelRatio(pixelRatio);requestDraw();}
         if(compass.current)compass.current.style.transform=`rotate(${-controls.getAzimuthalAngle()*180/Math.PI}deg)`;
         // Static views do not continuously redraw the full city or its shadow map.
-        if(dirty){if(!flight.active||now-lastLabelUpdate>65){referenceTools?.update();lastLabelUpdate=now;}renderer.render(scene,camera);dirty=false;}
+        if(dirty){if(!flight.active||now-lastLabelUpdate>65){referenceTools?.update();lastLabelUpdate=now;}renderer.render(scene,camera);draw?.update();dirty=false;}
       }; animate();
+      if(embedded)document.addEventListener('visibilitychange',visibility);
+      // Framed by the console: the line drawing layer, idle until the create form turns it on.
+      if(!embedded&&window.parent!==window){
+        const {mountRoadDraw}=await import('@/lib/map/road-draw');
+        if(signal.aborted)return;
+        const toScene=([longitude,latitude]:LonLat)=>{const [easting,northing]=wgs84ToUtm37(longitude,latitude);return {x:easting-model.origin[0],z:model.origin[1]-northing};};
+        draw=mountRoadDraw({root:target!,canvas:renderer.domElement,camera,controls,toScene,
+          toLonLat:({x,z})=>utm37ToWgs84(model.origin[0]+x,model.origin[1]-z),
+          ground:(clientX,clientY)=>{
+            const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
+            ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),camera);
+            const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+            return point&&Math.abs(point.x)<span*.7&&Math.abs(point.z)<span*.7?{x:point.x,z:point.z}:null;
+          },
+          roads:()=>referenceTools?.roadFeatures()??[],requestDraw,
+          // Kept here too, so a remount (another resolution) redraws the same line.
+          onPoints:points=>{drawRequest.current.points=points;window.parent.postMessage({type:'ALEPPO_MAP_DRAW_POINTS',points},window.location.origin);},
+          onState:next=>setDrawState(old=>old&&old.active===next.active&&old.count===next.count&&old.finished===next.finished&&Math.round(old.length*10)===Math.round(next.length*10)?old:next),
+        });
+        drawApi.current=draw;
+        draw.setWidth(drawRequest.current.width);
+        if(drawRequest.current.enabled)draw.setActive(true,drawRequest.current.points);
+      }
       async function geometry(file: string, expectedVertices?: number) {
         const buffer = await (await fetchFile(file)).arrayBuffer();
         if (signal.aborted) throw new DOMException('Aborted','AbortError');
@@ -348,12 +436,25 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
             setShadows:enabled=>{shadowsEnabled.current=enabled;renderer.shadowMap.enabled=enabled;sun.castShadow=enabled;renderer.shadowMap.needsUpdate=true;requestDraw();},
             solidObjects:()=>[layerGroups.buildings,layerGroups.ground,layerGroups.citadel,layerGroups.mosque].filter(g=>g.visible),
             buildingsVisible:()=>visibleRef.current.buildings,setBuildingsVisible:value=>setVisible(old=>({...old,buildings:value})),
+            // Network X-ray: the buildings fade so the networks under and among them show.
+            setBuildingsFaded:faded=>{buildingMaterial.transparent=faded;buildingMaterial.opacity=faded?.18:1;buildingMaterial.depthWrite=!faded;buildingMaterial.needsUpdate=true;requestDraw();},
             roadsVisible:()=>visibleRef.current.roads,groundVisible:()=>visibleRef.current.ground,greenVisible:()=>visibleRef.current.green,
+            ...(embedded?{pickTolerance:8,onSelect:(building:{id:string|null;externalId:string|null})=>embedRef.current?.onSelect(building)??false}:{}),
           });
           if(signal.aborted){referenceTools.dispose();return;}
+          draw?.refreshSnap();
+          if(embedded){
+            const tools=referenceTools;
+            focusBuilding=target=>{if(!tools.focusBuilding(target.id,target.externalId??''))embedRef.current?.onError('building-not-on-map');};
+            // Open on the engineer's own areas, unless the app asked for one building.
+            if(pendingFocus)focusBuilding(pendingFocus);
+            else{const area=tools.extent(embedRef.current?.area??undefined);if(area)reset(area.center,Math.max(220,area.span*1.25));}
+            pendingFocus=undefined;
+          }
         }catch(reason){if(signal.aborted)return;setDataError({key:'scene.error.names',params:{detail:reason instanceof Error?reason.message:String(reason)}});}
         setStatus(null);requestDraw();
       }
+      embedRef.current?.onLoaded();
       // Separate architectural asset; city remains usable if this optional load fails.
       try {
         const {loadCitadel,disposeCitadel}=await import('@/lib/map/citadel');
@@ -486,14 +587,15 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
     void mount().catch((reason: unknown) => {
       if (signal.aborted) return;
       cleanup(); setStatus(null); setError(reason instanceof Error ? reason.message : String(reason));
+      embedRef.current?.onError(reason instanceof Error ? reason.message : String(reason));
     });
-    return () => { controller.abort(); cleanup(); };
-  }, [preset,localScan]);
+    return () => { controller.abort(); cleanup(); embedRef.current?.register(null); };
+  }, [preset,localScan,embedded]);
 
   const layerLabel:Record<Layer,MessageKey>={buildings:'scene.layer.buildings',roads:'scene.layer.roads',green:'scene.layer.green',landmarks:'scene.layer.landmarks',ground:'scene.layer.ground',citadel:'scene.layer.citadel',mosque:'scene.layer.mosque'};
   const qualityLabel:Record<'overview'|'detail'|'full',MessageKey>={overview:'scene.quality.fast',detail:'scene.quality.detail',full:'scene.quality.full'};
   const citadelSourceLabel:MessageKey=citadel?.source_kind==='local_scan'?'scene.citadel.source.localScan':citadel?.source_kind==='user_import'?'scene.citadel.source.userImport':'scene.citadel.source.reconstruction';
-  return <main className={`${styles.root} map-root-shell`} dir={dir} lang={language} data-camera-flight={moving?'moving':'idle'}>
+  return <main className={`${styles.root} map-root-shell`} dir={dir} lang={language} data-camera-flight={moving?'moving':'idle'} data-embed={embedded?'':undefined}>
     <h1 className={styles.srOnly}>{t('scene.srTitle')}</h1>
     <div ref={host} className={styles.canvas} aria-label={t('scene.canvasLabel')} />
     <details className={styles.panel} data-voxel-model-panel>
@@ -564,6 +666,18 @@ export default function VoxelCity({citadelSource}:{citadelSource:'legacy'|'local
       <button aria-label={t('map.camera.city')} data-tooltip={t('map.camera.city')} onClick={()=>focus.current()}><ViewerIcon name="city"/></button>
     </nav>
     {moving&&<div className={styles.travel} role="status"><i/> {t('map.camera.travelling')}</div>}
+    {drawState?.active&&!(status&&!error)&&<div className={styles.drawBar} role="toolbar" aria-label={t('map.draw.toolbar')} data-road-draw-bar>
+      <p role="status" aria-live="polite">
+        <strong>{t(drawState.count===0?'map.draw.stepStart':drawState.count===1?'map.draw.stepEnd':drawState.finished?'map.draw.stepAdjust':'map.draw.stepMore')}</strong>
+        {drawState.count>1&&<span>{t('map.draw.total',{length:isolate(t('common.unit.metres',{value:n(drawState.length,drawState.length<100?1:0)}))})}</span>}
+      </p>
+      <div className={styles.drawActions}>
+        <button type="button" disabled={!drawState.count} aria-keyshortcuts="Backspace" title={t('map.draw.undoHint')} onClick={()=>drawApi.current?.undo()}><ViewerIcon name="restore"/>{t('map.draw.undo')}</button>
+        <button type="button" aria-keyshortcuts="Escape" title={t('map.draw.cancelHint')} onClick={()=>window.parent.postMessage({type:'ALEPPO_MAP_DRAW_COMMAND',command:'cancel'},window.location.origin)}>{t('common.cancel')}</button>
+        {drawState.count>1&&!drawState.finished&&<button type="button" aria-keyshortcuts="Enter" title={t('map.draw.finishHint')} onClick={()=>drawApi.current?.finish()}>{t('map.draw.finish')}</button>}
+        <button type="button" data-primary disabled={drawState.count<2} onClick={()=>{drawApi.current?.finish();window.parent.postMessage({type:'ALEPPO_MAP_DRAW_COMMAND',command:'save'},window.location.origin);}}>{t('map.draw.save')}</button>
+      </div>
+    </div>}
     {status && !error && <div role="status" className={styles.status}>{t(status.key,status.params)}</div>}
     {error && <div role="alert" data-error-detail={error} className={styles.error}>{localizeError(error,language)}</div>}
     {dataError && <div role="alert" data-error-detail={String(dataError.params?.detail??'')} className={styles.error}>{t(dataError.key,dataError.params)}</div>}

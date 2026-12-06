@@ -27,7 +27,11 @@
 .menuError { position: absolute; inset-block-start: calc(100% + var(--space-2)); inset-inline-end: 0; margin: 0; inline-size: 280px; color: var(--color-danger); font-size: var(--text-12); }
 
 /* ───────── KPI cards: each opens its filtered list ───────── */
-.kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+/* Balanced rows: 7 cards sit in one row; 8 in 4 + 4; 9 (approver with costs) in 5 + 4, every card the same width. */
+.kpis { --kpi-cols: 7; display: grid; grid-template-columns: repeat(var(--kpi-cols), minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.kpis[data-count='8'] { --kpi-cols: 4; }
+.kpis[data-count='9'], .kpis[data-count='10'] { --kpi-cols: 5; }
+.kpis > li { min-inline-size: 0; container-type: inline-size; }
 .kpi {
   display: grid; align-content: start; gap: var(--space-1); inline-size: 100%; block-size: 100%; min-block-size: 116px; padding: var(--space-4); margin: 0;
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight);
@@ -39,8 +43,19 @@ button.kpi:hover { border-color: var(--color-border-strong); background: var(--c
 button.kpi:active { background: var(--color-sunken); }
 button.kpi:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .kpiLabel { color: var(--color-text-muted); font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
-.kpiValue { font: var(--weight-medium) var(--text-24) / var(--leading-24) var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.kpiValue {
+  /* Never wider than the card: the size follows the card's width over the value's length (--len, set inline; ~0.62em a
+     character in the mono face), between 14px and 24px. nowrap + min-inline-size: 0 keep it on one line, shrunk, not clipped. */
+  --kpi-fit: calc((100cqi - 2 * var(--space-4)) / (var(--len, 6) * 0.62));
+  min-inline-size: 0; white-space: nowrap;
+  font: var(--weight-medium) clamp(var(--text-14), var(--kpi-fit), var(--text-24)) / var(--leading-24) var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+}
+.money { unicode-bidi: isolate; white-space: nowrap; }
 .kpiNote { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+/* Buildings without service: the network outage violet (tokens.css --network-no-service), as on the map; never the damage red. */
+.kpi[data-kpi='outage'] .kpiLabel { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kpi[data-kpi='outage'] .kpiLabel::before { content: ''; flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--network-no-service); }
+.kpi[data-kpi='outage'] .kpiValue { color: var(--network-no-service); }
 
 /* ───────── Cards ───────── */
 .rowA { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-5); align-items: stretch; }
@@ -158,12 +173,15 @@ button.barRow:focus-visible { outline: 2px solid var(--color-focus); outline-off
 @keyframes pop { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 
 @container (max-width: 1060px) {
-  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .kpis li:first-child { grid-column: span 2; }
+  .kpis, .kpis[data-count] { --kpi-cols: 4; }
+  .kpis[data-count='7'] li:first-child { grid-column: span 2; }
+  .kpis[data-count='9'] { --kpi-cols: 3; }
+  .kpis[data-count='10'] { --kpi-cols: 5; }
   .rowA, .rowB, .rowC { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 620px) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis, .kpis[data-count] { --kpi-cols: 2; }
+  .kpis[data-count='9'] li:first-child { grid-column: span 2; }
   .breakdown { grid-template-columns: minmax(0, 1fr); }
   .top li { grid-template-columns: 20px minmax(0, 1fr) 112px var(--control-h-xs); }
   .topCost { display: none; }

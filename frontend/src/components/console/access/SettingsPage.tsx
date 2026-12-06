@@ -12,9 +12,12 @@ import register from '../register/register.module.css';
 import styles from './settings.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, IconButton, Skeleton, button, cx, ui } from '../ui';
+import { Select } from '../Select';
 import { ConfirmDialog } from '../../admin/Dialog';
 import PrioritySettings from '../priority/PrioritySettings';
 import PriorityEvaluation from '../priority/PriorityEvaluation';
+import EstimateSettings from '../estimate/EstimateSettings';
+import AiGateSettings from '../ai/AiGateSettings';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatNumber } from '@/i18n/format';
@@ -110,9 +113,8 @@ export default function SettingsPage({ request, notify }: PageProps) {
             <p id="settings-currency-help">{t('access.settings.currencyHelp')}</p>
           </div>
           <div className={styles.control}>
-            <select id="settings-currency" className={cx(ui.input, styles.select)} aria-describedby="settings-currency-help" value={settings.defaultCurrency} disabled={saving === 'defaultCurrency'} onChange={(event) => void saveSetting('defaultCurrency', event.target.value)}>
-              {CURRENCIES.map((code) => <option key={code} value={code}>{t('access.settings.currencyOption', { name: dataLabel('admin.currency', code), code })}</option>)}
-            </select>
+            <Select id="settings-currency" className={styles.select} aria-describedby="settings-currency-help" value={settings.defaultCurrency} disabled={saving === 'defaultCurrency'} onChange={(event) => void saveSetting('defaultCurrency', event.target.value)}
+              options={CURRENCIES.map((code) => ({ value: code, label: t('access.settings.currencyOption', { name: dataLabel('admin.currency', code), code }) }))} />
             {status('defaultCurrency')}
           </div>
         </div>
@@ -134,6 +136,8 @@ export default function SettingsPage({ request, notify }: PageProps) {
 
     <PrioritySettings request={request} notify={notify} />
     <PriorityEvaluation request={request} notify={notify} />
+    <EstimateSettings request={request} notify={notify} />
+    <AiGateSettings request={request} notify={notify} />
 
     <Section id="settings-areas" title={t('access.settings.neighborhoods')} description={t('access.settings.neighborhoodsHelp')}
       aside={areas && <p className={styles.count}>{t('access.settings.areasCount', { count: areas.length })}</p>}>
