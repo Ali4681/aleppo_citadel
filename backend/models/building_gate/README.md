@@ -17,7 +17,9 @@ non-building CrisisMMD photos.
 | `eval_labels.json` | Hand labels: test-split photos that show no building (or only in the background) |
 | `eval_report.json` | The last `npm run ai:eval-gate` |
 
-`*.onnx` is in `.gitignore`: the weights are not committed. To use another folder, set `AI_GATE_DIR`.
+`building_gate.onnx` is **not** committed: at about 335 MB it is over GitHub's 100 MB file limit. Copy it into this
+folder by hand on each machine (or make it with the export script below). The JSON files here are committed. To use
+another folder, set `AI_GATE_DIR`.
 
 **Without the files** (or if they fail to load, or the model fails on one photo) the API logs a warning and lets
 the photo through: uploads work exactly as before the gate. `GET /api/v1/ai/status` reports

@@ -28,8 +28,8 @@ each city model's metric origin before rendering.
 
 The recorded run (26 October 2026) produced 378 binary RGB sidecars across three resolutions, 24,966,911 bytes
 including the manifest, in 12.5 seconds. Every city geometry chunk was reconstructed and compared byte for byte
-before output promotion. Generated files are under `public/map-overlays/` and ignored by Git; regenerate them on
-deployment.
+before output promotion. Generated files are under `public/map-overlays/` and are committed; regenerate them after
+changing the city models.
 
 ## Data and limitations
 

@@ -38,7 +38,8 @@ Without the files, or if they fail to load, the API logs a warning and runs in m
 assessments work as before, and there are no AI suggestions. Photos stored in manual mode are classified
 automatically when their assessment is next submitted with the model loaded.
 
-`*.onnx` is in `.gitignore`: the weights are not committed. To use another folder, set `AI_MODEL_DIR`.
+`damage.onnx` (16 MB) is committed (an exception to `*.onnx` in `.gitignore`), so a fresh clone has it. Other ONNX
+files stay ignored. To use another folder, set `AI_MODEL_DIR`.
 
 ## `model_config.json`
 

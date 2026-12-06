@@ -97,7 +97,7 @@ src/
   prisma/       Prisma service
 prisma/         schema, migrations, seed and maintenance scripts
 scripts/        map import, heatmap re-render, gate evaluation
-models/         ONNX model files (not committed, see each folder's README)
+models/         ONNX model files (damage.onnx committed; building_gate.onnx copied by hand, see each README)
 test/           end-to-end tests
 ```
 
@@ -152,7 +152,9 @@ Both models run inside the API with `onnxruntime-node`; photos never leave the s
   heatmap per photo. Below the model's `confidence_threshold` the suggestion reads "needs engineer judgement". Without
   the files the API runs in manual mode and classifies stored photos once the model is present.
 
-The weights are not committed (`*.onnx` is ignored). How to produce and install them:
+`models/damage/damage.onnx` (16 MB) is committed, so damage suggestions work after a clone. `building_gate.onnx`
+(336 MB) is over GitHub's 100 MB file limit and is not: copy it into `models/building_gate/` by hand; without it
+uploads are allowed unchecked. How to produce and install them:
 [models/damage/README.md](models/damage/README.md) and
 [models/building_gate/README.md](models/building_gate/README.md). `GET /ai/status` reports what is loaded.
 

@@ -12,5 +12,10 @@ public/aleppo-model*/
 public/citadel-backup-*/
 public/citadel-staging-*/
 public/map-overlays*/
+# The generated city models and overlays are committed so a fresh clone runs; their backups are not.
+!public/aleppo-model-1m/
+!public/aleppo-model-2m/
+!public/aleppo-model-5m/
+!public/map-overlays/
 public/grand-mosque-backup-*/
 public/grand-mosque-staging-*/

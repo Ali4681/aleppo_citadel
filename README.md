@@ -127,10 +127,10 @@ Sign in with a field engineer account. Test accounts for every role:
 
 **Optional extras**
 
-- AI models: put the ONNX files in `backend/models/damage/` and `backend/models/building_gate/` (instructions in each
-  folder's README). Without them the system works in manual mode.
+- AI models: the damage classifier is in the repository. The building gate (`building_gate.onnx`, 336 MB) is too big
+  for GitHub: copy it into `backend/models/building_gate/` by hand. Without it, photos are accepted unchecked.
 - Demo data for the priority ranking: `npm run db:seed-priority-demo` in `backend/` (`-- --remove` undoes it).
-- Voxel city models: `npm run voxel:build` in `frontend/` (needs Python, see the frontend README).
+- Rebuilding the voxel city models (they are in the repository): `npm run voxel:build` in `frontend/` (needs Python).
 
 ## Roles
 

@@ -1,0 +1,13 @@
+# Binary data: never convert line endings (a .bin of raw floats or colours can look like text to git).
+*.bin    binary
+*.onnx   binary
+*.npz    binary
+*.glb    binary
+*.parquet binary
+*.h5     binary
+*.pkl    binary
+*.woff2  binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.pdf    binary

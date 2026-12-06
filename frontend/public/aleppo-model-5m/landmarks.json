@@ -1,0 +1,641 @@
+[
+  {
+    "position": [
+      638.3654565542238,
+      10,
+      -599.6216936092824
+    ],
+    "properties": {
+      "full_id": "n540422105",
+      "osm_id": "540422105",
+      "osm_type": "node",
+      "name:fr": "Porte de Fer",
+      "name:de": "Eisentor",
+      "historic": "monument",
+      "wikipedia": "ar:باب الحديد (حلب)",
+      "wikidata": "Q4837228",
+      "name:en": "Bab al-Hadid",
+      "name:ar": "باب الحديد",
+      "name": "باب الحديد"
+    }
+  },
+  {
+    "position": [
+      -666.6072445446625,
+      10,
+      -703.509003862273
+    ],
+    "properties": {
+      "full_id": "n540423744",
+      "osm_id": "540423744",
+      "osm_type": "node",
+      "name:ru": "Баб Аль Фарадж",
+      "historic": "monument",
+      "name:en": "Bab al-Faraj",
+      "name": "باب الفرج"
+    }
+  },
+  {
+    "position": [
+      -780.2809610198019,
+      10,
+      -128.48765790602192
+    ],
+    "properties": {
+      "full_id": "n540424192",
+      "osm_id": "540424192",
+      "osm_type": "node",
+      "name:fr": "Porte d'Antioche",
+      "historic": "monument",
+      "name:en": "Bab Antakeya",
+      "name": "باب انطاكية"
+    }
+  },
+  {
+    "position": [
+      1.948100661393255,
+      10,
+      637.3579131793231
+    ],
+    "properties": {
+      "full_id": "n540424673",
+      "osm_id": "540424673",
+      "osm_type": "node",
+      "name:ar1": "باب المقام",
+      "alt_name": "باب المقام",
+      "name:fr": "Bab al-Maqam",
+      "historic": "monument",
+      "name:en": "Bab al-Maqam",
+      "name:ar": "باب المقام",
+      "name": "باب المقام"
+    }
+  },
+  {
+    "position": [
+      42.44648986298125,
+      10,
+      -686.9231143365614
+    ],
+    "properties": {
+      "full_id": "n540425675",
+      "osm_id": "540425675",
+      "osm_type": "node",
+      "historic": "monument",
+      "name:en": "Bab al-Nasr",
+      "name": "باب النصر"
+    }
+  },
+  {
+    "position": [
+      -404.122914956999,
+      10,
+      363.63827243074775
+    ],
+    "properties": {
+      "full_id": "n540426150",
+      "osm_id": "540426150",
+      "osm_type": "node",
+      "alt_name": "باب قنسرين",
+      "historic": "monument",
+      "name:en": "Bab Qinnesrin",
+      "name:ar": "باب قنسرين",
+      "name": "باب قنسرين"
+    }
+  },
+  {
+    "position": [
+      -748.6395163411507,
+      10,
+      -448.38397784298286
+    ],
+    "properties": {
+      "full_id": "n540426371",
+      "osm_id": "540426371",
+      "osm_type": "node",
+      "historic": "ruins",
+      "wikipedia": "ar:باب الجنان",
+      "wikimedia_commons": "File:Bab Jinan gate and nearby street Aleppo.jpg",
+      "wikidata": "Q4837229",
+      "name:en": "Bab al-Jinan",
+      "name:ar": "باب جنين",
+      "name": "باب الجنان"
+    }
+  },
+  {
+    "position": [
+      -155.40505122754257,
+      10,
+      -266.41765612969175
+    ],
+    "properties": {
+      "full_id": "n540578702",
+      "osm_id": "540578702",
+      "osm_type": "node",
+      "name:ar1": "المطبخ العجمي",
+      "alt_name": "المطبخ العجمي",
+      "historic": "monument",
+      "name:en": "Al Matbkh Al Ajami",
+      "name:ar": "المطبخ العجمي",
+      "name": "المطبخ العجمي"
+    }
+  },
+  {
+    "position": [
+      166.88737165468046,
+      10,
+      -167.63913725223392
+    ],
+    "properties": {
+      "full_id": "n1832043902",
+      "osm_id": "1832043902",
+      "osm_type": "node",
+      "religion": "muslim",
+      "name:fr": "Mosquée d'Abraham",
+      "historic": "monument",
+      "name:en": "Mosque of Abraham",
+      "name:ar": "جامع الصغير",
+      "name": "جامع الصغير",
+      "amenity": "place_of_worship"
+    }
+  },
+  {
+    "position": [
+      -775.6618012166,
+      10,
+      -158.47417498845607
+    ],
+    "properties": {
+      "full_id": "n1839879944",
+      "osm_id": "1839879944",
+      "osm_type": "node",
+      "name:fr": "Porte d'Antioche",
+      "historic": "monument",
+      "name:en": "Bab Antakeya",
+      "name": "باب انطاكية"
+    }
+  },
+  {
+    "position": [
+      1185.6576656929683,
+      10,
+      -446.6924679884687
+    ],
+    "properties": {
+      "full_id": "n2430210127",
+      "osm_id": "2430210127",
+      "osm_type": "node",
+      "historic": "boundary_stone",
+      "name": "ساحة قاضي عسكر"
+    }
+  },
+  {
+    "position": [
+      206.60428179102018,
+      10,
+      -165.55484574008733
+    ],
+    "properties": {
+      "full_id": "n4530974715",
+      "osm_id": "4530974715",
+      "osm_type": "node",
+      "archaeological_site": "temple",
+      "historic": "archaeological_site",
+      "name:en": "Temple of the Storm God"
+    }
+  },
+  {
+    "position": [
+      231.6123293999117,
+      10,
+      -113.47745276382193
+    ],
+    "properties": {
+      "full_id": "n10060206770",
+      "osm_id": "10060206770",
+      "osm_type": "node",
+      "historic": "baths",
+      "name": "الحمام_الايوبي"
+    }
+  },
+  {
+    "position": [
+      185.26925985852722,
+      10,
+      -226.3297987380065
+    ],
+    "properties": {
+      "full_id": "n10060253343",
+      "osm_id": "10060253343",
+      "osm_type": "node",
+      "religion": "muslim",
+      "name:fr": "La Grande Mosquée de la Citadelle ayyoubide d'Alep",
+      "historic": "monument",
+      "name:en": "Grand Mosque of Aleppo Citadel",
+      "name:ar": "جامع قلعة حلب الكبير الأيوبي",
+      "name": "جامع قلعة حلب الكبير الأيوبي",
+      "amenity": "place_of_worship"
+    }
+  },
+  {
+    "position": [
+      157.76308328914456,
+      10,
+      -75.36941128131002
+    ],
+    "properties": {
+      "full_id": "n10060264065",
+      "osm_id": "10060264065",
+      "osm_type": "node",
+      "castle_type": "fortress",
+      "historic": "castle",
+      "name": "قاعة العرش"
+    }
+  },
+  {
+    "position": [
+      287.8187846468063,
+      10,
+      -222.16765376599506
+    ],
+    "properties": {
+      "full_id": "n10060264076",
+      "osm_id": "10060264076",
+      "osm_type": "node",
+      "historic": "الساتورة_الحلوة"
+    }
+  },
+  {
+    "position": [
+      185.59741165069863,
+      10,
+      -120.23095028102398
+    ],
+    "properties": {
+      "full_id": "n10060273067",
+      "osm_id": "10060273067",
+      "osm_type": "node",
+      "historic": "الساتورة_المالحة"
+    }
+  },
+  {
+    "position": [
+      231.7405199529603,
+      10,
+      -120.24453068850562
+    ],
+    "properties": {
+      "full_id": "n10060280935",
+      "osm_id": "10060280935",
+      "osm_type": "node",
+      "castle_type": "fortress",
+      "name:fr": "Salle de bain ayyoubide",
+      "historic": "castle",
+      "name:ar": "الحمام الايوبي",
+      "name": "الحمام الايوبي"
+    }
+  },
+  {
+    "position": [
+      199.2665647608228,
+      10,
+      -120.08292564796284
+    ],
+    "properties": {
+      "full_id": "n10060282881",
+      "osm_id": "10060282881",
+      "osm_type": "node",
+      "castle_type": "fortress",
+      "historic": "castle",
+      "wikipedia": "en:Al-Tawashi Mosque",
+      "wikimedia_commons": "File:Aleppo Al-Tawashi Mosque 0181.jpg",
+      "wikidata": "Q15178915",
+      "name": "قصر الطواشي"
+    }
+  },
+  {
+    "position": [
+      672.9088513393654,
+      10,
+      -219.10058369440958
+    ],
+    "properties": {
+      "full_id": "n10060326566",
+      "osm_id": "10060326566",
+      "osm_type": "node",
+      "historic": "archaeological_site",
+      "name": "باب الأحمر"
+    }
+  },
+  {
+    "position": [
+      -141.56753735558596,
+      10,
+      -123.5510294851847
+    ],
+    "properties": {
+      "full_id": "n10060345582",
+      "osm_id": "10060345582",
+      "osm_type": "node",
+      "historic": "سوق_العبي"
+    }
+  },
+  {
+    "position": [
+      -195.79858668288216,
+      10,
+      -242.3261789609678
+    ],
+    "properties": {
+      "full_id": "n10060357439",
+      "osm_id": "10060357439",
+      "osm_type": "node",
+      "historic": "archaeological_site",
+      "name": "خان الصابون"
+    }
+  },
+  {
+    "position": [
+      -111.37438725784887,
+      10,
+      -174.13765488751233
+    ],
+    "properties": {
+      "full_id": "n10060357777",
+      "osm_id": "10060357777",
+      "osm_type": "node",
+      "historic": "خان_الكتان",
+      "wikipedia": "ar:خان الكتان",
+      "wikidata": "Q12210190",
+      "name:en": "Khan al-Kattan",
+      "name:ar": "خان_الكتان",
+      "name": "خان_الكتان"
+    }
+  },
+  {
+    "position": [
+      -129.8905375872855,
+      10,
+      -643.8058874341659
+    ],
+    "properties": {
+      "full_id": "n10060383841",
+      "osm_id": "10060383841",
+      "osm_type": "node",
+      "historic": "dar_junblat_/_دار_جنبلاط"
+    }
+  },
+  {
+    "position": [
+      16.550764091778547,
+      10,
+      659.4970168098807
+    ],
+    "properties": {
+      "full_id": "n10060395064",
+      "osm_id": "10060395064",
+      "osm_type": "node",
+      "name:fr": "Bab al-Maqam",
+      "historic": "archaeological_site",
+      "name:ar": "باب المقام",
+      "name": "باب المقام"
+    }
+  },
+  {
+    "position": [
+      672.1614679024788,
+      10,
+      244.2066973373294
+    ],
+    "properties": {
+      "full_id": "n10060436032",
+      "osm_id": "10060436032",
+      "osm_type": "node",
+      "historic": "archaeological_site",
+      "name": "باب النيرب"
+    }
+  },
+  {
+    "position": [
+      -730.7096979153575,
+      10,
+      -497.2047700434923
+    ],
+    "properties": {
+      "full_id": "n10076486158",
+      "osm_id": "10076486158",
+      "osm_type": "node",
+      "historic": "city_gate",
+      "wikipedia": "ar:باب الجنان",
+      "wikidata": "Q4837229",
+      "name": "باب الجنان"
+    }
+  },
+  {
+    "position": [
+      1234.427267603809,
+      10,
+      -681.8176035284996
+    ],
+    "properties": {
+      "full_id": "n11304246069",
+      "osm_id": "11304246069",
+      "osm_type": "node",
+      "historic": "ruins",
+      "name": "جامع النونو"
+    }
+  },
+  {
+    "position": [
+      299.9823968470446,
+      10,
+      -175.77151417313144
+    ],
+    "properties": {
+      "full_id": "n13342469527",
+      "osm_id": "13342469527",
+      "osm_type": "node",
+      "archaeological_site": "city",
+      "historic": "archaeological_site",
+      "wikipedia": "ar:حلب القديمة",
+      "wikidata": "Q4115349",
+      "name:en": "Aleppo Old City",
+      "name:ar": "مدينة حلب القديمة",
+      "name": "مدينة حلب القديمة"
+    }
+  },
+  {
+    "position": [
+      -694.3913703075959,
+      10,
+      -467.88089986750856
+    ],
+    "properties": {
+      "full_id": "n13372982661",
+      "osm_id": "13372982661",
+      "osm_type": "node",
+      "historic": "yes",
+      "wikipedia": "ar:جامع القيقان",
+      "wikimedia_commons": "File:Al Qaiqan-Moschee3.JPG",
+      "wikidata": "Q12204281"
+    }
+  },
+  {
+    "position": [
+      1142.5878911563195,
+      10,
+      832.3688863050193
+    ],
+    "properties": {
+      "full_id": "n13908048601",
+      "osm_id": "13908048601",
+      "osm_type": "node",
+      "contact:facebook": "روائع_الفن_الراقي",
+      "website": "https://instagram.com/hmidalnassr?igshid=1gm0w4h2a1i0p",
+      "phone": "+963933588960",
+      "email": "hmid588960@gmail.com",
+      "addr:postcode": "021",
+      "addr:housenumber": "1",
+      "addr:street": "محمد بك",
+      "historic": "archaeological_site",
+      "name": "منزل حميد صبحي الناصر"
+    }
+  },
+  {
+    "position": [
+      138.5647910105763,
+      10,
+      72.14224926009774
+    ],
+    "properties": {
+      "full_id": "w172282693",
+      "osm_id": "172282693",
+      "osm_type": "way",
+      "razed:building": "yes",
+      "historic": "monument",
+      "description": "Nov2018: ESRI imagery shows extensive damage, building almost completely gone, probably due to war action",
+      "wikipedia": "en:Al-Sultaniyah Madrasa",
+      "religion": "muslim",
+      "name:en": "Al Sultaniyeh Mosque Ruins",
+      "name:ar": "جامع السلطانية",
+      "name": "جامع السلطانية",
+      "building": "yes",
+      "amenity": "place_of_worship"
+    }
+  },
+  {
+    "position": [
+      -229.97777819843031,
+      10,
+      32.160461622755975
+    ],
+    "properties": {
+      "full_id": "w203467552",
+      "osm_id": "203467552",
+      "osm_type": "way",
+      "tourism": "museum",
+      "religion": "muslim",
+      "name": "جامع العادلية",
+      "building": "yes"
+    }
+  },
+  {
+    "position": [
+      205.09500753856264,
+      10,
+      -133.25767124304548
+    ],
+    "properties": {
+      "full_id": "w219387194",
+      "osm_id": "219387194",
+      "osm_type": "way",
+      "historic": "ruins"
+    }
+  },
+  {
+    "position": [
+      237.86540421302198,
+      10,
+      -165.18552783876657
+    ],
+    "properties": {
+      "full_id": "w311591335",
+      "osm_id": "311591335",
+      "osm_type": "way",
+      "name:pl": "Cytadela w Aleppo",
+      "name:ms": "Kubu kota Aleppo",
+      "name:ml": "അലെപ്പോ കോട്ട",
+      "name:ja": "アレッポ城",
+      "name:it": "Cittadella di Aleppo",
+      "name:hy": "Հալեպի բերդ",
+      "name:fa": "قلعه حلب",
+      "name:eu": "Alepoko zitadela",
+      "name:bg": "Цитаделата на Халеб",
+      "name:az": "Hələb qalası",
+      "name:arc": "ܚܣܢܐ ܕܚܠܒ",
+      "natural": "bare_rock",
+      "name:zh": "阿勒颇城堡",
+      "name:pt": "Cidadela de Alepo",
+      "name:nl": "Citadel van Aleppo",
+      "name:es": "Ciudadela de Alepo",
+      "name:ca": "Ciutadella d'Alep",
+      "historic": "castle",
+      "wikipedia": "ar:قلعة حلب",
+      "wikidata": "Q206231",
+      "name:tr": "Halep Kalesi",
+      "name:ru": "Цитадель Алеппо",
+      "name:fr": "Citadelle d'Alep",
+      "name:en": "Citadel of Aleppo",
+      "name:de": "Zitadelle von Aleppo",
+      "name:ar": "قلعة حلب",
+      "name": "قلعة حلب"
+    }
+  },
+  {
+    "position": [
+      333.28343027678784,
+      10,
+      24.132396773435175
+    ],
+    "properties": {
+      "full_id": "w1095630280",
+      "osm_id": "1095630280",
+      "osm_type": "way",
+      "historic": "building;monument",
+      "name:tr": "Yalbuğa Hamamı",
+      "name:en": "Hammam Yalbugha An-Nasiri",
+      "name:ar1": "حمام يلبوغة الناصري",
+      "name:ar": "حمام يلبوغة الناصري",
+      "name": "حمام يلبوغة الناصري",
+      "building": "yes",
+      "alt_name": "حمام يلبوغة الناصري"
+    }
+  },
+  {
+    "position": [
+      328.2404630520614,
+      10,
+      -159.07900651264936
+    ],
+    "properties": {
+      "full_id": "w1141755710",
+      "osm_id": "1141755710",
+      "osm_type": "way",
+      "historic": "ruins"
+    }
+  },
+  {
+    "position": [
+      401.01007924031,
+      10,
+      -436.70402077399194
+    ],
+    "properties": {
+      "full_id": "w1144599593",
+      "osm_id": "1144599593",
+      "osm_type": "way",
+      "historic": "yes",
+      "name": "جبل حوار",
+      "building": "yes"
+    }
+  }
+]

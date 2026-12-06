@@ -12,4 +12,6 @@ uploads/
 
 # Damage classifier weights (see models/damage/README.md)
 *.onnx
+# The damage classifier (16 MB) is committed; the building gate (336 MB) is over GitHub's 100 MB limit and is not.
+!models/damage/damage.onnx
 *.onnx.data

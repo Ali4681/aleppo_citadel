@@ -107,7 +107,8 @@ npx tsx scripts/build.ts 2 qgis
 npx tsx scripts/build.ts 4 old.geojson
 ```
 
-The metric voxel models (`public/aleppo-model-{1,2,5}m`) are not committed. They are made by the Python pipeline:
+The metric voxel models (`public/aleppo-model-{1,2,5}m`) and the overlays (`public/map-overlays`) are committed, so
+the map works right after a clone. To rebuild them (after changing the source data), use the Python pipeline:
 
 ```bash
 python -m venv processing/.venv

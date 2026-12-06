@@ -1,0 +1,1507 @@
+{
+  "version": 1,
+  "crs": "EPSG:32637",
+  "origin": [
+    334600,
+    4007464
+  ],
+  "grid_origin": [
+    0,
+    0,
+    0
+  ],
+  "geographic_bounds": [
+    37.143362,
+    36.187,
+    37.176666,
+    36.206332
+  ],
+  "bounds": [
+    333271.56296229246,
+    4006558.736408919,
+    335928.4417401535,
+    4008371.202023223
+  ],
+  "voxel_size": 2,
+  "floor_height": 3,
+  "fallback_height": 6,
+  "source_polygon_features": 16105,
+  "excluded_nonbuildings": [
+    "w30599722",
+    "w30599741",
+    "w30599826",
+    "w30599840",
+    "w43105805",
+    "w43139016",
+    "w172282698",
+    "w172287636",
+    "w172287640",
+    "w172770603",
+    "w173155736",
+    "w173155740",
+    "w191198552",
+    "w191198554",
+    "w191198557",
+    "w191198559",
+    "w203435707",
+    "w203435798",
+    "w203497066",
+    "w205011693",
+    "w205011694",
+    "w205702796",
+    "w219239015",
+    "w219239572",
+    "w219387194",
+    "w219387934",
+    "w219515153",
+    "w219517297",
+    "w219517298",
+    "w303314684",
+    "w303314685",
+    "w303314686",
+    "w303314688",
+    "w311591335",
+    "w311985277",
+    "w311985278",
+    "w311985280",
+    "w311985281",
+    "w311985286",
+    "w311985287",
+    "w311985289",
+    "w313992239",
+    "w313992242",
+    "w336888236",
+    "w336888237",
+    "w351457382",
+    "w351457701",
+    "w359193477",
+    "w362860846",
+    "w445487385",
+    "w445509121",
+    "w445511134",
+    "w447685767",
+    "w447685769",
+    "w447924450",
+    "w447924451",
+    "w1095630266",
+    "w1095630267",
+    "w1095630268",
+    "w1095630299",
+    "w1095630300",
+    "w1141734680",
+    "w1141755710",
+    "w1142030730",
+    "w1143190026",
+    "w1146049706",
+    "w1146517255",
+    "w1146785352",
+    "w1146785353",
+    "w1146786220",
+    "w1147076018",
+    "w1147076019",
+    "w1147076020",
+    "w1148061680",
+    "w1148061683",
+    "w1148229187",
+    "w1148229188",
+    "w1148229194",
+    "w1148229195",
+    "w1148229196",
+    "w1148229200",
+    "w1148229204",
+    "w1148235816",
+    "w1148235821",
+    "w1148235828",
+    "w1148235838",
+    "w1148235844",
+    "w1394484772",
+    "w1394569907"
+  ],
+  "original_buildings": 16016,
+  "processed_buildings": 16016,
+  "invalid_input": 1,
+  "empty_input": 0,
+  "repaired": 1,
+  "skipped_ids": [],
+  "subvoxel_buildings": [
+    "w1141831071",
+    "w1141831108",
+    "w1141887421",
+    "w1141887436",
+    "w1141916182",
+    "w1141916191",
+    "w1142154818",
+    "w1142793759",
+    "w1143370622",
+    "w1143846700",
+    "w1143848505",
+    "w1143862476",
+    "w1143900338",
+    "w1144029113",
+    "w1144088836",
+    "w1145432722",
+    "w1147046886",
+    "w1147059199",
+    "w1147330805",
+    "w1147442097",
+    "w1148326887",
+    "w1155979849",
+    "w1180616141"
+  ],
+  "height_counts": {
+    "fallback": 16005,
+    "levels": 6,
+    "measured": 5
+  },
+  "height_statistics": {
+    "min": 3.0,
+    "max": 42.0,
+    "median": 6.0
+  },
+  "columns": 329511,
+  "voxels": 998056,
+  "chunks": [
+    {
+      "file": "buildings-0000.bin",
+      "vertices": 88908,
+      "bytes": 1066896
+    },
+    {
+      "file": "buildings-0001.bin",
+      "vertices": 44664,
+      "bytes": 535968
+    },
+    {
+      "file": "buildings-0002.bin",
+      "vertices": 30924,
+      "bytes": 371088
+    },
+    {
+      "file": "buildings-0003.bin",
+      "vertices": 35214,
+      "bytes": 422568
+    },
+    {
+      "file": "buildings-0004.bin",
+      "vertices": 31494,
+      "bytes": 377928
+    },
+    {
+      "file": "buildings-0005.bin",
+      "vertices": 41868,
+      "bytes": 502416
+    },
+    {
+      "file": "buildings-0006.bin",
+      "vertices": 30288,
+      "bytes": 363456
+    },
+    {
+      "file": "buildings-0007.bin",
+      "vertices": 19212,
+      "bytes": 230544
+    },
+    {
+      "file": "buildings-0008.bin",
+      "vertices": 12918,
+      "bytes": 155016
+    },
+    {
+      "file": "buildings-0009.bin",
+      "vertices": 10476,
+      "bytes": 125712
+    },
+    {
+      "file": "buildings-0010.bin",
+      "vertices": 15942,
+      "bytes": 191304
+    },
+    {
+      "file": "buildings-0011.bin",
+      "vertices": 14646,
+      "bytes": 175752
+    },
+    {
+      "file": "buildings-0012.bin",
+      "vertices": 21060,
+      "bytes": 252720
+    },
+    {
+      "file": "buildings-0013.bin",
+      "vertices": 18084,
+      "bytes": 217008
+    },
+    {
+      "file": "buildings-0014.bin",
+      "vertices": 21498,
+      "bytes": 257976
+    },
+    {
+      "file": "buildings-0015.bin",
+      "vertices": 19872,
+      "bytes": 238464
+    },
+    {
+      "file": "buildings-0016.bin",
+      "vertices": 33636,
+      "bytes": 403632
+    },
+    {
+      "file": "buildings-0017.bin",
+      "vertices": 18942,
+      "bytes": 227304
+    },
+    {
+      "file": "buildings-0018.bin",
+      "vertices": 18384,
+      "bytes": 220608
+    },
+    {
+      "file": "buildings-0019.bin",
+      "vertices": 17388,
+      "bytes": 208656
+    },
+    {
+      "file": "buildings-0020.bin",
+      "vertices": 18324,
+      "bytes": 219888
+    },
+    {
+      "file": "buildings-0021.bin",
+      "vertices": 24258,
+      "bytes": 291096
+    },
+    {
+      "file": "buildings-0022.bin",
+      "vertices": 23724,
+      "bytes": 284688
+    },
+    {
+      "file": "buildings-0023.bin",
+      "vertices": 23766,
+      "bytes": 285192
+    },
+    {
+      "file": "buildings-0024.bin",
+      "vertices": 26214,
+      "bytes": 314568
+    },
+    {
+      "file": "buildings-0025.bin",
+      "vertices": 19758,
+      "bytes": 237096
+    },
+    {
+      "file": "buildings-0026.bin",
+      "vertices": 19710,
+      "bytes": 236520
+    },
+    {
+      "file": "buildings-0027.bin",
+      "vertices": 15384,
+      "bytes": 184608
+    },
+    {
+      "file": "buildings-0028.bin",
+      "vertices": 16284,
+      "bytes": 195408
+    },
+    {
+      "file": "buildings-0029.bin",
+      "vertices": 13458,
+      "bytes": 161496
+    },
+    {
+      "file": "buildings-0030.bin",
+      "vertices": 13920,
+      "bytes": 167040
+    },
+    {
+      "file": "buildings-0031.bin",
+      "vertices": 15378,
+      "bytes": 184536
+    },
+    {
+      "file": "buildings-0032.bin",
+      "vertices": 13908,
+      "bytes": 166896
+    },
+    {
+      "file": "buildings-0033.bin",
+      "vertices": 11592,
+      "bytes": 139104
+    },
+    {
+      "file": "buildings-0034.bin",
+      "vertices": 16530,
+      "bytes": 198360
+    },
+    {
+      "file": "buildings-0035.bin",
+      "vertices": 14976,
+      "bytes": 179712
+    },
+    {
+      "file": "buildings-0036.bin",
+      "vertices": 14616,
+      "bytes": 175392
+    },
+    {
+      "file": "buildings-0037.bin",
+      "vertices": 20088,
+      "bytes": 241056
+    },
+    {
+      "file": "buildings-0038.bin",
+      "vertices": 14826,
+      "bytes": 177912
+    },
+    {
+      "file": "buildings-0039.bin",
+      "vertices": 20580,
+      "bytes": 246960
+    },
+    {
+      "file": "buildings-0040.bin",
+      "vertices": 18612,
+      "bytes": 223344
+    },
+    {
+      "file": "buildings-0041.bin",
+      "vertices": 17652,
+      "bytes": 211824
+    },
+    {
+      "file": "buildings-0042.bin",
+      "vertices": 17400,
+      "bytes": 208800
+    },
+    {
+      "file": "buildings-0043.bin",
+      "vertices": 19944,
+      "bytes": 239328
+    },
+    {
+      "file": "buildings-0044.bin",
+      "vertices": 15162,
+      "bytes": 181944
+    },
+    {
+      "file": "buildings-0045.bin",
+      "vertices": 15942,
+      "bytes": 191304
+    },
+    {
+      "file": "buildings-0046.bin",
+      "vertices": 20538,
+      "bytes": 246456
+    },
+    {
+      "file": "buildings-0047.bin",
+      "vertices": 23370,
+      "bytes": 280440
+    },
+    {
+      "file": "buildings-0048.bin",
+      "vertices": 33018,
+      "bytes": 396216
+    },
+    {
+      "file": "buildings-0049.bin",
+      "vertices": 30474,
+      "bytes": 365688
+    },
+    {
+      "file": "buildings-0050.bin",
+      "vertices": 22872,
+      "bytes": 274464
+    },
+    {
+      "file": "buildings-0051.bin",
+      "vertices": 24414,
+      "bytes": 292968
+    },
+    {
+      "file": "buildings-0052.bin",
+      "vertices": 23334,
+      "bytes": 280008
+    },
+    {
+      "file": "buildings-0053.bin",
+      "vertices": 21906,
+      "bytes": 262872
+    },
+    {
+      "file": "buildings-0054.bin",
+      "vertices": 15654,
+      "bytes": 187848
+    },
+    {
+      "file": "buildings-0055.bin",
+      "vertices": 26088,
+      "bytes": 313056
+    },
+    {
+      "file": "buildings-0056.bin",
+      "vertices": 26394,
+      "bytes": 316728
+    },
+    {
+      "file": "buildings-0057.bin",
+      "vertices": 19434,
+      "bytes": 233208
+    },
+    {
+      "file": "buildings-0058.bin",
+      "vertices": 15126,
+      "bytes": 181512
+    },
+    {
+      "file": "buildings-0059.bin",
+      "vertices": 15384,
+      "bytes": 184608
+    },
+    {
+      "file": "buildings-0060.bin",
+      "vertices": 22158,
+      "bytes": 265896
+    },
+    {
+      "file": "buildings-0061.bin",
+      "vertices": 25734,
+      "bytes": 308808
+    },
+    {
+      "file": "buildings-0062.bin",
+      "vertices": 15726,
+      "bytes": 188712
+    },
+    {
+      "file": "buildings-0063.bin",
+      "vertices": 14442,
+      "bytes": 173304
+    },
+    {
+      "file": "buildings-0064.bin",
+      "vertices": 15552,
+      "bytes": 186624
+    },
+    {
+      "file": "buildings-0065.bin",
+      "vertices": 14250,
+      "bytes": 171000
+    },
+    {
+      "file": "buildings-0066.bin",
+      "vertices": 17430,
+      "bytes": 209160
+    },
+    {
+      "file": "buildings-0067.bin",
+      "vertices": 16470,
+      "bytes": 197640
+    },
+    {
+      "file": "buildings-0068.bin",
+      "vertices": 12564,
+      "bytes": 150768
+    },
+    {
+      "file": "buildings-0069.bin",
+      "vertices": 14082,
+      "bytes": 168984
+    },
+    {
+      "file": "buildings-0070.bin",
+      "vertices": 19962,
+      "bytes": 239544
+    },
+    {
+      "file": "buildings-0071.bin",
+      "vertices": 20748,
+      "bytes": 248976
+    },
+    {
+      "file": "buildings-0072.bin",
+      "vertices": 20598,
+      "bytes": 247176
+    },
+    {
+      "file": "buildings-0073.bin",
+      "vertices": 17016,
+      "bytes": 204192
+    },
+    {
+      "file": "buildings-0074.bin",
+      "vertices": 11496,
+      "bytes": 137952
+    },
+    {
+      "file": "buildings-0075.bin",
+      "vertices": 15900,
+      "bytes": 190800
+    },
+    {
+      "file": "buildings-0076.bin",
+      "vertices": 17112,
+      "bytes": 205344
+    },
+    {
+      "file": "buildings-0077.bin",
+      "vertices": 16344,
+      "bytes": 196128
+    },
+    {
+      "file": "buildings-0078.bin",
+      "vertices": 16332,
+      "bytes": 195984
+    },
+    {
+      "file": "buildings-0079.bin",
+      "vertices": 22338,
+      "bytes": 268056
+    },
+    {
+      "file": "buildings-0080.bin",
+      "vertices": 12678,
+      "bytes": 152136
+    },
+    {
+      "file": "buildings-0081.bin",
+      "vertices": 17502,
+      "bytes": 210024
+    },
+    {
+      "file": "buildings-0082.bin",
+      "vertices": 19716,
+      "bytes": 236592
+    },
+    {
+      "file": "buildings-0083.bin",
+      "vertices": 21198,
+      "bytes": 254376
+    },
+    {
+      "file": "buildings-0084.bin",
+      "vertices": 21846,
+      "bytes": 262152
+    },
+    {
+      "file": "buildings-0085.bin",
+      "vertices": 15714,
+      "bytes": 188568
+    },
+    {
+      "file": "buildings-0086.bin",
+      "vertices": 15666,
+      "bytes": 187992
+    },
+    {
+      "file": "buildings-0087.bin",
+      "vertices": 17694,
+      "bytes": 212328
+    },
+    {
+      "file": "buildings-0088.bin",
+      "vertices": 13044,
+      "bytes": 156528
+    },
+    {
+      "file": "buildings-0089.bin",
+      "vertices": 12612,
+      "bytes": 151344
+    },
+    {
+      "file": "buildings-0090.bin",
+      "vertices": 15216,
+      "bytes": 182592
+    },
+    {
+      "file": "buildings-0091.bin",
+      "vertices": 21318,
+      "bytes": 255816
+    },
+    {
+      "file": "buildings-0092.bin",
+      "vertices": 11988,
+      "bytes": 143856
+    },
+    {
+      "file": "buildings-0093.bin",
+      "vertices": 15558,
+      "bytes": 186696
+    },
+    {
+      "file": "buildings-0094.bin",
+      "vertices": 17952,
+      "bytes": 215424
+    },
+    {
+      "file": "buildings-0095.bin",
+      "vertices": 18468,
+      "bytes": 221616
+    },
+    {
+      "file": "buildings-0096.bin",
+      "vertices": 21996,
+      "bytes": 263952
+    },
+    {
+      "file": "buildings-0097.bin",
+      "vertices": 18240,
+      "bytes": 218880
+    },
+    {
+      "file": "buildings-0098.bin",
+      "vertices": 13260,
+      "bytes": 159120
+    },
+    {
+      "file": "buildings-0099.bin",
+      "vertices": 14070,
+      "bytes": 168840
+    },
+    {
+      "file": "buildings-0100.bin",
+      "vertices": 16308,
+      "bytes": 195696
+    },
+    {
+      "file": "buildings-0101.bin",
+      "vertices": 15966,
+      "bytes": 191592
+    },
+    {
+      "file": "buildings-0102.bin",
+      "vertices": 16308,
+      "bytes": 195696
+    },
+    {
+      "file": "buildings-0103.bin",
+      "vertices": 10098,
+      "bytes": 121176
+    },
+    {
+      "file": "buildings-0104.bin",
+      "vertices": 17802,
+      "bytes": 213624
+    },
+    {
+      "file": "buildings-0105.bin",
+      "vertices": 24558,
+      "bytes": 294696
+    },
+    {
+      "file": "buildings-0106.bin",
+      "vertices": 13236,
+      "bytes": 158832
+    },
+    {
+      "file": "buildings-0107.bin",
+      "vertices": 16302,
+      "bytes": 195624
+    },
+    {
+      "file": "buildings-0108.bin",
+      "vertices": 12474,
+      "bytes": 149688
+    },
+    {
+      "file": "buildings-0109.bin",
+      "vertices": 16128,
+      "bytes": 193536
+    },
+    {
+      "file": "buildings-0110.bin",
+      "vertices": 19170,
+      "bytes": 230040
+    },
+    {
+      "file": "buildings-0111.bin",
+      "vertices": 14544,
+      "bytes": 174528
+    },
+    {
+      "file": "buildings-0112.bin",
+      "vertices": 12948,
+      "bytes": 155376
+    },
+    {
+      "file": "buildings-0113.bin",
+      "vertices": 15588,
+      "bytes": 187056
+    },
+    {
+      "file": "buildings-0114.bin",
+      "vertices": 14778,
+      "bytes": 177336
+    },
+    {
+      "file": "buildings-0115.bin",
+      "vertices": 15102,
+      "bytes": 181224
+    },
+    {
+      "file": "buildings-0116.bin",
+      "vertices": 16056,
+      "bytes": 192672
+    },
+    {
+      "file": "buildings-0117.bin",
+      "vertices": 12630,
+      "bytes": 151560
+    },
+    {
+      "file": "buildings-0118.bin",
+      "vertices": 12786,
+      "bytes": 153432
+    },
+    {
+      "file": "buildings-0119.bin",
+      "vertices": 11826,
+      "bytes": 141912
+    },
+    {
+      "file": "buildings-0120.bin",
+      "vertices": 12582,
+      "bytes": 150984
+    },
+    {
+      "file": "buildings-0121.bin",
+      "vertices": 12480,
+      "bytes": 149760
+    },
+    {
+      "file": "buildings-0122.bin",
+      "vertices": 14280,
+      "bytes": 171360
+    },
+    {
+      "file": "buildings-0123.bin",
+      "vertices": 18552,
+      "bytes": 222624
+    },
+    {
+      "file": "buildings-0124.bin",
+      "vertices": 12588,
+      "bytes": 151056
+    },
+    {
+      "file": "buildings-0125.bin",
+      "vertices": 2046,
+      "bytes": 24552
+    }
+  ],
+  "sparse_chunks": [
+    "voxels-0000.npz",
+    "voxels-0001.npz",
+    "voxels-0002.npz",
+    "voxels-0003.npz",
+    "voxels-0004.npz",
+    "voxels-0005.npz",
+    "voxels-0006.npz",
+    "voxels-0007.npz",
+    "voxels-0008.npz",
+    "voxels-0009.npz",
+    "voxels-0010.npz",
+    "voxels-0011.npz",
+    "voxels-0012.npz",
+    "voxels-0013.npz",
+    "voxels-0014.npz",
+    "voxels-0015.npz",
+    "voxels-0016.npz",
+    "voxels-0017.npz",
+    "voxels-0018.npz",
+    "voxels-0019.npz",
+    "voxels-0020.npz",
+    "voxels-0021.npz",
+    "voxels-0022.npz",
+    "voxels-0023.npz",
+    "voxels-0024.npz",
+    "voxels-0025.npz",
+    "voxels-0026.npz",
+    "voxels-0027.npz",
+    "voxels-0028.npz",
+    "voxels-0029.npz",
+    "voxels-0030.npz",
+    "voxels-0031.npz",
+    "voxels-0032.npz",
+    "voxels-0033.npz",
+    "voxels-0034.npz",
+    "voxels-0035.npz",
+    "voxels-0036.npz",
+    "voxels-0037.npz",
+    "voxels-0038.npz",
+    "voxels-0039.npz",
+    "voxels-0040.npz",
+    "voxels-0041.npz",
+    "voxels-0042.npz",
+    "voxels-0043.npz",
+    "voxels-0044.npz",
+    "voxels-0045.npz",
+    "voxels-0046.npz",
+    "voxels-0047.npz",
+    "voxels-0048.npz",
+    "voxels-0049.npz",
+    "voxels-0050.npz",
+    "voxels-0051.npz",
+    "voxels-0052.npz",
+    "voxels-0053.npz",
+    "voxels-0054.npz",
+    "voxels-0055.npz",
+    "voxels-0056.npz",
+    "voxels-0057.npz",
+    "voxels-0058.npz",
+    "voxels-0059.npz",
+    "voxels-0060.npz",
+    "voxels-0061.npz",
+    "voxels-0062.npz",
+    "voxels-0063.npz",
+    "voxels-0064.npz",
+    "voxels-0065.npz",
+    "voxels-0066.npz",
+    "voxels-0067.npz",
+    "voxels-0068.npz",
+    "voxels-0069.npz",
+    "voxels-0070.npz",
+    "voxels-0071.npz",
+    "voxels-0072.npz",
+    "voxels-0073.npz",
+    "voxels-0074.npz",
+    "voxels-0075.npz",
+    "voxels-0076.npz",
+    "voxels-0077.npz",
+    "voxels-0078.npz",
+    "voxels-0079.npz",
+    "voxels-0080.npz",
+    "voxels-0081.npz",
+    "voxels-0082.npz",
+    "voxels-0083.npz",
+    "voxels-0084.npz",
+    "voxels-0085.npz",
+    "voxels-0086.npz",
+    "voxels-0087.npz",
+    "voxels-0088.npz",
+    "voxels-0089.npz",
+    "voxels-0090.npz",
+    "voxels-0091.npz",
+    "voxels-0092.npz",
+    "voxels-0093.npz",
+    "voxels-0094.npz",
+    "voxels-0095.npz",
+    "voxels-0096.npz",
+    "voxels-0097.npz",
+    "voxels-0098.npz",
+    "voxels-0099.npz",
+    "voxels-0100.npz",
+    "voxels-0101.npz",
+    "voxels-0102.npz",
+    "voxels-0103.npz",
+    "voxels-0104.npz",
+    "voxels-0105.npz",
+    "voxels-0106.npz",
+    "voxels-0107.npz",
+    "voxels-0108.npz",
+    "voxels-0109.npz",
+    "voxels-0110.npz",
+    "voxels-0111.npz",
+    "voxels-0112.npz",
+    "voxels-0113.npz",
+    "voxels-0114.npz",
+    "voxels-0115.npz",
+    "voxels-0116.npz",
+    "voxels-0117.npz",
+    "voxels-0118.npz",
+    "voxels-0119.npz",
+    "voxels-0120.npz",
+    "voxels-0121.npz",
+    "voxels-0122.npz",
+    "voxels-0123.npz",
+    "voxels-0124.npz",
+    "voxels-0125.npz"
+  ],
+  "roads": 810,
+  "green_areas": 52,
+  "landmarks": 38,
+  "ground": "Flat z=0; no terrain elevation source",
+  "estimate": {
+    "candidate_columns_upper_bound": 697046,
+    "sparse_uncompressed_bytes_upper_bound": 11152736,
+    "note": "Bounding boxes overestimate occupied cells. Runtime sampled below before full voxelization.",
+    "sample_based_voxel_seconds": 9.64323361334391
+  },
+  "source_inspection": {
+    "04_building_MultiPolygon.geojson": {
+      "features": 16105,
+      "bounds": [
+        37.143362,
+        36.187,
+        37.176666,
+        36.206332
+      ],
+      "fields": [
+        "fid",
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "garden:type",
+        "ruins",
+        "level",
+        "roof:colour",
+        "name:pl",
+        "name:ms",
+        "name:ml",
+        "name:ja",
+        "name:it",
+        "name:hy",
+        "name:fa",
+        "name:eu",
+        "name:bg",
+        "name:az",
+        "name:arc",
+        "layer",
+        "ele",
+        "website",
+        "rooms",
+        "phone",
+        "payment:cash",
+        "opening_hours",
+        "internet_access:fee",
+        "email",
+        "contact:instagram",
+        "contact:facebook",
+        "bar",
+        "air_conditioning",
+        "healthcare",
+        "natural",
+        "tower:type",
+        "man_made",
+        "building:colour",
+        "name:he",
+        "tourism",
+        "internet_access",
+        "destroyed:building",
+        "name:ku",
+        "leisure",
+        "name:zh",
+        "name:pt",
+        "name:nl",
+        "name:es",
+        "name:ca",
+        "material",
+        "height",
+        "elevation",
+        "colour",
+        "razed:building",
+        "historic",
+        "description",
+        "highway",
+        "landuse",
+        "barrier",
+        "destroyed",
+        "wikimedia_commons",
+        "building:levels",
+        "wikipedia",
+        "wikidata",
+        "type",
+        "religion",
+        "name:tr",
+        "name:ru",
+        "name:fr",
+        "name:en",
+        "name:de",
+        "name:cs",
+        "name:ar1",
+        "name:ar",
+        "name",
+        "denomination",
+        "building",
+        "amenity",
+        "alt_name:fr",
+        "alt_name:en",
+        "alt_name:cs",
+        "alt_name",
+        "addr:street",
+        "addr:city",
+        "geometry"
+      ],
+      "geometry_types": {
+        "MultiPolygon": 16105
+      },
+      "invalid": 1,
+      "height_nonempty": 6,
+      "levels_nonempty": 9
+    },
+    "01_OsmQuery_Point.geojson": {
+      "features": 210,
+      "bounds": [
+        37.138618,
+        36.190528,
+        37.176307,
+        36.206292
+      ],
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "contact:facebook",
+        "official_name",
+        "denomination",
+        "noexit",
+        "bicycle_parking",
+        "crossing",
+        "name:tr",
+        "operator",
+        "leisure",
+        "castle_type",
+        "natural",
+        "website",
+        "phone",
+        "office",
+        "email",
+        "addr:postcode",
+        "addr:housenumber",
+        "archaeological_site",
+        "tourism",
+        "place",
+        "shelter",
+        "public_transport",
+        "highway",
+        "bus",
+        "building",
+        "addr:street",
+        "addr:country",
+        "religion",
+        "name:ar1",
+        "alt_name",
+        "name:ru",
+        "name:fr",
+        "name:de",
+        "historic",
+        "wikipedia",
+        "wikimedia_commons",
+        "wikidata",
+        "name:en",
+        "name:ar",
+        "name",
+        "amenity",
+        "geometry"
+      ],
+      "geometry_types": {
+        "Point": 210
+      },
+      "invalid": 0,
+      "height_nonempty": 0,
+      "levels_nonempty": 0
+    },
+    "02_OsmQuery_LineString.geojson": {
+      "features": 860,
+      "bounds": [
+        37.01043,
+        35.962268,
+        37.289641,
+        36.405815
+      ],
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "footway",
+        "barrier",
+        "natural",
+        "name:ru",
+        "is_in",
+        "intermittent",
+        "service",
+        "tunnel",
+        "layer",
+        "bridge",
+        "covered",
+        "alt_name:tr",
+        "surface",
+        "maxspeed",
+        "lanes",
+        "junction",
+        "waterway",
+        "boat",
+        "name:ar1",
+        "name:fr",
+        "oneway",
+        "name:en",
+        "name:ar",
+        "name",
+        "highway",
+        "alt_name",
+        "geometry"
+      ],
+      "geometry_types": {
+        "LineString": 860
+      },
+      "invalid": 0,
+      "height_nonempty": 0,
+      "levels_nonempty": 0
+    },
+    "03_OsmQuery_MultiPolygon.geojson": {
+      "features": 16105,
+      "bounds": [
+        37.143362,
+        36.187,
+        37.176666,
+        36.206332
+      ],
+      "fields": [
+        "full_id",
+        "osm_id",
+        "osm_type",
+        "garden:type",
+        "ruins",
+        "level",
+        "roof:colour",
+        "name:pl",
+        "name:ms",
+        "name:ml",
+        "name:ja",
+        "name:it",
+        "name:hy",
+        "name:fa",
+        "name:eu",
+        "name:bg",
+        "name:az",
+        "name:arc",
+        "layer",
+        "ele",
+        "website",
+        "rooms",
+        "phone",
+        "payment:cash",
+        "opening_hours",
+        "internet_access:fee",
+        "email",
+        "contact:instagram",
+        "contact:facebook",
+        "bar",
+        "air_conditioning",
+        "healthcare",
+        "natural",
+        "tower:type",
+        "man_made",
+        "building:colour",
+        "name:he",
+        "tourism",
+        "internet_access",
+        "destroyed:building",
+        "name:ku",
+        "leisure",
+        "name:zh",
+        "name:pt",
+        "name:nl",
+        "name:es",
+        "name:ca",
+        "material",
+        "height",
+        "elevation",
+        "colour",
+        "razed:building",
+        "historic",
+        "description",
+        "highway",
+        "landuse",
+        "barrier",
+        "destroyed",
+        "wikimedia_commons",
+        "building:levels",
+        "wikipedia",
+        "wikidata",
+        "type",
+        "religion",
+        "name:tr",
+        "name:ru",
+        "name:fr",
+        "name:en",
+        "name:de",
+        "name:cs",
+        "name:ar1",
+        "name:ar",
+        "name",
+        "denomination",
+        "building",
+        "amenity",
+        "alt_name:fr",
+        "alt_name:en",
+        "alt_name:cs",
+        "alt_name",
+        "addr:street",
+        "addr:city",
+        "geometry"
+      ],
+      "geometry_types": {
+        "MultiPolygon": 16105
+      },
+      "invalid": 1,
+      "height_nonempty": 6,
+      "levels_nonempty": 9
+    }
+  },
+  "duration_seconds": 17.253,
+  "created_utc": "2026-10-26T18:53:45.217966+00:00",
+  "raster_policy": "Cell-centre coverage, holes preserved; ceil(height/size) vertical voxels; subvoxel footprints reported explicitly. Counts include per-building overlap.",
+  "files": {
+    "buildings.json": 23876830,
+    "buildings.parquet": 2003853,
+    "voxels-0000.npz": 90550,
+    "voxels-0001.npz": 34616,
+    "voxels-0002.npz": 16837,
+    "voxels-0003.npz": 21710,
+    "voxels-0004.npz": 17088,
+    "voxels-0005.npz": 24251,
+    "voxels-0006.npz": 13347,
+    "voxels-0007.npz": 6660,
+    "voxels-0008.npz": 3396,
+    "voxels-0009.npz": 2735,
+    "voxels-0010.npz": 6021,
+    "voxels-0011.npz": 5217,
+    "voxels-0012.npz": 8016,
+    "voxels-0013.npz": 6781,
+    "voxels-0014.npz": 10830,
+    "voxels-0015.npz": 8765,
+    "voxels-0016.npz": 18368,
+    "voxels-0017.npz": 5689,
+    "voxels-0018.npz": 5757,
+    "voxels-0019.npz": 4913,
+    "voxels-0020.npz": 5661,
+    "voxels-0021.npz": 9414,
+    "voxels-0022.npz": 7647,
+    "voxels-0023.npz": 7191,
+    "voxels-0024.npz": 10549,
+    "voxels-0025.npz": 6995,
+    "voxels-0026.npz": 6462,
+    "voxels-0027.npz": 4340,
+    "voxels-0028.npz": 4827,
+    "voxels-0029.npz": 3321,
+    "voxels-0030.npz": 3692,
+    "voxels-0031.npz": 3810,
+    "voxels-0032.npz": 4188,
+    "voxels-0033.npz": 3666,
+    "voxels-0034.npz": 4408,
+    "voxels-0035.npz": 3824,
+    "voxels-0036.npz": 3604,
+    "voxels-0037.npz": 6086,
+    "voxels-0038.npz": 3712,
+    "voxels-0039.npz": 7403,
+    "voxels-0040.npz": 5726,
+    "voxels-0041.npz": 5213,
+    "voxels-0042.npz": 4764,
+    "voxels-0043.npz": 5521,
+    "voxels-0044.npz": 4087,
+    "voxels-0045.npz": 5017,
+    "voxels-0046.npz": 6194,
+    "voxels-0047.npz": 8388,
+    "voxels-0048.npz": 22380,
+    "voxels-0049.npz": 14166,
+    "voxels-0050.npz": 7652,
+    "voxels-0051.npz": 7695,
+    "voxels-0052.npz": 7671,
+    "voxels-0053.npz": 8032,
+    "voxels-0054.npz": 4879,
+    "voxels-0055.npz": 11194,
+    "voxels-0056.npz": 10610,
+    "voxels-0057.npz": 7461,
+    "voxels-0058.npz": 4600,
+    "voxels-0059.npz": 5061,
+    "voxels-0060.npz": 7301,
+    "voxels-0061.npz": 10458,
+    "voxels-0062.npz": 4523,
+    "voxels-0063.npz": 4144,
+    "voxels-0064.npz": 4808,
+    "voxels-0065.npz": 4177,
+    "voxels-0066.npz": 4876,
+    "voxels-0067.npz": 3789,
+    "voxels-0068.npz": 3354,
+    "voxels-0069.npz": 4274,
+    "voxels-0070.npz": 6426,
+    "voxels-0071.npz": 13642,
+    "voxels-0072.npz": 7082,
+    "voxels-0073.npz": 4746,
+    "voxels-0074.npz": 3409,
+    "voxels-0075.npz": 5627,
+    "voxels-0076.npz": 7275,
+    "voxels-0077.npz": 5556,
+    "voxels-0078.npz": 5351,
+    "voxels-0079.npz": 7689,
+    "voxels-0080.npz": 3649,
+    "voxels-0081.npz": 6978,
+    "voxels-0082.npz": 8534,
+    "voxels-0083.npz": 8821,
+    "voxels-0084.npz": 8273,
+    "voxels-0085.npz": 5283,
+    "voxels-0086.npz": 4007,
+    "voxels-0087.npz": 4647,
+    "voxels-0088.npz": 3094,
+    "voxels-0089.npz": 3744,
+    "voxels-0090.npz": 4464,
+    "voxels-0091.npz": 7614,
+    "voxels-0092.npz": 2912,
+    "voxels-0093.npz": 4605,
+    "voxels-0094.npz": 5882,
+    "voxels-0095.npz": 5736,
+    "voxels-0096.npz": 7584,
+    "voxels-0097.npz": 5849,
+    "voxels-0098.npz": 3526,
+    "voxels-0099.npz": 3583,
+    "voxels-0100.npz": 5625,
+    "voxels-0101.npz": 5543,
+    "voxels-0102.npz": 5515,
+    "voxels-0103.npz": 2534,
+    "voxels-0104.npz": 5997,
+    "voxels-0105.npz": 8902,
+    "voxels-0106.npz": 3550,
+    "voxels-0107.npz": 5348,
+    "voxels-0108.npz": 3271,
+    "voxels-0109.npz": 4060,
+    "voxels-0110.npz": 6338,
+    "voxels-0111.npz": 3899,
+    "voxels-0112.npz": 3031,
+    "voxels-0113.npz": 4403,
+    "voxels-0114.npz": 3882,
+    "voxels-0115.npz": 3813,
+    "voxels-0116.npz": 3985,
+    "voxels-0117.npz": 3212,
+    "voxels-0118.npz": 3441,
+    "voxels-0119.npz": 3089,
+    "voxels-0120.npz": 3515,
+    "voxels-0121.npz": 3751,
+    "voxels-0122.npz": 10049,
+    "voxels-0123.npz": 11015,
+    "voxels-0124.npz": 3585,
+    "voxels-0125.npz": 807,
+    "buildings-0000.bin": 1066896,
+    "buildings-0001.bin": 535968,
+    "buildings-0002.bin": 371088,
+    "buildings-0003.bin": 422568,
+    "buildings-0004.bin": 377928,
+    "buildings-0005.bin": 502416,
+    "buildings-0006.bin": 363456,
+    "buildings-0007.bin": 230544,
+    "buildings-0008.bin": 155016,
+    "buildings-0009.bin": 125712,
+    "buildings-0010.bin": 191304,
+    "buildings-0011.bin": 175752,
+    "buildings-0012.bin": 252720,
+    "buildings-0013.bin": 217008,
+    "buildings-0014.bin": 257976,
+    "buildings-0015.bin": 238464,
+    "buildings-0016.bin": 403632,
+    "buildings-0017.bin": 227304,
+    "buildings-0018.bin": 220608,
+    "buildings-0019.bin": 208656,
+    "buildings-0020.bin": 219888,
+    "buildings-0021.bin": 291096,
+    "buildings-0022.bin": 284688,
+    "buildings-0023.bin": 285192,
+    "buildings-0024.bin": 314568,
+    "buildings-0025.bin": 237096,
+    "buildings-0026.bin": 236520,
+    "buildings-0027.bin": 184608,
+    "buildings-0028.bin": 195408,
+    "buildings-0029.bin": 161496,
+    "buildings-0030.bin": 167040,
+    "buildings-0031.bin": 184536,
+    "buildings-0032.bin": 166896,
+    "buildings-0033.bin": 139104,
+    "buildings-0034.bin": 198360,
+    "buildings-0035.bin": 179712,
+    "buildings-0036.bin": 175392,
+    "buildings-0037.bin": 241056,
+    "buildings-0038.bin": 177912,
+    "buildings-0039.bin": 246960,
+    "buildings-0040.bin": 223344,
+    "buildings-0041.bin": 211824,
+    "buildings-0042.bin": 208800,
+    "buildings-0043.bin": 239328,
+    "buildings-0044.bin": 181944,
+    "buildings-0045.bin": 191304,
+    "buildings-0046.bin": 246456,
+    "buildings-0047.bin": 280440,
+    "buildings-0048.bin": 396216,
+    "buildings-0049.bin": 365688,
+    "buildings-0050.bin": 274464,
+    "buildings-0051.bin": 292968,
+    "buildings-0052.bin": 280008,
+    "buildings-0053.bin": 262872,
+    "buildings-0054.bin": 187848,
+    "buildings-0055.bin": 313056,
+    "buildings-0056.bin": 316728,
+    "buildings-0057.bin": 233208,
+    "buildings-0058.bin": 181512,
+    "buildings-0059.bin": 184608,
+    "buildings-0060.bin": 265896,
+    "buildings-0061.bin": 308808,
+    "buildings-0062.bin": 188712,
+    "buildings-0063.bin": 173304,
+    "buildings-0064.bin": 186624,
+    "buildings-0065.bin": 171000,
+    "buildings-0066.bin": 209160,
+    "buildings-0067.bin": 197640,
+    "buildings-0068.bin": 150768,
+    "buildings-0069.bin": 168984,
+    "buildings-0070.bin": 239544,
+    "buildings-0071.bin": 248976,
+    "buildings-0072.bin": 247176,
+    "buildings-0073.bin": 204192,
+    "buildings-0074.bin": 137952,
+    "buildings-0075.bin": 190800,
+    "buildings-0076.bin": 205344,
+    "buildings-0077.bin": 196128,
+    "buildings-0078.bin": 195984,
+    "buildings-0079.bin": 268056,
+    "buildings-0080.bin": 152136,
+    "buildings-0081.bin": 210024,
+    "buildings-0082.bin": 236592,
+    "buildings-0083.bin": 254376,
+    "buildings-0084.bin": 262152,
+    "buildings-0085.bin": 188568,
+    "buildings-0086.bin": 187992,
+    "buildings-0087.bin": 212328,
+    "buildings-0088.bin": 156528,
+    "buildings-0089.bin": 151344,
+    "buildings-0090.bin": 182592,
+    "buildings-0091.bin": 255816,
+    "buildings-0092.bin": 143856,
+    "buildings-0093.bin": 186696,
+    "buildings-0094.bin": 215424,
+    "buildings-0095.bin": 221616,
+    "buildings-0096.bin": 263952,
+    "buildings-0097.bin": 218880,
+    "buildings-0098.bin": 159120,
+    "buildings-0099.bin": 168840,
+    "buildings-0100.bin": 195696,
+    "buildings-0101.bin": 191592,
+    "buildings-0102.bin": 195696,
+    "buildings-0103.bin": 121176,
+    "buildings-0104.bin": 213624,
+    "buildings-0105.bin": 294696,
+    "buildings-0106.bin": 158832,
+    "buildings-0107.bin": 195624,
+    "buildings-0108.bin": 149688,
+    "buildings-0109.bin": 193536,
+    "buildings-0110.bin": 230040,
+    "buildings-0111.bin": 174528,
+    "buildings-0112.bin": 155376,
+    "buildings-0113.bin": 187056,
+    "buildings-0114.bin": 177336,
+    "buildings-0115.bin": 181224,
+    "buildings-0116.bin": 192672,
+    "buildings-0117.bin": 151560,
+    "buildings-0118.bin": 153432,
+    "buildings-0119.bin": 141912,
+    "buildings-0120.bin": 150984,
+    "buildings-0121.bin": 149760,
+    "buildings-0122.bin": 171360,
+    "buildings-0123.bin": 222624,
+    "buildings-0124.bin": 151056,
+    "buildings-0125.bin": 24552,
+    "green.bin": 14076,
+    "landmarks.json": 15792,
+    "roads.bin": 128160
+  }
+}
