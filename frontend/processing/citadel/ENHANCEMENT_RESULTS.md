@@ -1,5 +1,7 @@
 # Citadel presentation results — 8 November 2026
 
+> **Record of the work on 8 November 2026.** The measurements below are from that run. Commands, routes and paths may have changed since: the original `/` explorer page was removed (`/` opens the console), the 3D map is `/aleppo-3d` and needs sign-in, utility networks now come from the database, and `npm run test:simulation` no longer exists. For current instructions see the README in this folder and [frontend/README.md](../../README.md).
+
 Implemented a visual enhancement of the available user model, not a newly
 surveyed reconstruction of its current condition. Architectural and terrain
 geometry, openings, proportions and geographic registration are unchanged.
@@ -71,7 +73,7 @@ processing/.venv/Scripts/python processing/citadel/enhance.py
 npm run dev
 ```
 
-Open <http://127.0.0.1:3000/> or <http://127.0.0.1:3000/aleppo-3d>.
+Sign in to the console and open <http://localhost:3000/aleppo-3d>.
 Open Layers, then use the citadel focus/detail and Enhanced/Before controls.
 
 A recent dated, calibrated scan or suitable overlapping capture is still

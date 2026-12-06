@@ -1,6 +1,6 @@
 # Local Aleppo Citadel scan integration
 
-This component uses the already downloaded local model. It makes **no network requests** and does not read `key.txt`. `/aleppo-3d` uses the scan alongside the existing voxel city; `/` uses the previous citadel, as requested. Each server page passes an explicit `citadelSource` prop so server rendering and client hydration select the same model without reading the URL. Source GeoJSON, city model files and earlier citadel assets remain unchanged.
+This component uses the already downloaded local model. It makes **no network requests** and does not read `key.txt`. `/aleppo-3d` and the field app's `/embed/map` use the scan alongside the voxel city (`citadelSource="local_scan"`); the earlier citadel model is kept in `public/citadel` as an alternative. Each server page passes an explicit `citadelSource` prop so server rendering and client hydration select the same model without reading the URL. Source GeoJSON, city model files and earlier citadel assets remain unchanged.
 
 ## Reproduce from the repository root (PowerShell)
 
@@ -13,7 +13,7 @@ processing/.venv/Scripts/python processing/citadel_scan/build.py
 npm run dev
 ```
 
-Open <http://127.0.0.1:3000/aleppo-3d> for the local scan. <http://127.0.0.1:3000/> retains the previous citadel. The scan scene panel offers fast/detail/full models, focus on the citadel, entrance close-up and a visibility comparison. Full unsimplified geometry is the default; entrance close-up restores Full if a lighter level was selected. The original GLTF is never sent to the browser.
+Sign in to the console and open <http://localhost:3000/aleppo-3d> for the local scan. The scan scene panel offers fast/detail/full models, focus on the citadel, entrance close-up and a visibility comparison. Full unsimplified geometry is the default; entrance close-up restores Full if a lighter level was selected. The original GLTF is never sent to the browser.
 
 Optional build flags: `--input <local-folder> --output <output-directory> --qgis <qgis-directory>`. Source discovery requires exactly one `.gltf`/`.glb`; this particular colour recovery adapter validates the supplied GLTF and its matching OSG sidecars. An unsupported GLB or ambiguous directory fails explicitly rather than guessing.
 

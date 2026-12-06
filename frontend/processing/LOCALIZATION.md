@@ -1,80 +1,38 @@
 # Arabic / English interface and data
 
-The header language selector switches the current atlas between **العربية** and
-**English**. The choice is stored locally as `aleppo-language` and restored on
-reload. it applies to `/` and `/aleppo-3d`, including page direction,
-labels, search, model settings, metrics, generated-network controls and feature
-properties. Switching does not recreate the Three.js scene or fetch the model
-again; camera position and layer selections stay intact.
+The whole web app (console, 3D map, embedded map) is in **العربية** (default, right to left) and **English** (left to
+right). The language menu switches it live; the choice is kept in the `locale` cookie (so the server renders the right
+language) and in `localStorage`. Switching does not recreate the Three.js scene or reload the model; camera position
+and layer selections stay. All numbers, money and dates use Western digits (0–9), Arabic included.
 
-The custom header dropdown has native-language labels, a selected checkmark,
-and a responsive popup contained inside the fullscreen scene. Arrow keys,
-Home/End and Enter/Space select an option; Escape returns focus to the trigger.
-Tab and clicking outside dismiss the popup. Reduced-motion preferences disable
-its entrance animation.
+## Interface text
 
-## Data from Python and QGIS
+- `src/i18n/registry.ts` and `locales.json`: the only list of languages (code, direction, Intl locale, cookie).
+- `src/i18n/messages/ar.json` and `en.json`: every interface string, about 1,750 keys per language. Arabic is the
+  source; English must carry every key Arabic has. Messages are whole sentences with named `{placeholders}`; plurals
+  use CLDR categories.
+- `src/i18n/translate.ts`: the one lookup, used by React and by the imperative map code. Number arguments are wrapped
+  in bidi isolates so "80%" never flips in Arabic.
+- `src/i18n/react.tsx` (React), `src/i18n/dom.ts` (the map engine builds its UI without React: elements remember
+  their message key and are re-rendered in place), `src/i18n/server.ts` (language for each request),
+  `src/i18n/state.ts` (one browser store for both).
+- `src/i18n/format.ts`: the only place numbers, money and dates are formatted.
 
-The frontend localizes the existing Python manifests, height provenance,
-statistics, voxel units and landmark JSON when presenting them. Processing logs
-and source files themselves are not rewritten. Model coordinates, heights,
-IDs, geometry and sparse voxel data are unchanged.
+## Map data
 
-Names prefer the explicit `name:ar` / `name:en` source tag. The supplied dataset
-also has local display spellings for names lacking one language. The remaining
-fallback for a new proper name is transliteration, not a claim of an officially
-registered translated name. Current source-name coverage is checked against all
-366 named source features and all three generated landmark datasets.
-
-Property labels and categorical values have a shared dictionary. Source IDs,
-phone numbers, email addresses, URLs and colour codes remain identifiers.
-Links retain their original destinations but display a localized description.
-Alternate-language name fields are presented in the selected interface language;
-the inspector keeps their original keys/values in `data-source-key` and
-`data-source-value` attributes. Original source GeoJSON and network exports are
-preserved byte-for-byte. A localized inspector note explains this presentation.
-
-Search matches both original tags and localized display names. For example,
-`Citadel Cafe` and `القلعة كافيه` find the same entity. Switching while the
-inspector is open refreshes its text without changing the selected entity.
-
-## Implementation
-
-- `src/lib/map/locale.ts`: shared language state, formatting and source-field helpers.
-- `locale-catalog.ts`: interface, metadata and enum translations.
-- `locale-names.ts`: display spellings for the actual local dataset.
-- `locale-dom.ts`: lifecycle-managed localization of the existing imperative UI.
-- `language-menu.ts`: shared, keyboard-accessible language dropdown.
-- `use-language.ts`: React subscription using `useSyncExternalStore`.
-- Existing React and map-engine components subscribe to the same state; no
-  additional frontend or Python dependencies are required.
-
-The DOM localizer observes text and selected accessibility attributes, never
-frequently updated label-position styles. It preserves elements, event handlers,
-native control state and geographic records. Nested owners share one observer
-and dispose it when the final owner unmounts.
-
-The bottom landmark dock and photo/document controls remain removed.
+`src/lib/map/locale.ts` maps data, not interface copy: feature names, OSM tag keys and values (under `osm.*` in the
+message files) and search. Names are never machine-translated: English shows `name:en`, or a curated spelling from
+`src/lib/map/locale-names.ts`, otherwise the original. Source IDs, phone numbers, email addresses, URLs and colour
+codes stay as they are. Search matches both original tags and display names, so `Citadel Cafe` and `القلعة كافيه`
+find the same place. Source GeoJSON, model files and exports are never rewritten.
 
 ## Checks
 
 ```powershell
+npm run check              # i18n:check (every key in both packs, no hard-coded UI strings) + check:digits
 npx tsx scripts/test-localization.ts
+npm run test:i18n-theme    # rendered pages in AR/EN × light/dark × 375/1440 px (Playwright)
 npm run typecheck
-npm run test:simulation
-node scripts/test-language-viewer.mjs
-node scripts/test-reference-viewer.mjs
-npx next build --webpack
 ```
 
-Unit checks cover every actual named feature, Python landmark labels, Arabic
-metadata label/value coverage, enum provenance, source preference, search and
-unchanged source records. Browser checks cover live switching in both directions,
-all map names, metadata, fictional networks, right/left text direction, persisted
-choice, mobile layout and absence of model reloads. The data parity regression
-verifies the original 370 labels and identical 34,097-feature network export.
-
-Logs: `language-browser.log`, `language-reference-regression.log`,
-`language-build.log`. Source backups are under
-`processing/output-language-backup-*`. Screenshots are under
-`.browser-test/language-*.png`.
+`npm run build` runs `npm run check` first, so a missing translation or an Arabic-Indic digit fails the build.

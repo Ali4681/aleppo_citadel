@@ -46,11 +46,11 @@ attribution are displayed in the viewer.
 
 ## Regenerate
 
-From `D:\aleppo_map2` in PowerShell:
+From the `frontend/` folder in PowerShell, with the source PDF saved somewhere on your machine:
 
 ```powershell
 processing/.venv/Scripts/python -m pip install -r processing/grand_mosque/requirements.txt
-processing/.venv/Scripts/python processing/grand_mosque/build.py --pdf 'C:\Users\Ali Albayati\Desktop\الجامع الكبير.pdf'
+processing/.venv/Scripts/python processing/grand_mosque/build.py --pdf 'path\to\الجامع الكبير.pdf'
 npm run dev
 ```
 

@@ -1,6 +1,7 @@
 # Aleppo metric voxel pipeline
 
-Run commands from `D:\aleppo_map2`. Processing is offline and never runs inside the Next.js server.
+Run commands from the `frontend/` folder. Paths below use the Windows virtual environment layout
+(`processing/.venv/Scripts/python`); on macOS and Linux use `processing/.venv/bin/python`. Processing is offline and never runs inside the Next.js server.
 
 ```powershell
 python -m venv processing/.venv
@@ -9,7 +10,7 @@ processing/.venv/Scripts/python processing/run.py --backup-existing
 npm run dev
 ```
 
-Open http://127.0.0.1:3000/aleppo-3d. The existing `/` explorer remains available.
+Sign in to the console, then open http://localhost:3000/aleppo-3d (the API must be running; see [../README.md](../README.md)).
 `--backup-existing` renames recognized previous output directories with UTC timestamps before regeneration. Without it, existing outputs are refused. Source data and existing `public/old` models are never changed by this pipeline.
 
 ## Configuration
@@ -65,14 +66,18 @@ Each `public/aleppo-model-{size}m` folder contains:
 - `green.bin`: same XYZ encoding, three vertices per triangle.
 - `landmarks.json`: local positions and original source properties.
 
-Reported `files` sizes cover payloads before the summary/manifest themselves are written. `duration_seconds` includes inspection, preparation, rasterization and export, excluding final summary writes. Generated outputs, venv and preserved backups are gitignored; a fresh checkout needs generation. There is no backend API or database.
+Reported `files` sizes cover payloads before the summary/manifest themselves are written. `duration_seconds` includes inspection, preparation, rasterization and export, excluding final summary writes. Generated outputs, venv and preserved backups are gitignored; a fresh checkout needs generation.
+
+The voxel models are static files served by Next.js. Everything that changes (building records, approved damage,
+priority scores, utility networks, outage state) comes from the API in [`../../backend`](../../backend) and is drawn
+on top of the voxels. Each processed building keeps its source id (`source_id`, e.g. the OSM way `w1095630265`), which
+matches the `externalId` of its record in the database, so a click on the map opens the right record.
 
 ## Validation
 
 ```powershell
 processing/.venv/Scripts/python -m pytest -c processing/pytest.ini -q
 npm run typecheck
-npm run test:simulation
 npm run build
 # Browser check, against a running production server on port 3001:
 npm run start -- --port 3001

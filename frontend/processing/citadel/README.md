@@ -68,7 +68,7 @@ node scripts/test-citadel-enhancement.mjs
 npx next build --webpack
 ```
 
-The homepage `/` and `/aleppo-3d` use this viewer. Logs are
+`/aleppo-3d` (also embedded in the console and the field app) uses this viewer. Logs are
 `processing/citadel-enhancement-*.log`; comparison screenshots are
 `.browser-test/citadel-enhanced*.png` and
 `.browser-test/citadel-enhancement-before.png`. Source backups are under
@@ -83,7 +83,7 @@ processing/.venv/Scripts/python processing/citadel/import_user_model.py
 npm run dev
 ```
 
-The default app address is now **http://127.0.0.1:3000/aleppo-3d** for both development and production scripts. The importer validates the staged GLB and backs up the previous citadel output before promotion. `citadel.json` records source SHA-256, retained triangle counts and axis registration. Source/model rights are recorded in the active `public/citadel/SOURCES.md`.
+The map is at **http://localhost:3000/aleppo-3d** (sign in to the console first). The importer validates the staged GLB and backs up the previous citadel output before promotion. `citadel.json` records source SHA-256, retained triangle counts and axis registration. Source/model rights are recorded in the active `public/citadel/SOURCES.md`.
 
 ## Previous procedural model
 

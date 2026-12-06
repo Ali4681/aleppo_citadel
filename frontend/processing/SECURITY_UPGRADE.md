@@ -1,5 +1,7 @@
 <!-- next-upgrade: security; path="." -->
 
+> **Record of the work on 27 October 2026.** The measurements below are from that run. Commands, routes and paths may have changed since: the original `/` explorer page was removed (`/` opens the console), the 3D map is `/aleppo-3d` and needs sign-in, utility networks now come from the database, and `npm run test:simulation` no longer exists. For current instructions see the README in this folder and [frontend/README.md](../README.md).
+
 # Next.js security update — 27 October 2026
 
 Upgraded the existing app from **Next.js 16.4.0 to 16.4.3**, the exact target
@@ -30,9 +32,9 @@ requests were checked. No equivalent work was found; the PR query returned `[]`.
 Original package/config files are backed up in
 `processing/output-security-upgrade-backup-20261027-010803/`.
 
-An isolated worktree was used at `D:\aleppo_map2-security-16.4.3`, branch
+An isolated worktree was used at `a separate worktree`, branch
 `chore/security-next-16.4.3`. Commit **f6df45b** contains only the three dependency
-and configuration files. The same changes were also applied to `D:\aleppo_map2`
+and configuration files. The same changes were also applied to the project folder
 while preserving its pre-existing uncommitted city/viewer changes. No remote
 branch or pull request was published.
 

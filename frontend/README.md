@@ -1,84 +1,154 @@
-# حلب القديمة — Next.js + TypeScript
+# Aleppo Atlas — web console and 3D map (frontend)
 
-الواجهة تتضمن شريط بحث علوي، لوحة إعدادات قابلة للطي، لوحة شبكات مستقلة، مفتاحًا مختصرًا للألوان، وزر ملء الشاشة في المتصفحات التي تدعمه. تُطوى الإعدادات تلقائيًا على الهاتف لإتاحة مساحة للخريطة. التصميم في `src/app/interface.css` وترتيب الأدوات في `src/lib/map/interface.ts`؛ بيانات المدينة والمجسمات مستقلة عنهما.
+Next.js (App Router) + React + Three.js. One app holds two things:
 
-تعرض المدينة حاليًا مباني بحدودها الأصلية وأفنيتها من GeoJSON، مع ألوان حجرية هادئة وأسقف متنوعة وخامات حجرية ونوافذ وأبواب تقريبية. توجد حواجز أسطح وتجهيزات سطحية بسيطة مولّدة لبعض المباني العادية، وليست من مسح فعلي. القلعة ومبانيها بلا نوافذ وأبواب مولّدة. الإضاءة شمسية بظلال ناعمة، وتبقى الشبكات وأدوات التحكم مستقلة عن أسلوب المباني.
+- **The asset console**: dashboard, 3D map, registers of buildings, roads and networks, assessment review, work
+  lists, reports, users, roles, settings and the change log.
+- **The 3D city**: Old Aleppo and its citadel rendered in Three.js from processed OpenStreetMap / QGIS data, coloured
+  by damage, priority or network service, with the sample utility networks drawn above and below ground.
 
-## الشبكات الوهمية
+Arabic (default, right to left) and English; light and dark themes. Everything needs sign-in; the API is
+[`../backend`](../backend).
 
-توجد لوحة مستقلة أعلى يسار الخريطة بعنوان «شبكات تجريبية — بيانات وهمية». تعرض الكهرباء بأعمدة وعوارض وعوازل وأربعة أسلاك متدلية ومحولات عند بعض التفرعات، والهاتف بأعمدة خشبية وكابلات وصناديق توزيع. الصرف أنابيب مائلة مع غرف وأغطية تفتيش وأسهم جريان، والمياه أنابيب بأقطار مختلفة وصمامات ذات عجلات وأغطية سطحية. زر «معاينة المرافق عن قرب» يقرّب الكاميرا تلقائيًا. يمكن إظهار كل شبكة وإخفاؤها وطي اللوحة.
+## Requirements
 
-الوضع الافتراضي بخامات طبيعية وحجب واقعي: الأنابيب المدفونة لا تظهر من خلال الأرض. فعّل «إخفاء الأرض والمباني لفحص الشبكات» أو «رؤية الشبكات عبر الأرض والمباني» لفحصها. خيار «ألوان توضيحية للشبكات» يلوّن النماذج بحسب المفتاح عند الحاجة. انقر عنصرًا لعرض ارتفاعه أو عمقه الافتراضي ومواصفاته ثم «الاقتراب من العنصر». تُراعى أحجام الأنابيب والأعمدة التقريبية، لذلك يفضّل الاقتراب لرؤية التفاصيل.
+- Node.js 20.9 or later and npm
+- The API running (see [../backend/README.md](../backend/README.md))
+- Optional, only to rebuild the voxel city model: Python 3.11+ (see [Map data](#map-data))
 
-تُختار مواضع بجانب الشارع، وتُقسّم المسافات الطويلة إلى بحور تقارب 32 مترًا، وتُزال نقاط الانعطاف الصغيرة مع الحفاظ على التقاطعات. يُفحص تقاطع المسارات مع مساحات المباني كل نحو 3 أمتار، وتُستبعد المقاطع المتعارضة بدل اختراع تحويلة هندسية. قد تبقى الشبكات مجزأة؛ النموذج ليس تصميمًا متصلًا معتمدًا. لا تُنشأ مسارات على تل القلعة أو الجسور والأنفاق، ولا أسلاك فوق الممرات المغطاة والأزقة الأضيق. مناسيب الصرف متسقة عند العقد ويتجه كل مقطع إلى منسوب أقل، لكنها مشتقة من دالة تجريبية وليست من مسح تضاريس أو حساب هيدروليكي.
+## Run it
 
-المسارات والمواصفات والحالات مولّدة حتميًا للتجربة، وليست بيانات بنية تحتية حقيقية أو تصميمًا كهربائيًا أو هيدروليكيًا. زر GeoJSON يصدّر الوسوم `simulated` و`installation` و`depth_m` و`height_m` و`from_level_m` و`to_level_m`، مع تنبيه لكل معلم. المناسيب نسبة إلى الأرض المحلية وليست ارتفاعات WGS84؛ تبقى الإحداثيات الجغرافية ثنائية الأبعاد. يتضمن `simulation.ts` التوليد، و`utility-models.ts` المجسمات، و`utilities.ts` الواجهة. للتحقق من ثبات التوليد وحدود الخريطة واتصال العقد وتناقص مناسيب الصرف وتجنّب المباني والتصدير: `npm.cmd run test:simulation`.
-
-خريطة ثلاثية الأبعاد بواجهة عربية RTL، مبنية على بيانات `qgis` المحلية، باستخدام Next.js App Router وReact وThree.js. مكتبة العرض تُحزم مع التطبيق؛ لا يحتاج العرض إلى CDN أو خادم Python.
-
-## التشغيل
-
-المتطلبات: Node.js 20.9 أو أحدث وnpm. نفّذ داخل مجلد المشروع:
-
-```powershell
-npm.cmd install
-npm.cmd run data:build
-npm.cmd run dev
+```bash
+cp .env.example .env.local      # NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+npm install
+npm run data:build              # map data in public/old (from qgis/)
+npm run dev                     # http://localhost:3000
 ```
 
-افتح http://localhost:3000 واترك نافذة التشغيل مفتوحة. على الأنظمة الأخرى استخدم `npm` بدل `npm.cmd`.
+On Windows PowerShell use `npm.cmd` if `npm` is blocked by the execution policy. If port 3000 is taken:
+`npm run dev -- --port 3001`.
 
-نسخة الإنتاج:
+Production build (runs the i18n and digit checks, rebuilds the map data, then builds):
 
-```powershell
-npm.cmd run build
-npm.cmd run start
+```bash
+npm run build
+npm run start
 ```
 
-أمر `build` يعيد توليد البيانات ويبني التطبيق. للتحقق من الأنواع: `npm.cmd run typecheck`.
+### Environment (`.env.local`)
 
-## الملفات والبيانات
+| Variable | Meaning |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | The API base URL, e.g. `http://localhost:8000/api/v1` |
+| `ALLOWED_DEV_ORIGINS` | Optional. The computer's LAN address, so the dev server also serves a phone (field app's embedded map) |
 
-- `src/app`: صفحة Next.js والتنسيق العام.
-- `src/components/VoxelCity.tsx`: عارض المدينة ثلاثي الأبعاد والقلعة.
-- `src/lib/map/types.ts`: أنواع GeoJSON والبيانات ودوال التعامل معها.
-- `scripts/build.ts`: دمج `qgis` وتوليد ملفات العرض دون تنزيل.
-- `scripts/qgis-source.ts`: قراءة الطبقات وإزالة التكرار والحقول الفارغة.
-- `scripts/config.ts`: حدود المنطقة وموقع القلعة والإسقاط المحلي.
-- `scripts/fetch.ts`: نسخة TypeScript من السكربت المحلي الذي كان في `fetch.mjs`، مع الحفاظ على حساب حدوده وخياراته؛ لا ينزّل Overpass.
-- `public/old`: البيانات المولّدة التي يقرأها المتصفح.
+## Routes
 
-يستخدم البناء `qgis` تلقائيًا. توجد 17,175 ميزة بعد إزالة التكرار. لتغيير حجم الخلية أو المصدر:
+| Route | What it is |
+| --- | --- |
+| `/` | Redirects to the console |
+| `/admin/assets` | The console (sign-in, then the pages your role allows) |
+| `/aleppo-3d` | The full-screen 3D city |
+| `/embed/map?lang=ar\|en&theme=light\|dark` | The map alone, for the field app's WebView. The page is public; its data needs the token the app sends over the bridge |
+| `/session` | Keeps the console's token in an httpOnly cookie so map files and pages are signed in too |
 
-```powershell
-npx.cmd tsx scripts/build.ts 2 qgis
-npx.cmd tsx scripts/build.ts 4 old.geojson
+### Sign-in
+
+`src/proxy.ts` runs on every request: only the console page (which shows the sign-in screen), `/session` and the
+`/embed/map` shell are open. Any other page redirects to sign-in, and every data file (footprints, voxel models,
+overlays) answers 401 without a valid session. After sign-in the console stores its API token in an httpOnly cookie
+through `/session`; the proxy checks that cookie against the API (cached for a minute). Permissions themselves are
+enforced by the API, not by the frontend.
+
+## Console pages
+
+Grouped as in the sidebar; each appears only with the matching permission.
+
+- **Overview**: dashboard (damage distribution, assessment progress, most damaged buildings, cost totals, priority).
+- **Map**: the 3D map with damage, priority and outage layers.
+- **Data**: buildings, roads and networks registers, record panels with history, create and edit sheets.
+- **Work**: assessment review (with the AI suggestion and heatmaps), my submissions, cost and heritage work lists.
+- **Reports**: CSV and GeoJSON exports, change log.
+- **Administration**: users, roles and permissions, neighbourhoods, security log, settings (AI gate, cost estimate,
+  priority weights and evaluation).
+- **Account**: profile and password.
+
+There is also a command palette (Ctrl+K / ⌘K) for jumping between pages and records.
+
+## Code layout
+
+```
+src/
+  app/                      routes, global CSS, design tokens (tokens.css), session route
+  components/
+    VoxelCity.tsx           the 3D city viewer
+    EmbedMap.tsx            map for the field app
+    console/                the console: Shell, AdminConsole and one folder per page
+  lib/
+    map/                    map data types, loaders, utility network models, embed bridge
+    damage.ts, priority.ts, estimate.ts, server-session.ts
+  i18n/                     translations (messages/ar.json, messages/en.json) and helpers
+scripts/                    map data build and browser tests
+processing/                 Python voxel pipeline and the citadel / Grand Mosque models
+qgis/                       source GeoJSON exported from QGIS
+public/                     generated map data and 3D models served to the browser
 ```
 
-عدّل `BBOX` في `scripts/config.ts` ثم أعد بناء البيانات. للاستخدام الاختياري للسكربت المحلي بحدود تلقائية أو محددة:
+Design rules (colours, type, components) are in [DESIGN.md](DESIGN.md).
 
-```powershell
-npm.cmd run fetch -- 3 qgis
-npm.cmd run fetch -- 3 qgis --bbox=36.188,37.145,36.206,37.172
+## Map data
+
+`npm run data:build` merges the QGIS exports in `qgis/` (17,175 features after de-duplication) and writes the files
+the viewer reads to `public/old`. The area bounds and citadel position are in `scripts/config.ts`. Another cell size
+or source:
+
+```bash
+npx tsx scripts/build.ts 2 qgis
+npx tsx scripts/build.ts 4 old.geojson
 ```
 
-هذا الأمر يكتب أيضًا إلى `public/old`. البناء العادي يستخدم الحدود المشتركة في `scripts/config.ts`. ملفات مجلد `old` القديمة ليست مصدر العرض الجديد. بعد تعديل البيانات حدّث صفحة المتصفح؛ لا تفتح ملفات HTML مباشرةً.
+The metric voxel models (`public/aleppo-model-{1,2,5}m`) are not committed. They are made by the Python pipeline:
 
-## التحكم
+```bash
+python -m venv processing/.venv
+processing/.venv/Scripts/python -m pip install -r processing/requirements.txt   # bin/python on macOS/Linux
+npm run voxel:build -- --backup-existing
+```
 
-اسحب بالزر الأيسر لتحريك الخريطة، والعجلة للتقريب والابتعاد نحو المؤشر، وCtrl مع السحب أو الزر الأيمن للدوران وتغيير الميل. أزرار جانبية للتقريب والعودة إلى القلعة وتوجيه الشمال. على اللمس: إصبع للتحريك وإصبعان للتقريب والدوران.
+More detail:
 
-يمكن إغلاق لوحة التحكم وإعادة فتحها، وإخفاء جميع الأسماء، وتبديل رموز الخدمات والظلال. منزلق الارتفاع يغيّر ارتفاع المباني والأشجار. ابحث عن اسم أو وسم، أو انقر على معلم لعرض بياناته وروابطه. مفتاح الألوان والأشكال أسفل الشاشة قابل للطي.
+- [processing/README.md](processing/README.md): the voxel pipeline (heights, voxel rules, output format)
+- [processing/REFERENCE_OVERLAYS.md](processing/REFERENCE_OVERLAYS.md): labels, trees and searchable data on the map
+- [processing/VIEWER_DESIGN.md](processing/VIEWER_DESIGN.md): viewer interface and camera navigation
+- [processing/LOCALIZATION.md](processing/LOCALIZATION.md): Arabic and English
+- [processing/citadel_scan/README.md](processing/citadel_scan/README.md): the citadel scan shown by default
+- [processing/citadel/README.md](processing/citadel/README.md): the earlier citadel models, sources, licence, accuracy
+- [processing/grand_mosque/README.md](processing/grand_mosque/README.md): the Great Mosque model
+- [processing/CAFE_PLACEMENT.md](processing/CAFE_PLACEMENT.md): a display correction near the citadel entrance
 
-## حدود النموذج واستكشاف المشاكل
+### What the model is, and is not
 
-حدود المباني والأفنية والمسارات من GeoJSON. الارتفاعات المفقودة وتفاصيل الواجهات والتجهيزات السطحية تقديرية، ولا تمثّل الألوان الواجهات الأصلية بدقة. هذا نموذج بصري محسّن وليس إعادة بناء فوتوغرافية للمدينة. شكل تل القلعة وارتفاعه والسور العلوي تقديرات بصرية، وليس نموذج تضاريس مسجّلًا. بيانات الضرر وأوصافه القديمة لا تثبت الحالة الحالية. قياسات سقوف الممرات ومستويات الجسور تقديرية، وتبقى الأنفاق تحت الأرض.
+Building footprints, courtyards and routes come from GeoJSON. Missing heights, façade details and roof equipment are
+estimated, and colours do not reproduce the real façades. The citadel hill and upper wall are visual estimates, not
+a surveyed terrain. The utility networks are **generated sample data** (labelled as such in the interface and the
+GeoJSON export), not real infrastructure. Old damage tags in the source data do not prove the current state; current
+damage comes from approved assessments in the API.
 
-إذا فقدت ملفات البيانات شغّل `npm.cmd run data:build`. عند البطء أوقف الظلال واستخدم خلية 4. إذا كان المنفذ مشغولًا جرّب `npm.cmd run dev -- --port 3001`. قد تحتاج الإنترنت أثناء تثبيت الحزم؛ بيانات العرض وخاماته محلية بعد التثبيت. تم فحص TypeScript بوضع strict، وبناء الإنتاج، واختبار العرض والتحكم والبحث والأزرار في Chrome في وضعي الإنتاج والتطوير.
+## Map controls
 
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)، وفق ترخيص ODbL.
-# Metric voxel pipeline
+Left-drag pans, the wheel zooms toward the cursor, right-drag or Ctrl+drag rotates and tilts. Side buttons zoom,
+return to the citadel and face north. On touch: one finger pans, two fingers zoom and rotate. Click a building to see
+its record; search by name or tag.
 
-The new `/aleppo-3d` route and Python processing workflow are documented in [processing/README.md](processing/README.md). Existing explorer functionality is preserved.
+## Checks
 
-The separate architectural citadel layer, reconstruction source, licensing and accuracy limits are documented in [processing/citadel/README.md](processing/citadel/README.md).
+| Command | What it checks |
+| --- | --- |
+| `npm run typecheck` | TypeScript (strict) |
+| `npm run check` | Every translation key exists in both languages, no hard-coded UI strings, Western digits |
+| `npm run test:localization` | Localization of the viewer |
+| `npm run test:i18n-theme` | Language and theme switching in a browser (Playwright) |
+
+## Credits
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL.

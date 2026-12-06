@@ -1,5 +1,7 @@
 # Aleppo Citadel implementation results
 
+> **Record of the work on 26 October 2026.** The measurements below are from that run. Commands, routes and paths may have changed since: the original `/` explorer page was removed (`/` opens the console), the 3D map is `/aleppo-3d` and needs sign-in, utility networks now come from the database, and `npm run test:simulation` no longer exists. For current instructions see the README in this folder and [frontend/README.md](../../README.md).
+
 Verified locally on 26 October 2026. This is a separate, source-constrained **approximate architectural reconstruction**, not a surveyed model or photogrammetric scan. No licensed detailed survey geometry was acquired. The research comparison and licensing record is in [SOURCES.md](SOURCES.md), also delivered at `/citadel/SOURCES.md`.
 
 ## View and regenerate
@@ -47,7 +49,7 @@ The existing 16,016-building voxel city, its source files, all three resolutions
 - Citadel Playwright suite covers complete city loading, embedded textures, south/east/mobile views, mosque navigation, raycast selection, layer toggle, focus/reset and simulated missing-GLB handling without losing the city. Final logs and screenshots are listed below.
 - No lint script exists in the application.
 
-Performance measurements are in [the browser trace](../../.browser-test/citadel-performance.json). The test uses headless Chromium **SwiftShader software rendering**, not a hardware GPU benchmark. Frame intervals mix on-demand idle frames and orbit interaction; their median must not be interpreted as sustained rendered FPS. Earlier full-city interaction in software rendering was slow, with long frame intervals. The 5 m preset reduces city geometry. No frame-rate guarantee is made for arbitrary desktop or mobile hardware.
+Performance measurements are in the browser trace `.browser-test/citadel-performance.json` (local only, not committed). The test uses headless Chromium **SwiftShader software rendering**, not a hardware GPU benchmark. Frame intervals mix on-demand idle frames and orbit interaction; their median must not be interpreted as sustained rendered FPS. Earlier full-city interaction in software rendering was slow, with long frame intervals. The 5 m preset reduces city geometry. No frame-rate guarantee is made for arbitrary desktop or mobile hardware.
 
 The viewer avoids continuous rendering while idle, loads the independent asset after city chunks, uses two material meshes, bounds shadows to the citadel with a 1024 px map, and disposes model geometry, materials, embedded texture images and the shadow map on cleanup. The city remains usable if the optional citadel fails to load.
 

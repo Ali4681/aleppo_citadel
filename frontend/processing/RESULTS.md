@@ -1,6 +1,8 @@
 # Implementation and verification results
 
-Verified on 2026-10-26 in `D:\aleppo_map2`, using Python 3.13.15, Next.js 16.4.0, React 19.3.0 and Three.js 0.160.0. The original homepage, source GeoJSON and legacy models are preserved. No Python backend, pickle, GLB or pre-existing Python environment was found; the existing TypeScript voxel-column renderer and `public/old` assets remain available separately.
+> **Record of the work on 26 October 2026.** The measurements below are from that run. Commands, routes and paths may have changed since: the original `/` explorer page was removed (`/` opens the console), the 3D map is `/aleppo-3d` and needs sign-in, utility networks now come from the database, and `npm run test:simulation` no longer exists. For current instructions see the README in this folder and [frontend/README.md](../README.md).
+
+Verified on 2026-10-26 in the project folder, using Python 3.13.15, Next.js 16.4.0, React 19.3.0 and Three.js 0.160.0. The original homepage, source GeoJSON and legacy models are preserved. No Python backend, pickle, GLB or pre-existing Python environment was found; the existing TypeScript voxel-column renderer and `public/old` assets remain available separately.
 
 ## Run
 
@@ -36,7 +38,7 @@ Optional output contains 810 highway-tagged road/path features, 52 green-area fe
 - `npm run test:simulation`: passed; existing road graph checks report 19,324 segments and 17,881 nodes.
 - `npm run build`: passed, including the existing legacy data builder. Its legacy outputs were backed up and restored.
 - Final `npx next build --webpack`: passed after the mobile camera adjustment; `/`, `/_not-found` and `/aleppo-3d` generated successfully.
-- Playwright Chromium: passed desktop/mobile model loading, road toggle, landmark focus, reset, 2 m/5 m model switching, simulated missing 1 m model error and recovery. No JavaScript or shader errors. Screenshots inspected at [.browser-test/aleppo-desktop.png](../.browser-test/aleppo-desktop.png) and [.browser-test/aleppo-mobile.png](../.browser-test/aleppo-mobile.png).
+- Playwright Chromium: passed desktop/mobile model loading, road toggle, landmark focus, reset, 2 m/5 m model switching, simulated missing 1 m model error and recovery. No JavaScript or shader errors. Screenshots inspected at `.browser-test/aleppo-desktop.png` (local only, not committed) and `.browser-test/aleppo-mobile.png` (local only, not committed).
 - No lint command is configured in this repository.
 - The existing Next.js version emits a security advisory during the build; `npm audit` reports one critical vulnerable dependency, Next.js. The framework version was preserved; upgrading it remains separate maintenance work.
 
