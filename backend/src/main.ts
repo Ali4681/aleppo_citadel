@@ -18,7 +18,8 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true, forbidUnknownValues: true, transformOptions: { enableImplicitConversion: false } }));
   const swagger = new DocumentBuilder().setTitle('Aleppo City Assets API').setDescription('Versioned urban asset registry for buildings, streets, roads and utility networks.').setVersion('1.0.0').addBearerAuth().build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
-  await app.listen(process.env.PORT ?? 8000);
+  // HOST defaults to every interface, so the field app can reach the API over the LAN (Expo Go on a phone).
+  await app.listen(process.env.PORT ?? 8000, process.env.HOST ?? '0.0.0.0');
 }
 
 await bootstrap();

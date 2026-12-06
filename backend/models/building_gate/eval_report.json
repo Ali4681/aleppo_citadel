@@ -1,0 +1,197 @@
+{
+  "threshold": 0.35,
+  "modelVersion": "building-gate-clip-b32-2026-12-05",
+  "measuredAt": "2026-12-05T20:55:11.414Z",
+  "sampled": {
+    "n": 300,
+    "perClass": 100,
+    "rawPassRate": 0.8466666666666667,
+    "byClass": {
+      "intact": {
+        "n": 100,
+        "passRate": 0.58
+      },
+      "partial": {
+        "n": 100,
+        "passRate": 0.96
+      },
+      "severe": {
+        "n": 100,
+        "passRate": 1
+      }
+    }
+  },
+  "inSplitNotBuilding": {
+    "n": 43,
+    "refusedRate": 0.9767441860465116
+  },
+  "borderline": {
+    "n": 6,
+    "refused": 1
+  },
+  "positives": {
+    "n": 251,
+    "passRate": 0.9880478087649402,
+    "byClass": {
+      "intact": {
+        "n": 57,
+        "passRate": 0.965
+      },
+      "partial": {
+        "n": 94,
+        "passRate": 0.989
+      },
+      "severe": {
+        "n": 100,
+        "passRate": 1
+      }
+    },
+    "bySource": {
+      "eidseg": {
+        "n": 131,
+        "passRate": 0.985
+      },
+      "crisismmd": {
+        "n": 120,
+        "passRate": 0.992
+      }
+    },
+    "refusedByPrecheck": {
+      "too_small": 0,
+      "blank": 0,
+      "too_dark": 0
+    },
+    "refused": [
+      {
+        "path": "D:\\dataset\\merged\\test\\intact\\eidseg_train_nepal_eq_none_im_23427.jpg",
+        "class": "intact",
+        "source": "eidseg",
+        "reason": "clip",
+        "score": 0.23079318414021985,
+        "topPrompt": "a group of people"
+      },
+      {
+        "path": "D:\\dataset\\merged\\test\\intact\\eidseg_train_nepal_eq_none_im_37025.jpg",
+        "class": "intact",
+        "source": "eidseg",
+        "reason": "clip",
+        "score": 0.26821063297659936,
+        "topPrompt": "a group of people"
+      },
+      {
+        "path": "D:\\dataset\\merged\\test\\partial\\crisismmd_901697605851336704_0.jpg",
+        "class": "partial",
+        "source": "crisismmd",
+        "reason": "clip",
+        "score": 0.30013877990706395,
+        "topPrompt": "a car"
+      }
+    ]
+  },
+  "negatives": {
+    "n": 200,
+    "refusedRate": 0.275,
+    "refusedByPrecheck": {
+      "too_small": 0,
+      "blank": 0,
+      "too_dark": 0
+    }
+  },
+  "synthetic": [
+    {
+      "name": "white",
+      "refused": true,
+      "reason": "blank",
+      "score": null,
+      "topPrompt": null
+    },
+    {
+      "name": "black",
+      "refused": true,
+      "reason": "blank",
+      "score": null,
+      "topPrompt": null
+    },
+    {
+      "name": "grey",
+      "refused": true,
+      "reason": "blank",
+      "score": null,
+      "topPrompt": null
+    },
+    {
+      "name": "lens cap (dark noise)",
+      "refused": true,
+      "reason": "blank",
+      "score": null,
+      "topPrompt": null
+    },
+    {
+      "name": "tiny 100 x 80",
+      "refused": true,
+      "reason": "too_small",
+      "score": null,
+      "topPrompt": null
+    }
+  ],
+  "sweep": [
+    {
+      "threshold": 0.2,
+      "buildingPassRate": 1,
+      "notBuildingRefusedRate": 0.7906976744186046,
+      "removedSetRefusedRate": 0.15500000000000003
+    },
+    {
+      "threshold": 0.3,
+      "buildingPassRate": 0.9920318725099602,
+      "notBuildingRefusedRate": 0.9069767441860466,
+      "removedSetRefusedRate": 0.22999999999999998
+    },
+    {
+      "threshold": 0.35,
+      "buildingPassRate": 0.9880478087649402,
+      "notBuildingRefusedRate": 0.9767441860465116,
+      "removedSetRefusedRate": 0.275
+    },
+    {
+      "threshold": 0.4,
+      "buildingPassRate": 0.9800796812749004,
+      "notBuildingRefusedRate": 0.9767441860465116,
+      "removedSetRefusedRate": 0.30500000000000005
+    },
+    {
+      "threshold": 0.45,
+      "buildingPassRate": 0.9760956175298805,
+      "notBuildingRefusedRate": 0.9767441860465116,
+      "removedSetRefusedRate": 0.31999999999999995
+    },
+    {
+      "threshold": 0.5,
+      "buildingPassRate": 0.9721115537848606,
+      "notBuildingRefusedRate": 1,
+      "removedSetRefusedRate": 0.355
+    },
+    {
+      "threshold": 0.55,
+      "buildingPassRate": 0.9681274900398407,
+      "notBuildingRefusedRate": 1,
+      "removedSetRefusedRate": 0.38
+    },
+    {
+      "threshold": 0.6,
+      "buildingPassRate": 0.9641434262948207,
+      "notBuildingRefusedRate": 1,
+      "removedSetRefusedRate": 0.41500000000000004
+    },
+    {
+      "threshold": 0.7,
+      "buildingPassRate": 0.9442231075697212,
+      "notBuildingRefusedRate": 1,
+      "removedSetRefusedRate": 0.5
+    }
+  ],
+  "nodeVsPytorch": {
+    "images": 24,
+    "maxDiff": 0.0091
+  }
+}

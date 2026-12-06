@@ -1,0 +1,41 @@
+{
+  "model_version": "damage-effb0-2026-12-05-fp32",
+  "model_file": "damage.onnx",
+  "architecture": "efficientnet_b0",
+  "classes": [
+    "intact",
+    "partial",
+    "severe"
+  ],
+  "input_name": "input",
+  "output_names": [
+    "logits",
+    "cam"
+  ],
+  "input_size": 224,
+  "resize_shorter": 255,
+  "crop": "center",
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "layout": "NCHW",
+  "dtype": "float32",
+  "confidence_threshold": 0.8,
+  "test_metrics": {
+    "n": 700,
+    "accuracy": 0.729,
+    "macro_f1": 0.634,
+    "f1": {
+      "intact": 0.626,
+      "partial": 0.431,
+      "severe": 0.846
+    }
+  }
+}

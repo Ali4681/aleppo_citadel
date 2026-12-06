@@ -5,12 +5,19 @@ import { can, inScope, type Actor, type RequestActor } from '../access/access.js
 import { ASSESSMENT_FIELDS, type AssessableType } from '../access/catalog.js';
 import { AssetsService, geometry, scoped, transformData, withoutHiddenNotes, type GeometryKind } from '../assets/assets.service.js';
 import { PriorityService } from '../priority/priority.service.js';
-import { AssessmentChangesDto, AssessmentQueryDto, CreateAssessmentDto, RejectAssessmentDto, UpdateAssessmentDto } from './assessments.dto.js';
+import { PhotoStorageService } from '../ai/photo-storage.service.js';
+import { overridden } from '../ai/damage-classes.js';
+import { AssessmentPhotosService } from './assessment-photos.service.js';
+import { EstimateService, estimateColumns, type EstimateColumns, presentEstimate, type EstimateBuilding } from '../estimate/estimate.service.js';
+import { AssessmentChangesDto, AssessmentQueryDto, CapturedLocationDto, CreateAssessmentDto, RejectAssessmentDto, UpdateAssessmentDto } from './assessments.dto.js';
+import type { EstimatePreviewDto } from '../estimate/estimate.dto.js';
 
 type Delegate = { findFirst: (args: unknown) => Promise<Record<string, unknown> | null>; update: (args: unknown) => Promise<Record<string, unknown>> };
 const GEOMETRY: Record<AssessableType, GeometryKind[]> = { building: ['Polygon', 'MultiPolygon'], road: ['LineString', 'MultiLineString'], networkNode: ['Point'], networkSegment: ['LineString', 'MultiLineString'] };
 const NOT_FOUND: Record<AssessableType, string> = { building: 'Building not found.', road: 'Road not found.', networkNode: 'Network node not found.', networkSegment: 'Network segment not found.' };
 const PEOPLE = { author: { select: { id: true, name: true, email: true } }, reviewer: { select: { id: true, name: true, email: true } } } as const;
+/** The engineer's GPS fix as stored on the assessment. */
+const captured = (location: CapturedLocationDto | undefined) => (location ? { capturedLat: location.latitude, capturedLng: location.longitude, capturedAccuracy: location.accuracy ?? null, capturedAt: new Date(location.capturedAt) } : {});
 
 /**
  * Damage assessments: a field engineer proposes changes to a record in their neighbourhoods; the record itself is
@@ -19,7 +26,21 @@ const PEOPLE = { author: { select: { id: true, name: true, email: true } }, revi
  */
 @Injectable()
 export class AssessmentsService {
-  constructor(private readonly prisma: PrismaService, private readonly assets: AssetsService, private readonly priority: PriorityService) {}
+  constructor(
+    private readonly prisma: PrismaService, private readonly assets: AssetsService, private readonly priority: PriorityService,
+    private readonly photos: AssessmentPhotosService, private readonly storage: PhotoStorageService, private readonly estimates: EstimateService,
+  ) {}
+
+  /** The repair-cost estimate columns for a building assessment (nothing for roads and network parts). */
+  private async estimateFor(type: AssessableType, record: Record<string, unknown>, changes: Record<string, unknown>): Promise<Partial<EstimateColumns>> {
+    if (type !== 'building') return {};
+    return estimateColumns(await this.estimates.compute(record as unknown as EstimateBuilding, changes));
+  }
+
+  /** The stored row with its estimate in the API's shape. */
+  private withEstimate<T extends Record<string, unknown>>(row: T) {
+    return { ...row, estimate: presentEstimate(row as never) };
+  }
 
   private model(type: AssessableType, tx: Prisma.TransactionClient = this.prisma): Delegate {
     return (type === 'building' ? tx.building : type === 'road' ? tx.road : type === 'networkNode' ? tx.networkNode : tx.networkSegment) as unknown as Delegate;
@@ -58,21 +79,35 @@ export class AssessmentsService {
     if (open) throw new ConflictException({ message: 'This record already has an assessment waiting for review.', code: 'ASSESSMENT_PENDING', assessmentId: open.id });
   }
 
-  async create(dto: CreateAssessmentDto, actor: Actor, request: RequestActor) {
+  async create(dto: CreateAssessmentDto, actor: Actor, request: RequestActor): Promise<Record<string, unknown> & { id: string; status: string }> {
+    if (dto.clientId) {
+      // An offline client retrying: continue that assessment instead of starting another.
+      const existing = await this.prisma.assessment.findUnique({ where: { clientId: dto.clientId }, include: PEOPLE });
+      if (existing) {
+        if (existing.authorId !== actor.id || existing.entityId !== dto.entityId) throw new ConflictException({ message: 'This assessment id is already used.', code: 'CLIENT_ID_TAKEN' });
+        if (existing.status === 'DRAFT' || existing.status === 'REJECTED') return this.update(existing.id, { changes: dto.changes, submit: dto.submit, location: dto.location }, actor, request);
+        return this.withEstimate(existing);
+      }
+    }
     const record = await this.record(dto.entityType, dto.entityId, actor);
     const changes = this.clean(dto.entityType, dto.changes);
     if (dto.submit) await this.assertNoOpenAssessment(dto.entityType, dto.entityId);
+    const estimate = await this.estimateFor(dto.entityType, record, changes);
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.assessment.create({
         data: {
           entityType: dto.entityType, entityId: dto.entityId, buildingId: dto.entityType === 'building' ? dto.entityId : null, district: (record.district as string | null) ?? null,
-          changes: changes as Prisma.InputJsonValue, authorId: actor.id,
+          changes: changes as Prisma.InputJsonValue, authorId: actor.id, clientId: dto.clientId ?? null, ...captured(dto.location), ...estimate,
           ...(dto.submit ? { status: 'SUBMITTED' as const, submittedAt: new Date(), baseline: this.baseline(record, changes) } : {}),
         },
         include: PEOPLE,
       });
       if (dto.submit) await this.assets.audit(dto.entityType, dto.entityId, 'SUBMIT', this.baseline(record, changes), { assessmentId: created.id, changes: summarize(changes) }, request, tx);
-      return created;
+      return this.withEstimate(created);
+    }).catch(async (error: unknown) => {
+      // Two retries of the same offline assessment raced: the other one created it.
+      if (dto.clientId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return this.create(dto, actor, request);
+      throw error;
     });
   }
 
@@ -84,11 +119,14 @@ export class AssessmentsService {
     const record = await this.record(type, assessment.entityId, actor);
     const changes = dto.changes ? this.clean(type, dto.changes) : (assessment.changes as Record<string, unknown>);
     if (dto.submit) await this.assertNoOpenAssessment(type, assessment.entityId, id);
-    return this.prisma.$transaction(async (tx) => {
+    // Recomputed on every save before submission, with the settings in force now; a submitted estimate stays as it was.
+    const estimate = await this.estimateFor(type, record, changes);
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.assessment.update({
         where: { id },
         data: {
-          changes: changes as Prisma.InputJsonValue, district: (record.district as string | null) ?? null,
+          changes: changes as Prisma.InputJsonValue, district: (record.district as string | null) ?? null, ...captured(dto.location),
+          aiOverridden: overridden(assessment.aiLabel, assessment.aiConfident, changes.damagePercent), ...estimate,
           ...(dto.submit ? { status: 'SUBMITTED' as const, submittedAt: new Date(), baseline: this.baseline(record, changes), rejectionReason: null, reviewerId: null, reviewedAt: null } : { status: 'DRAFT' as const }),
         },
         include: PEOPLE,
@@ -96,6 +134,12 @@ export class AssessmentsService {
       if (dto.submit) await this.assets.audit(type, assessment.entityId, 'SUBMIT', this.baseline(record, changes), { assessmentId: id, changes: summarize(changes), resubmitted: assessment.status === 'REJECTED' }, request, tx);
       return updated;
     });
+    // Photos stored while the model was not loaded are classified now, so the reviewer sees the suggestion.
+    if (dto.submit && (await this.prisma.assessmentPhoto.count({ where: { assessmentId: id, aiLabel: null } }))) {
+      await this.photos.recompute(id);
+      return this.withEstimate(await this.prisma.assessment.findUniqueOrThrow({ where: { id }, include: PEOPLE }));
+    }
+    return this.withEstimate(updated);
   }
 
   submit(id: string, actor: Actor, request: RequestActor) { return this.update(id, { submit: true }, actor, request); }
@@ -105,6 +149,7 @@ export class AssessmentsService {
     const assessment = await this.own(id, actor);
     if (assessment.status !== 'DRAFT') throw new ConflictException({ message: 'Only drafts can be discarded.', code: 'ASSESSMENT_LOCKED' });
     await this.prisma.assessment.delete({ where: { id } });
+    await this.storage.removeAssessment(id);
     return { id, deleted: true };
   }
 
@@ -159,7 +204,7 @@ export class AssessmentsService {
     };
     const where = (mine ? base : scoped(base as Record<string, unknown>, actor)) as Prisma.AssessmentWhereInput;
     const [rows, total] = await Promise.all([
-      this.prisma.assessment.findMany({ where, include: { ...PEOPLE, building: { select: { id: true, name: true, nameAr: true, externalId: true, district: true, damagePercent: true } } }, orderBy: [{ submittedAt: { sort: query.status === 'SUBMITTED' ? 'asc' : 'desc', nulls: 'last' } }, { updatedAt: 'desc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.prisma.assessment.findMany({ where, include: { ...PEOPLE, _count: { select: { photos: true } }, building: { select: { id: true, name: true, nameAr: true, externalId: true, district: true, damagePercent: true } } }, orderBy: [{ submittedAt: { sort: query.status === 'SUBMITTED' ? 'asc' : 'desc', nulls: 'last' } }, { updatedAt: 'desc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
       this.prisma.assessment.count({ where }),
     ]);
     return { data: rows.map((row) => ({ ...row, changes: summarize(row.changes as Record<string, unknown>) })), meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } };
@@ -170,7 +215,24 @@ export class AssessmentsService {
     const visible = assessment && (assessment.authorId === actor.id || (can(actor, 'assessments.approve') && assessment.status !== 'DRAFT' && inScope(actor, assessment.district)));
     if (!visible) throw new NotFoundException('Assessment not found.');
     const record = await this.model(assessment.entityType as AssessableType).findFirst({ where: { id: assessment.entityId } });
-    return { ...assessment, record: record ? withoutHiddenNotes(record, actor) : null };
+    return { ...this.withEstimate(assessment), record: record ? withoutHiddenNotes(record, actor) : null, photos: await this.photos.list(id) };
+  }
+
+  /**
+   * The estimate of an assessment: the stored one once submitted; for the author's draft or rejected assessment, computed
+   * now with the given values (the phone's current damage and floors, before they are synced). Nothing is saved.
+   */
+  async estimate(id: string, dto: EstimatePreviewDto, actor: Actor) {
+    const assessment = await this.prisma.assessment.findUnique({ where: { id } });
+    const mine = assessment?.authorId === actor.id;
+    const visible = assessment && (mine || ((can(actor, 'assessments.approve') || can(actor, 'costs.edit')) && assessment.status !== 'DRAFT' && inScope(actor, assessment.district)));
+    if (!visible) throw new NotFoundException('Assessment not found.');
+    if (assessment.entityType !== 'building') throw new BadRequestException({ message: 'Only building assessments have a repair-cost estimate.', code: 'NO_ESTIMATE' });
+    const editable = mine && (assessment.status === 'DRAFT' || assessment.status === 'REJECTED');
+    if (!editable) return { assessmentId: id, status: assessment.status, live: false, ...(presentEstimate(assessment) ?? { available: false, missing: [] }) };
+    const record = await this.record('building', assessment.entityId, actor);
+    const changes = { ...(assessment.changes as Record<string, unknown>), ...Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined)) };
+    return { assessmentId: id, status: assessment.status, live: true, ...(await this.estimates.compute(record as unknown as EstimateBuilding, changes)) };
   }
 
   /** Counters for the sidebar badge and the "My submissions" tabs. */

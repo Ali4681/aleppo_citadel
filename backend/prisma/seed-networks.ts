@@ -7,6 +7,13 @@
  *   npm run db:seed-networks              add what is missing (idempotent; edits made in the console are kept)
  *   npm run db:seed-networks -- --reset   restore every sample record to its generated state
  *   npm run db:seed-networks -- --check   compare the database with the generator, change nothing
+ *   npm run db:seed-networks -- --sources-only
+ *                                         add only the missing source nodes and their links (refuses when any other
+ *                                         sample record is missing, so nothing else is re-created or changed)
+ *
+ * Each network also gets 2–4 source nodes (water tank/pump, wastewater outfall, electricity substation, telephone
+ * exchange), joined to the network by a short segment, so the outage analysis runs from real sources (see
+ * chooseSources below). Their ids derive from the node they are joined to, so they are the same on every run.
  *
  * Ids are UUIDv5-style hashes of the generator's element ids, and the generator is deterministic (seededValue), so
  * every run produces identical rows.
@@ -17,7 +24,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Prisma } from '../src/generated/prisma/client.js';
-import { generateNetworks, groundElevation, NETWORKS, NETWORK_KINDS, type FeatureCollection, type MapMeta, type NetworkKind, type NodeType, type Point2 } from './network-generator.js';
+import { generateNetworks, groundElevation, placementTest, NETWORKS, NETWORK_KINDS, type FeatureCollection, type MapMeta, type NetworkEdge, type NetworkKind, type NetworkNode, type NodeType, type Point2 } from './network-generator.js';
 
 export const SAMPLE_SOURCE = 'simulated';
 const SOURCE_DIRECTORY = resolve(import.meta.dirname, '../../frontend/public/old');
@@ -42,11 +49,74 @@ const NAMES: Record<NetworkKind, [string, string]> = {
 };
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
+/** Source node kinds per network: the first for the main source, the second for the others. */
+const SOURCE_KIND: Record<NetworkKind, ['TANK' | 'OUTFALL' | 'SUBSTATION' | 'EXCHANGE', 'PUMP' | 'OUTFALL' | 'SUBSTATION' | 'EXCHANGE']> = {
+  water: ['TANK', 'PUMP'], sewer: ['OUTFALL', 'OUTFALL'], electricity: ['SUBSTATION', 'SUBSTATION'], telephone: ['EXCHANGE', 'EXCHANGE'],
+};
+/** The main lines (trunks) of each network in the generated data; electricity has no such marker. */
+const TRUNK: Record<NetworkKind, (edge: NetworkEdge) => boolean> = {
+  water: (edge) => edge.diameterMm >= 250, sewer: (edge) => edge.diameterMm >= 500, telephone: (edge) => Number(edge.attributes.fibreCount) >= 96, electricity: () => false,
+};
+const MAX_SOURCES = 4;
+/** Besides the largest part (which gets two sources), a connected part gets a source when it holds this share of the network's nodes. */
+const SOURCE_PART_SHARE = 0.01, SOURCE_PART_MIN_NODES = 30;
+const SOURCE_OFFSET_M = [8, 6, 4];
+export const SOURCE_PREFIX = 'SIM-SOURCE:', SOURCE_LINK_PREFIX = 'SIM-SOURCE-LINK:';
+
+/**
+ * Where each network is fed. The largest connected part gets two sources far apart (one in each half, split between
+ * its two most distant nodes), so no single short link can cut the whole network off; each other part holding at
+ * least 1 % of the nodes gets one, up to four in all. Within a half or part the source is
+ *  - for wastewater, the lowest node of the trunk (the outfall: sewers run downhill toward it);
+ *  - otherwise, the trunk node nearest the edge of the map, where the main line enters the Old City;
+ *  - without a trunk (electricity), the node nearest the centre of the half or part.
+ * Ties are broken by node id, so the choice is deterministic.
+ */
+export function chooseSources(kind: NetworkKind, nodes: NetworkNode[], edges: NetworkEdge[], size: { width: number; height: number }): { node: NetworkNode; main: boolean; centre: Point2 }[] {
+  const key = (point: Point2) => `${point[0].toFixed(2)},${point[1].toFixed(2)}`;
+  const index = new Map(nodes.map((node, i) => [key(node.point), i]));
+  const parent = nodes.map((_, i) => i), trunk = new Uint8Array(nodes.length);
+  const find = (x: number): number => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  for (const edge of edges) {
+    const a = index.get(key(edge.from)), b = index.get(key(edge.to)); if (a === undefined || b === undefined) continue;
+    parent[find(a)] = find(b);
+    if (TRUNK[kind](edge)) { trunk[a] = 1; trunk[b] = 1; }
+  }
+  const parts = new Map<number, number[]>();
+  nodes.forEach((_, i) => { const root = find(i); const list = parts.get(root) ?? []; list.push(i); parts.set(root, list); });
+  const byId = (a: number, b: number) => (nodes[a].id < nodes[b].id ? -1 : 1);
+  const ranked = [...parts.values()].map((list) => list.sort(byId)).sort((a, b) => b.length - a.length || byId(a[0], b[0]));
+  const centreOf = (list: number[]): Point2 => [list.reduce((sum, i) => sum + nodes[i].point[0], 0) / list.length, list.reduce((sum, i) => sum + nodes[i].point[1], 0) / list.length];
+  const distance = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const edgeDistance = (p: Point2) => Math.min(p[0], p[1], size.width - p[0], size.height - p[1]);
+  const best = (list: number[], score: (i: number) => number) => list.reduce((chosen, i) => (score(i) < score(chosen) - 1e-9 ? i : chosen), list[0]);
+  const pick = (list: number[]) => {
+    const trunkNodes = list.filter((i) => trunk[i]), centre = centreOf(list);
+    if (kind === 'sewer') return best(trunkNodes.length ? trunkNodes : list, (i) => -nodes[i].depth);
+    if (trunkNodes.length) return best(trunkNodes, (i) => edgeDistance(nodes[i].point));
+    return best(list, (i) => distance(nodes[i].point, centre));
+  };
+  const chosen: { node: NetworkNode; main: boolean; centre: Point2 }[] = [];
+  const [largest, ...others] = ranked;
+  if (!largest) return chosen;
+  const centre = centreOf(largest);
+  const a = best(largest, (i) => -distance(nodes[i].point, centre)), b = best(largest, (i) => -distance(nodes[i].point, nodes[a].point));
+  const halves = [largest.filter((i) => distance(nodes[i].point, nodes[a].point) <= distance(nodes[i].point, nodes[b].point)), largest.filter((i) => distance(nodes[i].point, nodes[a].point) > distance(nodes[i].point, nodes[b].point))];
+  for (const half of halves) if (half.length) chosen.push({ node: nodes[pick(half)], main: chosen.length === 0, centre: centreOf(largest) });
+  const minimum = Math.max(SOURCE_PART_MIN_NODES, Math.ceil(nodes.length * SOURCE_PART_SHARE));
+  for (const part of others) {
+    if (chosen.length >= MAX_SOURCES || part.length < minimum) break;
+    chosen.push({ node: nodes[pick(part)], main: false, centre: centreOf(part) });
+  }
+  return chosen;
+}
+
 type Rows = { networks: Prisma.UtilityNetworkCreateManyInput[]; nodes: Prisma.NetworkNodeCreateManyInput[]; segments: Prisma.NetworkSegmentCreateManyInput[] };
 
 /** The rows to write, computed from the map files. Pure: the same files always give the same rows. */
 export function buildRows(roads: FeatureCollection, details: FeatureCollection, meta: MapMeta): Rows {
-  const generated = generateNetworks(roads, meta, groundElevation(details, meta), details);
+  const elevation = groundElevation(details, meta);
+  const generated = generateNetworks(roads, meta, elevation, details);
   const toLonLat = (point: Point2): [number, number] => [round(meta.lon0 + point[0] / meta.kx, 8), round(meta.lat0 + point[1] / meta.ky, 8)];
   const bounds = (points: [number, number][]) => ({
     minLongitude: Math.min(...points.map((p) => p[0])), minLatitude: Math.min(...points.map((p) => p[1])),
@@ -85,6 +155,53 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
     };
   });
 
+  // Source nodes, each joined to its chosen network node by a short segment, placed clear of buildings and the mound.
+  const inside = placementTest(details, meta, elevation), size = { width: meta.W * meta.S, height: meta.H * meta.S };
+  for (const kind of NETWORK_KINDS) {
+    const kindNodes = generated.nodes.filter((node) => node.kind === kind), kindEdges = generated.edges.filter((edge) => edge.kind === kind);
+    const trunkDiameter = Math.max(...kindEdges.map((edge) => edge.diameterMm));
+    const sample = kindEdges.find((edge) => edge.diameterMm === trunkDiameter)!;
+    chooseSources(kind, kindNodes, kindEdges, size).forEach(({ node, main, centre }, order) => {
+      const attachedExternalId = `SIM-NODE:${node.id}`, attachedId = stableUuid(attachedExternalId);
+      const externalId = `${SOURCE_PREFIX}${kind}:${node.id}`, linkExternalId = `${SOURCE_LINK_PREFIX}${kind}:${node.id}`;
+      // Outward: toward the nearest map edge for a trunk entry, else away from the centre of its part.
+      const edgeGaps: [number, Point2][] = [[node.point[0], [-1, 0]], [size.width - node.point[0], [1, 0]], [node.point[1], [0, -1]], [size.height - node.point[1], [0, 1]]];
+      const away: Point2 = [node.point[0] - centre[0], node.point[1] - centre[1]], awayLength = Math.hypot(...away);
+      const nearEdge = edgeGaps.sort((x, y) => x[0] - y[0])[0];
+      const direction: Point2 = nearEdge[0] < 60 || !awayLength ? nearEdge[1] : [away[0] / awayLength, away[1] / awayLength];
+      const clear = (from: Point2, to: Point2) => { const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1])); for (let step = 1; step <= steps; step += 1) if (!inside([from[0] + (to[0] - from[0]) * step / steps, from[1] + (to[1] - from[1]) * step / steps])) return false; return true; };
+      let point: Point2 | null = null;
+      search: for (const metres of SOURCE_OFFSET_M) for (const degrees of [0, 45, -45, 90, -90, 135, -135, 180]) {
+        const angle = degrees * Math.PI / 180, dx = direction[0] * Math.cos(angle) - direction[1] * Math.sin(angle), dy = direction[0] * Math.sin(angle) + direction[1] * Math.cos(angle);
+        const candidate: Point2 = [node.point[0] + dx * metres, node.point[1] + dy * metres];
+        if (clear(node.point, candidate)) { point = candidate; break search; }
+      }
+      point ??= [node.point[0] + direction[0] * 2, node.point[1] + direction[1] * 2];
+      const overhead = NETWORKS[kind].overhead, sourceLevel = overhead ? node.height : -node.depth - (kind === 'sewer' ? 0.1 : 0), attachedLevel = overhead ? node.height : -node.depth;
+      const at = toLonLat(point), attachedAt = toLonLat(node.point), length = round(Math.hypot(point[0] - node.point[0], point[1] - node.point[1]), 2);
+      nodes.push({
+        id: stableUuid(externalId), networkId: networkId(kind), externalId, nodeKind: SOURCE_KIND[kind][main ? 0 : 1], source: SAMPLE_SOURCE, status: 'ACTIVE', condition: 'UNKNOWN',
+        elevationM: round(sourceLevel, 3), geometry: { type: 'Point', coordinates: at }, ...bounds([at]),
+        properties: { sampleData: true, disclaimer: DISCLAIMER, serviceSource: true, sourceOrder: order + 1, attachedTo: attachedExternalId, connections: 1, visualNodeType: node.nodeType, depthM: round(overhead ? 0 : node.depth + (kind === 'sewer' ? 0.1 : 0), 3), heightM: node.height },
+      });
+      // Sewers drain toward the outfall; every other network flows out of its source.
+      const [from, to, fromId, toId, fromLevel, toLevel] = kind === 'sewer'
+        ? [attachedAt, at, attachedId, stableUuid(externalId), attachedLevel, sourceLevel] as const
+        : [at, attachedAt, stableUuid(externalId), attachedId, sourceLevel, attachedLevel] as const;
+      segments.push({
+        id: stableUuid(linkExternalId), networkId: networkId(kind), externalId: linkExternalId, name: null, source: SAMPLE_SOURCE,
+        assetKind: overhead ? 'OVERHEAD_LINE' : 'PIPE', status: 'ACTIVE', condition: 'UNKNOWN', fromNodeId: fromId, toNodeId: toId,
+        material: String(sample.attributes.material), diameterMm: trunkDiameter, lengthMeters: length, depthMeters: round(overhead ? 0 : node.depth, 2),
+        ...(kind === 'sewer' ? { slopePercent: round(((fromLevel - toLevel) / Math.max(length, 0.01)) * 100, 3) } : {}),
+        ...(kind === 'water' ? { pressureBar: Number(sample.attributes.pressureBar) } : {}),
+        ...(kind === 'electricity' ? { voltageKv: Number(sample.attributes.voltageV) / 1000, phases: 3 } : {}),
+        ...(kind === 'telephone' ? { fiberCount: Number(sample.attributes.fibreCount) } : {}),
+        geometry: { type: 'LineString', coordinates: [from, to] }, ...bounds([from, to]),
+        properties: { sampleData: true, disclaimer: DISCLAIMER, serviceSourceLink: true, fromLevelM: round(fromLevel, 3), toLevelM: round(toLevel, 3), heightM: node.height, attributes: { ...sample.attributes } },
+      });
+    });
+  }
+
   const networks = NETWORK_KINDS.map((kind): Prisma.UtilityNetworkCreateManyInput => {
     const points = nodes.filter((node) => node.networkId === networkId(kind)).map((node) => (node.geometry as { coordinates: [number, number] }).coordinates);
     const box = points.length ? bounds(points) : null;
@@ -110,11 +227,27 @@ export function digest(rows: { id: string; geometry: unknown }[]) {
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is missing. Configure backend/.env first.');
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-  const reset = process.argv.includes('--reset'), check = process.argv.includes('--check');
+  const reset = process.argv.includes('--reset'), check = process.argv.includes('--check'), sourcesOnly = process.argv.includes('--sources-only');
   try {
     const rows = await loadRows();
     const expected = { nodes: digest(rows.nodes as { id: string; geometry: unknown }[]), segments: digest(rows.segments as { id: string; geometry: unknown }[]) };
-    if (!check) {
+    if (sourcesOnly) {
+      // Add only the missing source nodes and their links; refuse if anything else from the generator is missing.
+      const isSourceRow = (row: { externalId?: string | null }) => Boolean(row.externalId?.startsWith(SOURCE_PREFIX) || row.externalId?.startsWith(SOURCE_LINK_PREFIX));
+      const [nodeIds, segmentIds] = await Promise.all([
+        prisma.networkNode.findMany({ where: { id: { in: rows.nodes.map((row) => row.id!) } }, select: { id: true } }).then((found) => new Set(found.map((row) => row.id))),
+        prisma.networkSegment.findMany({ where: { id: { in: rows.segments.map((row) => row.id!) } }, select: { id: true } }).then((found) => new Set(found.map((row) => row.id))),
+      ]);
+      const missingNodes = rows.nodes.filter((row) => !nodeIds.has(row.id!)), missingSegments = rows.segments.filter((row) => !segmentIds.has(row.id!));
+      const other = [...missingNodes, ...missingSegments].filter((row) => !isSourceRow(row));
+      if (other.length) throw new Error(`${other.length} other sample records are missing (for example ${other.slice(0, 3).map((row) => row.externalId).join(', ')}). Run without --sources-only to restore them.`);
+      if ((await prisma.utilityNetwork.count({ where: { id: { in: rows.networks.map((row) => row.id!) } } })) !== rows.networks.length) throw new Error('A sample network is missing. Run without --sources-only.');
+      await prisma.$transaction(async (tx) => {
+        if (missingNodes.length) await tx.networkNode.createMany({ data: missingNodes });
+        if (missingSegments.length) await tx.networkSegment.createMany({ data: missingSegments });
+      });
+      console.log(JSON.stringify({ added: { nodes: missingNodes.map((row) => ({ externalId: row.externalId, kind: row.nodeKind, coordinates: (row.geometry as { coordinates: number[] }).coordinates })), segments: missingSegments.map((row) => ({ externalId: row.externalId, lengthMeters: row.lengthMeters })) } }, null, 2));
+    } else if (!check) {
       if (reset) {
         // Hard delete and rewrite only the sample records; networks are upserted so their ids never change.
         await prisma.networkSegment.deleteMany({ where: { source: SAMPLE_SOURCE } });
@@ -136,7 +269,7 @@ async function main() {
              (SELECT count(*) FROM "NetworkNode" o WHERE o."networkId" = n.id AND o.source = ${SAMPLE_SOURCE} AND o."deletedAt" IS NULL)::int AS nodes,
              (SELECT count(*) FROM "NetworkSegment" s WHERE s."networkId" = n.id AND s.source = ${SAMPLE_SOURCE} AND s."deletedAt" IS NULL)::int AS segments
       FROM "UtilityNetwork" n WHERE n.source = ${SAMPLE_SOURCE} ORDER BY 1`;
-    console.log(JSON.stringify({ mode: check ? 'check' : reset ? 'reset' : 'seed', generated: { nodes: rows.nodes.length, segments: rows.segments.length }, inDatabase: { nodes: nodes.length, segments: segments.length }, matchesGenerator: actual.nodes === expected.nodes && actual.segments === expected.segments, digest: actual, summary }, null, 2));
+    console.log(JSON.stringify({ mode: check ? 'check' : sourcesOnly ? 'sourcesOnly' : reset ? 'reset' : 'seed', generated: { nodes: rows.nodes.length, segments: rows.segments.length }, inDatabase: { nodes: nodes.length, segments: segments.length }, matchesGenerator: actual.nodes === expected.nodes && actual.segments === expected.segments, digest: actual, summary }, null, 2));
   } finally {
     await prisma.$disconnect();
   }

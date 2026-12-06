@@ -6,3 +6,10 @@ coverage/
 !.env.example
 *.tsbuildinfo
 src/generated/
+
+# Assessment photos and heatmaps (UPLOAD_DIR)
+uploads/
+
+# Damage classifier weights (see models/damage/README.md)
+*.onnx
+*.onnx.data

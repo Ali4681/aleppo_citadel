@@ -3,6 +3,9 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { Actor } from '../access/access.js';
 import { SYSTEM_ROLES, type Permission } from '../access/catalog.js';
 import { AssetsService } from '../assets/assets.service.js';
+import type { AssessmentPhotosService } from '../assessments/assessment-photos.service.js';
+import type { EstimateService } from '../estimate/estimate.service.js';
+import type { PhotoStorageService } from '../ai/photo-storage.service.js';
 import { AssessmentsService } from '../assessments/assessments.service.js';
 import { PriorityService } from './priority.service.js';
 import { ahp, DEFAULT_COMPARISONS, DEFAULT_USAGE, normalize, saw } from './priority.math.js';
@@ -39,7 +42,7 @@ function database() {
       { id: D, district: 'القلعة', use: 'EDUCATIONAL', damagePercent: null, heritageProtected: false, repairCost: null, costCurrency: null, deletedAt: null, ...footprint(600) },
     ],
     road: [{ id: 'r1', roadClass: 'PRIMARY', deletedAt: null, geometry: { type: 'LineString', coordinates: [[LON + dLon(415), LAT - dLat(100)], [LON + dLon(415), LAT + dLat(100)]] }, minLongitude: LON + dLon(415), maxLongitude: LON + dLon(415), minLatitude: LAT - dLat(100), maxLatitude: LAT + dLat(100) }],
-    priorityScore: [], priorityConfig: [], priorityEvaluation: [], assessment: [], auditEvent: [], setting: [], user: [],
+    priorityScore: [], priorityConfig: [], priorityEvaluation: [], assessment: [], assessmentPhoto: [], auditEvent: [], setting: [], user: [],
   };
   let next = 100;
   const keyOf = (name: string) => (name === 'priorityScore' ? 'buildingId' : 'id');
@@ -112,7 +115,8 @@ function services() {
   const { prisma, tables } = database();
   const priority = new PriorityService(prisma);
   const assets = new AssetsService(prisma, priority);
-  const assessments = new AssessmentsService(prisma, assets, priority);
+  const assessments = new AssessmentsService(prisma, assets, priority, { recompute: vi.fn(), list: async () => [] } as unknown as AssessmentPhotosService, { removeAssessment: vi.fn() } as unknown as PhotoStorageService,
+    { compute: async () => ({ available: false, missing: ['area'] }) } as unknown as EstimateService);
   return { priority, assets, assessments, tables };
 }
 const request = (who: Actor) => ({ actor: who.email, actorId: who.id, actorRole: who.roles[0].key });

@@ -1,0 +1,40 @@
+{
+  "model_version": "building-gate-clip-b32-2026-12-05",
+  "verification_inputs": 24,
+  "real_images": true,
+  "max_abs_embed_diff": 9.413808584213257e-06,
+  "max_abs_prob_diff": 4.798173904418945e-06,
+  "max_abs_accept_mass_diff": 1.9669532775878906e-06,
+  "size_mb": 335.28,
+  "checks": {
+    "embeds": true,
+    "probs": true,
+    "accept_mass": true
+  },
+  "reference_scores": {
+    "D:\\dataset\\merged\\test\\partial\\crisismmd_912420533689610242_0.jpg": 0.96084,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_910180940801904641_0.jpg": 0.99962,
+    "D:\\dataset\\merged\\test\\intact\\eidseg_train_nepal_eq_none_im_41159.jpg": 0.02135,
+    "D:\\dataset\\merged\\test\\partial\\eidseg_test_building_damage_2277.jpg": 0.99944,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_building_damage_2172.jpg": 0.99984,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_593694639674130433_3.jpg": 0.99575,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_907388800736866306_0.jpg": 0.82687,
+    "D:\\dataset\\merged\\test\\partial\\crisismmd_907735778914058241_0.jpg": 0.98598,
+    "D:\\dataset\\merged\\test\\intact\\crisismmd_928651782946947072_0.jpg": 0.98232,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_909441515839266816_1.jpg": 0.96063,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_598125273393987584_0.jpg": 0.9999,
+    "D:\\dataset\\merged\\test\\partial\\eidseg_train_961972429819015168_0.jpg": 0.99441,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_592067844516552704_0.jpg": 0.99763,
+    "D:\\dataset\\merged\\test\\intact\\crisismmd_909785832273465344_0.jpg": 0.47881,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_test_912242827198963712_0.jpg": 0.9999,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_nepal_eq_severe_im_40053.jpg": 0.99997,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_Turkey_80.jpg": 0.99993,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_910705506515173376_0.jpg": 0.9777,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_904989032031158274_0.jpg": 0.8497,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_test_593632736453099521_0.jpg": 0.98954,
+    "D:\\dataset\\merged\\test\\severe\\eidseg_train_nepal_eq_severe_im_24215.jpg": 0.99959,
+    "D:\\dataset\\merged\\test\\intact\\crisismmd_911711789246693377_0.jpg": 0.98937,
+    "D:\\dataset\\merged\\test\\intact\\eidseg_train_nepal_eq_none_im_17255.jpg": 0.08338,
+    "D:\\dataset\\merged\\test\\severe\\crisismmd_917869210499399680_0.jpg": 0.9882
+  }
+}

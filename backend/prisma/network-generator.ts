@@ -106,6 +106,16 @@ function buildingMask(buildings: FeatureCollection | undefined, project: (p: Coo
   });
 }
 
+/**
+ * Where a network element may be placed: inside the map, outside every building footprint and off the citadel mound
+ * (the same test the generator uses for its own nodes). Used by the seed to place the sample source nodes.
+ */
+export function placementTest(buildings: FeatureCollection | undefined, meta: MapMeta, elevation: (x: number, y: number) => number): (point: Point2) => boolean {
+  const project = (p: Coordinate): Point2 => [(p[0] - meta.lon0) * meta.kx, (p[1] - meta.lat0) * meta.ky];
+  const blocked = buildingMask(buildings, project), width = meta.W * meta.S, height = meta.H * meta.S;
+  return (p) => p[0] >= 0 && p[1] >= 0 && p[0] <= width && p[1] <= height && !blocked(p) && elevation(...p) <= 0;
+}
+
 /** Plausible demonstration geometry, not a network survey or engineering solver. */
 export function generateNetworks(roads: FeatureCollection, meta: MapMeta, elevation: (x: number, y: number) => number = () => 0, buildings?: FeatureCollection): SimulatedNetworks {
   const edges: NetworkEdge[] = [], nodeMap = new Map<string, NetworkNode>(), seen = new Set<string>();

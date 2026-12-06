@@ -102,7 +102,7 @@ export const HERITAGE_FIELDS = ['heritageProtected', 'constructionYear', 'materi
 
 /** Fields a field engineer may propose in an assessment, per record type. "geometry" is the location. */
 export const ASSESSMENT_FIELDS: Record<'building' | 'road' | 'networkNode' | 'networkSegment', readonly string[]> = {
-  building: ['damagePercent', 'condition', 'status', 'damageNotes', 'inspectionDate', 'photos', 'geometry'],
+  building: ['damagePercent', 'condition', 'status', 'damageNotes', 'inspectionDate', 'photos', 'geometry', 'levels'],
   road: ['condition', 'status', 'lastInspectedAt'],
   networkNode: ['condition', 'status', 'lastInspectedAt'],
   networkSegment: ['condition', 'status', 'lastInspectedAt'],
