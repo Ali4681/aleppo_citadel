@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { PRIORITY_FIELDS, PriorityService, ROAD_PRIORITY_FIELDS } from '../priority/priority.service.js';
 import { areaScope, can, canAny, inScope, type Actor, type RequestActor } from '../access/access.js';
 import { COST_FIELDS, HERITAGE_FIELDS } from '../access/catalog.js';
 import {
@@ -134,7 +133,7 @@ const SEARCH_FIELDS: Record<ListKind, string[]> = {
 
 /** Sortable columns per list; `nullable` columns sort empty values last in both directions. */
 const SORTABLE: Record<ListKind, Partial<Record<SortKey, { nullable: boolean }>>> = {
-  buildings: { updatedAt: { nullable: false }, name: { nullable: true }, nameAr: { nullable: true }, damagePercent: { nullable: true }, repairCost: { nullable: true }, district: { nullable: true }, priority: { nullable: true } },
+  buildings: { updatedAt: { nullable: false }, name: { nullable: true }, nameAr: { nullable: true }, damagePercent: { nullable: true }, repairCost: { nullable: true }, district: { nullable: true } },
   roads: { updatedAt: { nullable: false }, name: { nullable: true }, nameAr: { nullable: true }, district: { nullable: true }, lengthMeters: { nullable: true } },
   networks: { updatedAt: { nullable: false }, name: { nullable: false }, nameAr: { nullable: true }, district: { nullable: true } },
 };
@@ -161,10 +160,8 @@ function listWhere(kind: ListKind, query: PageQueryDto): Where {
 
 function listOrder(kind: ListKind, query: PageQueryDto) {
   const key: SortKey = query.sort && SORTABLE[kind][query.sort] ? query.sort : 'updatedAt';
-  const descByDefault = key === 'updatedAt' || key === 'damagePercent' || key === 'repairCost' || key === 'lengthMeters' || key === 'priority';
+  const descByDefault = key === 'updatedAt' || key === 'damagePercent' || key === 'repairCost' || key === 'lengthMeters';
   const direction = query.order ?? (descByDefault ? 'desc' : 'asc');
-  // Intervention priority lives in priority_scores (1:1): listBuildings pages scored rows first, then the rest.
-  if (key === 'priority') return [{ priorityScore: { score: direction } }, { id: 'asc' as const }];
   return [{ [key]: SORTABLE[kind][key]!.nullable ? { sort: direction, nulls: 'last' } : direction }, { id: 'asc' as const }];
 }
 
@@ -222,19 +219,7 @@ type DashboardBuilding = { id: string; name: string | null; nameAr: string | nul
 
 @Injectable()
 export class AssetsService {
-  constructor(private readonly prisma: PrismaService, private readonly priority: PriorityService) {}
-
-  /** Re-scores a building inside the transaction; the batch runs after commit when the largest repair cost moved. */
-  private async rescore(id: string, tx: Prisma.TransactionClient, after: () => void) {
-    if (await this.priority.refreshBuildings([id], tx)) after();
-  }
-
-  /** A main-road change can move "near a main road" for many buildings: recompute every score in the background. */
-  private roadChanged(before: { roadClass?: string } | null, dto: Record<string, unknown>) {
-    const major = (value: unknown) => ['PRIMARY', 'SECONDARY', 'TERTIARY'].includes(String(value));
-    const touches = ROAD_PRIORITY_FIELDS.some((field) => dto[field] !== undefined);
-    if ((before === null || touches) && (major(before?.roadClass) || major(dto.roadClass))) void this.priority.schedule('roads');
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   private page<T>(rows: Promise<T[]>, count: Promise<number>, query: PageQueryDto) {
     return Promise.all([rows, count]).then(([data, total]) => ({ data, meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } }));
@@ -269,30 +254,11 @@ export class AssetsService {
     if (district !== undefined && !inScope(actor, district)) throw new ForbiddenException({ message: 'This neighbourhood is outside your assigned areas.', code: 'AREA_FORBIDDEN' });
   }
 
-  /** With dashboard.view each row carries its intervention priority (`priority`, null when unscored) and can sort by it. */
   listBuildings(query: PageQueryDto, actor: Actor) {
     this.deletedAllowed(query, actor);
     const where = scoped(listWhere('buildings', query), actor);
-    const priority = can(actor, 'dashboard.view');
-    const include = { include: { priorityScore: { select: { score: true } } } } as const;
-    const present = (found: Record<string, unknown>[]) => found.map((row) => {
-      const { priorityScore, ...rest } = row as typeof row & { priorityScore?: { score: number } | null };
-      return withoutHiddenNotes(priority ? { ...rest, priority: priorityScore?.score ?? null } : rest, actor);
-    });
-    const skip = (query.page - 1) * query.limit;
-    if (query.sort === 'priority' && priority) {
-      // Prisma cannot put a missing 1:1 row last, so the page is taken from the scored rows, then the unscored ones.
-      const scoredWhere = { AND: [where, { priorityScore: { isNot: null } }] } as Prisma.BuildingWhereInput;
-      const rows = this.prisma.building.count({ where: scoredWhere }).then(async (scored) => {
-        const head = skip < scored ? await this.prisma.building.findMany({ where: scoredWhere, orderBy: listOrder('buildings', query) as Prisma.BuildingOrderByWithRelationInput[], skip, take: query.limit, ...include }) : [];
-        const rest = query.limit - head.length;
-        const tail = rest > 0 ? await this.prisma.building.findMany({ where: { AND: [where, { priorityScore: { is: null } }] } as Prisma.BuildingWhereInput, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: Math.max(0, skip - scored), take: rest, ...include }) : [];
-        return present([...head, ...tail] as Record<string, unknown>[]);
-      });
-      return this.page(rows, this.prisma.building.count({ where }), query);
-    }
-    const order = listOrder('buildings', query.sort === 'priority' ? { ...query, sort: undefined } as PageQueryDto : query) as Prisma.BuildingOrderByWithRelationInput[];
-    const rows = this.prisma.building.findMany({ where, orderBy: order, skip, take: query.limit, ...include }).then((found) => present(found as Record<string, unknown>[]));
+    const rows = this.prisma.building.findMany({ where, orderBy: listOrder('buildings', query) as Prisma.BuildingOrderByWithRelationInput[], skip: (query.page - 1) * query.limit, take: query.limit })
+      .then((found) => found.map((row) => withoutHiddenNotes(row, actor)));
     return this.page(rows, this.prisma.building.count({ where }), query);
   }
 
@@ -308,14 +274,11 @@ export class AssetsService {
     this.assertDistrict(actor, dto.district ?? null);
     const data = transformData(dto as unknown as Record<string, unknown>, ['Polygon', 'MultiPolygon']) as Prisma.BuildingUncheckedCreateInput;
     if (data.source === importedMapSource) data.source = `${importedMapSource} (editor-added)`;
-    let rescoreAll = false;
     const created = await this.prisma.$transaction(async (tx) => {
       const item = await tx.building.create({ data });
       await this.audit('building', item.id, 'CREATE', undefined, item, request, tx);
-      if (item.damagePercent != null) await this.rescore(item.id, tx, () => { rescoreAll = true; });
       return withoutHiddenNotes(item, actor);
     });
-    if (rescoreAll) void this.priority.schedule('max-cost');
     return created;
   }
 
@@ -327,40 +290,30 @@ export class AssetsService {
     const data = transformData(dto as unknown as Record<string, unknown>, ['Polygon', 'MultiPolygon']) as Prisma.BuildingUncheckedUpdateInput;
     if (before.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
     else if (data.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
-    const affectsPriority = PRIORITY_FIELDS.some((field) => (dto as Record<string, unknown>)[field] !== undefined);
-    let rescoreAll = false;
     const updated = await this.prisma.$transaction(async (tx) => {
       const item = await tx.building.update({ where: { id }, data });
       await this.audit('building', id, 'UPDATE', before, item, request, tx);
-      if (affectsPriority) await this.rescore(id, tx, () => { rescoreAll = true; });
       return withoutHiddenNotes(item, actor);
     });
-    if (rescoreAll) void this.priority.schedule('max-cost');
     return updated;
   }
 
   async deleteBuilding(id: string, actor: Actor, request: RequestActor) {
     const before = requireInScope(await this.prisma.building.findFirst({ where: { id, deletedAt: null } }), actor, 'Building not found.');
-    let rescoreAll = false;
     await this.prisma.$transaction(async (tx) => {
       const item = await tx.building.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit('building', id, 'DELETE', before, item, request, tx);
-      await this.rescore(id, tx, () => { rescoreAll = true; });
     });
-    if (rescoreAll) void this.priority.schedule('max-cost');
     return { id, deleted: true };
   }
 
   async restoreBuilding(id: string, actor: Actor, request: RequestActor) {
     const before = requireInScope(await this.prisma.building.findFirst({ where: { id, deletedAt: { not: null } } }), actor, 'Deleted building not found.');
-    let rescoreAll = false;
     const restored = await this.prisma.$transaction(async (tx) => {
       const item = await tx.building.update({ where: { id }, data: { deletedAt: null } });
       await this.audit('building', id, 'RESTORE', before, item, request, tx);
-      await this.rescore(id, tx, () => { rescoreAll = true; });
       return withoutHiddenNotes(item, actor);
     });
-    if (rescoreAll) void this.priority.schedule('max-cost');
     return restored;
   }
 
@@ -383,7 +336,6 @@ export class AssetsService {
       await this.audit('road', item.id, 'CREATE', undefined, item, request, tx);
       return item;
     });
-    this.roadChanged(null, dto as unknown as Record<string, unknown>);
     return created;
   }
 
@@ -398,7 +350,6 @@ export class AssetsService {
       await this.audit('road', id, 'UPDATE', before, item, request, tx);
       return item;
     });
-    this.roadChanged(before, dto as unknown as Record<string, unknown>);
     return updated;
   }
 
@@ -408,7 +359,6 @@ export class AssetsService {
       const item = await tx.road.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit('road', id, 'DELETE', before, item, request, tx);
     });
-    this.roadChanged(before, { geometry: before.geometry });
     return { id, deleted: true };
   }
 
@@ -419,7 +369,6 @@ export class AssetsService {
       await this.audit('road', id, 'RESTORE', before, item, request, tx);
       return item;
     });
-    this.roadChanged(before, { geometry: before.geometry });
     return restored;
   }
 

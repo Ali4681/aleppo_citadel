@@ -6,17 +6,16 @@
  * The seeded values are placeholders and say so until someone saves real ones.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import styles from '../priority/priority.module.css';
+import styles from '../access/settings-form.module.css';
 import settings from '../access/settings.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Skeleton, button, ui } from '../ui';
 import { Select } from '../Select';
-import { SettingsSection } from '../priority/PrioritySettings';
+import { SettingsSection } from '../access/SettingsSection';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
-import { BUILDING_USES } from '@/lib/priority';
-import { ESTIMATE_LIMITS, type EstimateConfig } from '@/lib/estimate';
+import { BUILDING_USES, ESTIMATE_LIMITS, type EstimateConfig } from '@/lib/estimate';
 
 const CURRENCIES = ['USD', 'SYP', 'EUR', 'TRY'];
 type Draft = { currency: string; unitCost: string; heritage: string; normal: string; usage: Record<string, string> };
@@ -104,7 +103,7 @@ export default function EstimateSettings({ request, notify }: Pick<PageProps, 'r
       </div>
 
       <div className={styles.foot}>
-        <span className={styles.muted} role="status">{dirty ? t('priority.settings.unsaved') : ''}</span>
+        <span className={styles.muted} role="status">{dirty ? t('access.settings.unsaved') : ''}</span>
         <div className={styles.footActions}>
           {dirty && <button type="button" className={button('secondary')} onClick={() => adopt(config)} disabled={busy}>{t('estimate.settings.undo')}</button>}
           <button type="submit" className={button('primary')} disabled={busy || !dirty} aria-busy={busy}>{busy ? t('common.saving') : t('estimate.settings.save')}</button>

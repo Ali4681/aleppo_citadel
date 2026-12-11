@@ -33,8 +33,6 @@
     "db:seed-test-users": "tsx prisma/seed-test-users.ts",
     "ai:rerender-heatmaps": "tsx scripts/rerender-heatmaps.ts",
     "ai:eval-gate": "tsx scripts/eval-building-gate.ts",
-    "db:recompute-priorities": "tsx prisma/recompute-priorities.ts",
-    "db:seed-priority-demo": "tsx prisma/seed-priority-demo.ts",
     "db:link-networks": "tsx prisma/link-networks.ts",
     "db:import-neighbourhoods": "tsx prisma/import-neighbourhoods.ts",
     "db:assign-districts": "tsx prisma/assign-districts.ts",

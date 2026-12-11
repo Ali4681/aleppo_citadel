@@ -6,12 +6,12 @@
  * score and why. The refused images themselves are never kept.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import styles from '../priority/priority.module.css';
+import styles from '../access/settings-form.module.css';
 import settings from '../access/settings.module.css';
 import gateStyles from './ai-gate.module.css';
 import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, Skeleton, button, ui } from '../ui';
-import { SettingsSection } from '../priority/PrioritySettings';
+import { SettingsSection } from '../access/SettingsSection';
 import { useI18n } from '@/i18n/react';
 import { formatDateTime, formatNumber, parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
 
@@ -92,7 +92,7 @@ export default function AiGateSettings({ request, notify }: Pick<PageProps, 'req
           {gate.modelVersion && <p className={styles.muted}>{t('aiGate.model', { version: gate.modelVersion, building: gate.acceptPrompts.length, other: gate.rejectPrompts.length })}</p>}
         </div>
         <div className={`${styles.foot} ${styles.footRule}`}>
-          <span className={styles.muted} role="status">{dirty ? t('priority.settings.unsaved') : ''}</span>
+          <span className={styles.muted} role="status">{dirty ? t('access.settings.unsaved') : ''}</span>
           <div className={styles.footActions}>
             {dirty && <button type="button" className={button('secondary')} onClick={() => adopt(gate)} disabled={busy}>{t('estimate.settings.undo')}</button>}
             <button type="submit" className={button('primary')} disabled={busy || !dirty} aria-busy={busy}>{busy ? t('common.saving') : t('aiGate.save')}</button>

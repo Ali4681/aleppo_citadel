@@ -17,7 +17,6 @@ import type { Can, Request } from '../session';
 import type { AssessmentTarget } from '../assessments/AssessmentSheet';
 import { ALL_FIELDS, FIELDS, SECTIONS, centroid, editableFields, fieldLabel, recordTitle, toPayload, toValues, validate, type Building, type BuildingField, type SectionId } from './fields';
 import { ConfirmDialog } from '../../admin/Dialog';
-import PrioritySection from '../priority/PrioritySection';
 import ServicesSection from './ServicesSection';
 import EstimateBox from '../estimate/EstimateBox';
 import type { BuildingEstimate } from '@/lib/estimate';
@@ -288,7 +287,6 @@ export default function BuildingPanel({ building: initial, request, can, docked,
           <ExpandAll allOpen={allOpen} onChange={setAll} />
         </div>
         <div className={styles.panelBody}>
-          {can('dashboard.view') && !editing && !building.deletedAt && <PrioritySection buildingId={building.id} request={request} version={building.updatedAt} />}
           {can('networks.view') && !editing && !building.deletedAt && <ServicesSection buildingId={building.id} request={request} version={building.updatedAt} onShowOnMap={onShowOnMap && can('map.view') ? () => onShowOnMap(building) : undefined} />}
           {SECTIONS.map((section) => <Collapsible key={section.id} id={`building-${section.id}`} variant="section" title={t(section.label)} meta={count(section.id)}
             open={Boolean(openSections[section.id])} onOpenChange={(open) => setOpenSections((old) => ({ ...old, [section.id]: open }))}>

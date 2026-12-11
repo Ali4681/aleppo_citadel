@@ -29,9 +29,10 @@ type Query = { q: string; entityType: string; action: string; from: string; to: 
 const TYPES: { id: string; label: MessageKey; kind?: EditableKind }[] = [
   { id: 'building', label: 'admin.section.buildings', kind: 'buildings' }, { id: 'road', label: 'admin.section.roads', kind: 'roads' }, { id: 'network', label: 'admin.section.networks', kind: 'networks' },
   { id: 'networkNode', label: 'admin.section.network-nodes', kind: 'network-nodes' }, { id: 'networkSegment', label: 'admin.section.network-segments', kind: 'network-segments' },
-  { id: 'priority_config', label: 'priority.log.config' }, { id: 'priority_evaluation', label: 'priority.log.evaluation' },
   { id: 'cost_estimate_config', label: 'estimate.log.config' },
 ];
+/** Settings entries of a feature that has since been removed: kept in the log, shown as settings, not offered as a filter. */
+const RETIRED_TYPES = new Set(['priority_config', 'priority_evaluation']);
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'SUBMIT', 'APPROVE', 'REJECT'] as const;
 const SKIP = new Set(['updatedAt', 'createdAt', 'geometry', 'minLongitude', 'maxLongitude', 'minLatitude', 'maxLatitude', 'id']);
 const actionTone = (action: string): Tone => (action === 'DELETE' || action === 'REJECT' ? 'danger' : action === 'CREATE' || action === 'APPROVE' ? 'success' : action === 'RESTORE' ? 'info' : action === 'SUBMIT' ? 'warning' : 'neutral');
@@ -94,7 +95,7 @@ export default function ChangeLogPage({ request, can }: PageProps) {
   const active = Number(Boolean(query.entityType)) + Number(Boolean(query.action)) + Number(Boolean(query.from)) + Number(Boolean(query.to));
   const filtered = Boolean(query.q || active);
   const toggle = (id: string) => setExpanded((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const typeLabel = (type: string) => t(TYPES.find((item) => item.id === type)?.label ?? 'admin.audit.mapImport');
+  const typeLabel = (type: string) => t(TYPES.find((item) => item.id === type)?.label ?? (RETIRED_TYPES.has(type) ? 'access.nav.settings' : 'admin.audit.mapImport'));
   const unnamed = (type: string) => (type === 'building' ? t('admin.unnamed.building') : type === 'road' ? t('admin.unnamed.road') : typeLabel(type));
   const recordName = (change: Change) => {
     const record = change.building ?? change.road;

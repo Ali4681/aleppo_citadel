@@ -1,4 +1,3 @@
-import type { PriorityService } from '../priority/priority.service.js';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -57,7 +56,7 @@ describe('area scoping', () => {
         return text.includes('AS "withDistrict"') ? [{ total: 0, assessed: 0 }] : text.includes('AS "roadsAttention"') ? [{}] : text.includes('max("createdAt")') ? [{ at: null }] : text.includes('percentile_cont') ? [{}] : [];
       },
     };
-    return { service: new AssetsService(prisma as unknown as PrismaService, { refreshBuildings: vi.fn(async () => false), schedule: vi.fn() } as unknown as PriorityService), calls, sql };
+    return { service: new AssetsService(prisma as unknown as PrismaService), calls, sql };
   };
   const json = (value: unknown) => JSON.stringify(value);
 
@@ -69,20 +68,6 @@ describe('area scoping', () => {
     const scopedCalls = calls.filter((call) => ['building', 'road', 'networkNode', 'networkSegment'].includes(call.model));
     expect(scopedCalls.length).toBeGreaterThan(5);
     for (const call of scopedCalls) expect(json(call.args.where)).toContain('"district":{"in":["القلعة","باب النيرب"]}');
-  });
-
-  it('shows and sorts by intervention priority only with dashboard.view, scored buildings first, inside the actor neighbourhoods', async () => {
-    const { service, calls } = capture();
-    const withScore = await service.listBuildings({ page: 1, limit: 25, includeDeleted: false, sort: 'priority' }, engineer);
-    expect(withScore.data[0]).toHaveProperty('priority');
-    const scoredQuery = calls.find((call) => call.model === 'building' && call.method === 'findMany')!;
-    expect(json(scoredQuery.args.where)).toContain('"priorityScore":{"isNot":null}');
-    expect(json(scoredQuery.args.where)).toContain('"district":{"in":["القلعة","باب النيرب"]}');
-    expect(scoredQuery.args.orderBy).toEqual([{ priorityScore: { score: 'desc' } }, { id: 'asc' }]);
-    const noDashboard = { ...engineer, permissions: engineer.permissions.filter((key) => key !== 'dashboard.view') };
-    const without = await service.listBuildings({ page: 1, limit: 25, includeDeleted: false, sort: 'priority' }, noDashboard);
-    expect(without.data[0]).not.toHaveProperty('priority');
-    expect(json(calls.at(-2)!.args.orderBy)).not.toContain('priorityScore');
   });
 
   it('does not limit roles that see every neighbourhood', async () => {

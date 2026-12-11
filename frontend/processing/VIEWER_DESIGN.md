@@ -20,7 +20,7 @@ signed-in session (`src/proxy.ts`).
   Labels update less frequently during travel; settled views render on demand.
 
 The rail opens scene settings, model layers, utility networks and the legend. A selected feature's metadata replaces
-the drawer. Buildings can be coloured by approved damage or by intervention priority, and the network panel shows
+the drawer. Buildings can be coloured by approved damage, and the network panel shows
 the current outage, what-if breaks and critical segments, all from the API. Source search
 properties and all 370 labels are preserved. The networks come from the database and are sample data, labelled as
 such.

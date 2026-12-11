@@ -11,7 +11,6 @@ import { Badge, Banner, Collapsible, Empty, Icon, IconButton, Kbd, Skeleton, but
 import { Select } from '../Select';
 import { useStoredState } from '../storage';
 import type { PageProps } from '../AdminConsole';
-import type { Permission } from '../session';
 import BuildingPanel from '../buildings/BuildingPanel';
 import type { Building } from '../buildings/fields';
 import RecordPanel from './RecordPanel';
@@ -25,7 +24,7 @@ import { formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/form
 
 export type Facets = { quick: Record<string, number>; deleted: number; total: number; filled: Record<string, number> };
 export type Ctx = { t: (key: MessageKey, params?: MessageParams) => string; language: string; n: (value: number) => string };
-export type Column = { key: string; label: MessageKey; sort?: string; cell: (record: Asset, ctx: Ctx) => ReactNode; className?: Array<'hideNarrow' | 'hideWithPanel' | 'num' | 'damageCell'>; /** Shown only with this permission (the API leaves the value out otherwise). */ requires?: Permission };
+export type Column = { key: string; label: MessageKey; sort?: string; cell: (record: Asset, ctx: Ctx) => ReactNode; className?: Array<'hideNarrow' | 'hideWithPanel' | 'num' | 'damageCell'> };
 export type Kpi = { label: MessageKey; value: (facets: Facets) => number | undefined; note: MessageKey; percent?: number; quick?: string };
 export type RegisterConfig = {
   kind: EditableKind; title: MessageKey; description: MessageKey; sourceNote?: MessageKey;
@@ -172,7 +171,7 @@ export default function RegisterPage({ config, request, can, selection, select, 
       <button type="button" className={styles.sortButton} onClick={() => sortBy(sort)}>{t(label)}<Icon name={active ? (query.order === 'asc' ? 'sortUp' : 'sortDown') : 'sort'} className={cx(styles.sortIcon, active && styles.sortActive)} /></button>
     </th>;
   };
-  const columns = config.columns.filter((column) => !column.requires || can(column.requires));
+  const columns = config.columns;
   const colSpan = columns.length + 3;
   const skeleton = Array.from({ length: 8 }, (_, index) => <tr key={`skeleton-${index}`} className={styles.skeletonRow} aria-hidden="true">
     <td /><th scope="row"><Skeleton width="70%" /><Skeleton width="40%" height={10} /></th>

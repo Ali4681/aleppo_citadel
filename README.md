@@ -13,7 +13,7 @@ The interface is fully Arabic and English (right to left and left to right), in 
 ## What it does
 
 - **3D city.** Old Aleppo and its citadel rendered in the browser (Three.js) from OpenStreetMap data processed in QGIS
-  and Python. Buildings are coloured by damage, priority or network service.
+  and Python. Buildings are coloured by damage or network service.
 - **Asset register.** Buildings, roads, utility networks, network facilities and segments, with search, filters,
   history, soft delete and restore, CSV and GeoJSON export.
 - **Field assessments.** Field engineers assess buildings on their phones, offline if needed, with photos, GPS and
@@ -23,9 +23,6 @@ The interface is fully Arabic and English (right to left and left to right), in 
   results are marked "needs engineer judgement": the AI suggests, the engineer decides.
 - **Repair-cost estimate.** Area × floors × damage × unit cost × usage and heritage factors, as a range, for the cost
   estimator to confirm.
-- **Intervention priority.** A score from five criteria (damage, usage importance, heritage, collapse risk, cost
-  efficiency) weighted by AHP and combined by SAW, with a consistency check and an expert evaluation
-  (Precision@10). See [docs/priority-algorithm.pdf](docs/priority-algorithm.pdf).
 - **Network outage analysis.** Which buildings lose water, power, wastewater or telephone service when parts of a
   network are damaged, what-if scenarios, and the critical segments whose loss would cut off the most buildings.
 - **Access control.** Seven roles, permission-based checks on every route and field, neighbourhood scoping, password
@@ -52,13 +49,13 @@ The interface is fully Arabic and English (right to left and left to right), in 
 5. **A reviewer approves or rejects** the assessment in the web console, seeing the photos, heatmaps and the AI
    suggestion next to the engineer's values. A rejection needs a reason and goes back to the engineer.
 6. **Approval updates everything.** The approved values are written to the building record, logged in the change
-   log with before and after values, and the building's priority score is recomputed in the same transaction. The
-   3D map recolours the building and the dashboard totals move.
+   log with before and after values, in the same transaction. The 3D map recolours the building and the dashboard
+   totals move.
 7. **Specialists complete the record.** The cost estimator confirms the official repair cost, using the estimate
    (a range from area, floors, damage, use and heritage status) as advice; the heritage specialist sets heritage
    fields.
 8. **Decision makers read the result**: the dashboard (damage distribution, assessment progress, costs), the
-   priority ranking with the reason for each score, the outage analysis showing which buildings lose water, power,
+   outage analysis showing which buildings lose water, power,
    wastewater or telephone service, and CSV / GeoJSON exports.
 
 ## Architecture
@@ -86,7 +83,6 @@ The interface is fully Arabic and English (right to left and left to right), in 
 | [`backend/`](backend) | NestJS 12, Prisma 7, PostgreSQL, onnxruntime-node, sharp, Vitest | [backend/README.md](backend/README.md) |
 | [`frontend/`](frontend) | Next.js 16 (App Router), React 19, Three.js, TypeScript; Python voxel pipeline | [frontend/README.md](frontend/README.md) |
 | [`mobile/`](mobile) | Expo SDK 58, Expo Router, SQLite, TanStack Query | [mobile/README.md](mobile/README.md) |
-| [`docs/`](docs) | Priority algorithm write-up (HTML, PDF) and the scripts that build it | |
 
 ## Quick start
 
@@ -129,7 +125,6 @@ Sign in with a field engineer account. Test accounts for every role:
 
 - AI models: the damage classifier is in the repository. The building gate (`building_gate.onnx`, 336 MB) is too big
   for GitHub: copy it into `backend/models/building_gate/` by hand. Without it, photos are accepted unchecked.
-- Demo data for the priority ranking: `npm run db:seed-priority-demo` in `backend/` (`-- --remove` undoes it).
 - Rebuilding the voxel city models (they are in the repository): `npm run voxel:build` in `frontend/` (needs Python).
 
 ## Roles
@@ -152,17 +147,16 @@ Sign in with a field engineer account. Test accounts for every role:
 - Current damage comes only from approved assessments. Old damage tags in the source data do not prove the current
   state.
 - Repair-cost unit prices and factors are placeholders until set in Settings.
-- Priority scores and AI results are suggestions for people to check, not decisions.
+- AI results are suggestions for people to check, not decisions.
 
 ## Documentation
 
 | Topic | Where |
 | --- | --- |
-| API: setup, scripts, access control, assessments, AI, cost estimate, priority, outage analysis, data model, routes | [backend/README.md](backend/README.md) |
+| API: setup, scripts, access control, assessments, AI, cost estimate, outage analysis, data model, routes | [backend/README.md](backend/README.md) |
 | Database and migrations | [backend/README-prisma.md](backend/README-prisma.md) |
 | Damage classifier: model files, preprocessing, accuracy | [backend/models/damage/README.md](backend/models/damage/README.md) |
 | Building gate: model files, scoring, threshold | [backend/models/building_gate/README.md](backend/models/building_gate/README.md) |
-| Priority algorithm (AHP + SAW), full write-up | [docs/priority-algorithm.pdf](docs/priority-algorithm.pdf) |
 | Web console and 3D map: setup, routes, pages, map data | [frontend/README.md](frontend/README.md) |
 | Design system (colours, type, components) | [frontend/DESIGN.md](frontend/DESIGN.md) |
 | Voxel pipeline: heights, voxel rules, output format | [frontend/processing/README.md](frontend/processing/README.md) |

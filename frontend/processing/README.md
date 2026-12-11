@@ -69,7 +69,7 @@ Each `public/aleppo-model-{size}m` folder contains:
 Reported `files` sizes cover payloads before the summary/manifest themselves are written. `duration_seconds` includes inspection, preparation, rasterization and export, excluding final summary writes. The browser models (`public/aleppo-model-{1,2,5}m`) are committed; processing outputs, the venv and preserved backups are gitignored.
 
 The voxel models are static files served by Next.js. Everything that changes (building records, approved damage,
-priority scores, utility networks, outage state) comes from the API in [`../../backend`](../../backend) and is drawn
+utility networks, outage state) comes from the API in [`../../backend`](../../backend) and is drawn
 on top of the voxels. Each processed building keeps its source id (`source_id`, e.g. the OSM way `w1095630265`), which
 matches the `externalId` of its record in the database, so a click on the map opens the right record.
 

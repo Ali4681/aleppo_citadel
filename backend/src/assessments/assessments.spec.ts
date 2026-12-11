@@ -9,7 +9,6 @@ import { RejectAssessmentDto } from './assessments.dto.js';
 import { AssessmentsService } from './assessments.service.js';
 import type { AssessmentPhotosService } from './assessment-photos.service.js';
 import type { PhotoStorageService } from '../ai/photo-storage.service.js';
-import type { PriorityService } from '../priority/priority.service.js';
 import { EstimateService } from '../estimate/estimate.service.js';
 
 type Rec = Record<string, unknown> & { id: string };
@@ -53,10 +52,9 @@ function store() {
   });
   const prisma: Record<string, unknown> = { building: table(buildings), assessment: table(assessments), assessmentPhoto: table([]), auditEvent: table(audit), setting: table([]) };
   prisma.$transaction = async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma);
-  const priority = { refreshBuildings: vi.fn(async () => false), schedule: vi.fn() } as unknown as PriorityService;
   const photos = { recompute: vi.fn(), list: async () => [] } as unknown as AssessmentPhotosService;
   const storage = { removeAssessment: vi.fn() } as unknown as PhotoStorageService;
-  const service = new AssessmentsService(prisma as unknown as PrismaService, new AssetsService(prisma as unknown as PrismaService, priority), priority, photos, storage, new EstimateService(prisma as unknown as PrismaService));
+  const service = new AssessmentsService(prisma as unknown as PrismaService, new AssetsService(prisma as unknown as PrismaService), photos, storage, new EstimateService(prisma as unknown as PrismaService));
   return { service, buildings, assessments, audit };
 }
 const request = (who: Actor) => ({ actor: who.email, actorId: who.id, actorRole: who.roles[0].key });

@@ -34,7 +34,7 @@ import { PartialType } from '@nestjs/swagger';
 
 export const QUICK_FILTER_VALUES = ['damaged', 'severe', 'destroyed', 'unassessed', 'heritage', 'attention', 'maintenance', 'active', 'planned'] as const;
 export type QuickFilter = (typeof QUICK_FILTER_VALUES)[number];
-export const SORT_KEYS = ['updatedAt', 'name', 'nameAr', 'damagePercent', 'repairCost', 'district', 'lengthMeters', 'priority'] as const;
+export const SORT_KEYS = ['updatedAt', 'name', 'nameAr', 'damagePercent', 'repairCost', 'district', 'lengthMeters'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 export class PageQueryDto {

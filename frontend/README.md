@@ -5,7 +5,7 @@ Next.js (App Router) + React + Three.js. One app holds two things:
 - **The asset console**: dashboard, 3D map, registers of buildings, roads and networks, assessment review, work
   lists, reports, users, roles, settings and the change log.
 - **The 3D city**: Old Aleppo and its citadel rendered in Three.js from processed OpenStreetMap / QGIS data, coloured
-  by damage, priority or network service, with the sample utility networks drawn above and below ground.
+  by damage or network service, with the sample utility networks drawn above and below ground.
 
 Arabic (default, right to left) and English; light and dark themes. Everything needs sign-in; the API is
 [`../backend`](../backend).
@@ -64,13 +64,12 @@ enforced by the API, not by the frontend.
 
 Grouped as in the sidebar; each appears only with the matching permission.
 
-- **Overview**: dashboard (damage distribution, assessment progress, most damaged buildings, cost totals, priority).
-- **Map**: the 3D map with damage, priority and outage layers.
+- **Overview**: dashboard (damage distribution, assessment progress, most damaged buildings, cost totals).
+- **Map**: the 3D map with damage and outage layers.
 - **Data**: buildings, roads and networks registers, record panels with history, create and edit sheets.
 - **Work**: assessment review (with the AI suggestion and heatmaps), my submissions, cost and heritage work lists.
 - **Reports**: CSV and GeoJSON exports, change log.
-- **Administration**: users, roles and permissions, neighbourhoods, security log, settings (AI gate, cost estimate,
-  priority weights and evaluation).
+- **Administration**: users, roles and permissions, neighbourhoods, security log, settings (AI gate, cost estimate).
 - **Account**: profile and password.
 
 There is also a command palette (Ctrl+K / ⌘K) for jumping between pages and records.
@@ -86,7 +85,7 @@ src/
     console/                the console: Shell, AdminConsole and one folder per page
   lib/
     map/                    map data types, loaders, utility network models, embed bridge
-    damage.ts, priority.ts, estimate.ts, server-session.ts
+    damage.ts, estimate.ts, server-session.ts
   i18n/                     translations (messages/ar.json, messages/en.json) and helpers
 scripts/                    map data build and browser tests
 processing/                 Python voxel pipeline and the citadel / Grand Mosque models

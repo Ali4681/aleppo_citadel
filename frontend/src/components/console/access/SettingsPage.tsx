@@ -14,8 +14,6 @@ import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Icon, IconButton, Skeleton, button, cx, ui } from '../ui';
 import { Select } from '../Select';
 import { ConfirmDialog } from '../../admin/Dialog';
-import PrioritySettings from '../priority/PrioritySettings';
-import PriorityEvaluation from '../priority/PriorityEvaluation';
 import EstimateSettings from '../estimate/EstimateSettings';
 import AiGateSettings from '../ai/AiGateSettings';
 import { useI18n } from '@/i18n/react';
@@ -134,8 +132,6 @@ export default function SettingsPage({ request, notify }: PageProps) {
       </>}
     </Section>
 
-    <PrioritySettings request={request} notify={notify} />
-    <PriorityEvaluation request={request} notify={notify} />
     <EstimateSettings request={request} notify={notify} />
     <AiGateSettings request={request} notify={notify} />
 

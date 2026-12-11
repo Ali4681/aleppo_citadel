@@ -1,7 +1,7 @@
 /**
  * Building ↔ network links: each building is served by the nearest node of each network type within a maximum
  * distance of its footprint (0 m when the node is inside it). Coordinates are projected to a local plane around the
- * city (equirectangular, error well under 0.5 % over Aleppo; the same approach as priority/geo.ts) and looked up in a
+ * city (equirectangular, error well under 0.5 % over Aleppo) and looked up in a
  * grid, so 16k buildings × 17k nodes take well under a second.
  */
 type Position = number[];

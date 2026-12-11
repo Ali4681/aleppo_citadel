@@ -35,12 +35,10 @@ import {
   parseDamagePercent,
 } from "../damage";
 import { SCENE, VOXEL } from "./scene-palette";
-import { priorityColor, priorityGradientCss } from "../priority";
 import { attr, el, label, text } from "@/i18n/dom";
 import { t, dataLabel, type MessageKey } from "@/i18n/translate";
 import {
   formatMoney,
-  formatNumber,
   formatPercent,
   toLatinDigits,
 } from "@/i18n/format";
@@ -223,28 +221,6 @@ export async function mountReferenceTools(options: Options) {
       if (signal.aborted) throw error;
       networksFailed = true;
     });
-  // Intervention priority per building (dashboard.view), for "colour buildings by priority". Keyed by external ID (the
-  // local footprints' feature id) and by city asset ID (buildings added in the console).
-  const priorityScores = new Map<string, number>();
-  let prioritiesReady = false;
-  const prioritiesLoaded = session.can("dashboard.view")
-    ? session
-        .fetch("/priorities/map", signal)
-        .then(async (response) => {
-          if (!response.ok) return;
-          const data = (await response.json()) as {
-            data: { id: string; externalId: string | null; score: number }[];
-          };
-          for (const row of data.data) {
-            priorityScores.set(row.id, row.score);
-            if (row.externalId) priorityScores.set(row.externalId, row.score);
-          }
-          prioritiesReady = true;
-        })
-        .catch((error) => {
-          if (signal.aborted) throw error;
-        })
-    : Promise.resolve();
   try {
     const response = await session.fetch(
       `/map/assets.geojson?bbox=${bbox}${session.includePending ? "&includePending=true" : ""}`,
@@ -367,7 +343,6 @@ export async function mountReferenceTools(options: Options) {
     if (signal.aborted) throw error;
   }
   await networksLoaded;
-  await prioritiesLoaded;
   const cafePlacement = await readCafePlacement(signal);
   signal.throwIfAborted();
   const elevation = referenceElevation(source, meta);
@@ -528,7 +503,6 @@ export async function mountReferenceTools(options: Options) {
   const managedNetworkEdges: NetworkEdge[] = [];
   const customBuildingBatches = new Map<string, THREE.BufferGeometry[]>();
   const plainBuildingBatch: THREE.BufferGeometry[] = [];
-  const priorityBatches = new Map<string, THREE.BufferGeometry[]>();
   for (const feature of source.features) {
     const geometry = feature.geometry;
     if (!geometry) continue;
@@ -611,34 +585,6 @@ export async function mountReferenceTools(options: Options) {
     };
     entities.push(entity);
     const customColor = String(t["building:colour"] || "");
-    const priority = t.building
-      ? (priorityScores.get(String(feature.properties?.cityAssetId || "")) ??
-        priorityScores.get(String(feature.id || "")))
-      : undefined;
-    if (priority !== undefined) {
-      feature.properties = { ...feature.properties, priorityScore: priority };
-      // 5-point steps of the sequential ramp, one merged mesh per step.
-      if (!SCANNED_TOWERS.has(String(t.full_id))) {
-        const color = priorityColor(
-          Math.min(100, Math.floor(priority / 5) * 5 + 2.5),
-        );
-        for (const rings of polygonsOf(geometry)) {
-          if (!rings[0]?.length) continue;
-          const shape = new THREE.Shape(rings[0].map(project));
-          for (const hole of rings.slice(1))
-            shape.holes.push(new THREE.Path(hole.map(project)));
-          const overlay = new THREE.ExtrudeGeometry(shape, {
-            depth: Math.max(h, 2),
-            bevelEnabled: false,
-          });
-          overlay.rotateX(-Math.PI / 2);
-          overlay.translate(0, ground + 0.2, 0);
-          const batch = priorityBatches.get(color) || [];
-          batch.push(overlay);
-          priorityBatches.set(color, batch);
-        }
-      }
-    }
     if (
       t.building &&
       !SCANNED_TOWERS.has(String(t.full_id)) &&
@@ -661,7 +607,7 @@ export async function mountReferenceTools(options: Options) {
       }
     }
     // Buildings added in the console are not in the voxel model: give each its own plain extrusion so it shows even
-    // with no colour or priority (those overlays still draw over it).
+    // with no colour (the colour overlays still draw over it).
     if (t.building && feature.properties?.mapOnly) {
       for (const rings of polygonsOf(geometry)) {
         if (!rings[0]?.length) continue;
@@ -827,20 +773,11 @@ export async function mountReferenceTools(options: Options) {
   const overlayGroup = new THREE.Group();
   overlayGroup.name = "building-colour-overlays";
   legacy.add(overlayGroup);
-  const priorityGroup = new THREE.Group();
-  priorityGroup.name = "building-priority-overlays";
-  legacy.add(priorityGroup);
-  /** Damage colours or priority colours: one overlay group at a time (only people with dashboard.view get the choice). */
-  const MODE_KEY = "map.colorBy";
-  let colorBy: "damage" | "priority" =
-    prioritiesReady && localStorage.getItem(MODE_KEY) === "priority"
-      ? "priority"
-      : "damage";
+  /** The plain buildings and their colour overlays follow the buildings switch. */
   const syncOverlays = () => {
     const visible = options.buildingsVisible();
     plainGroup.visible = visible;
-    overlayGroup.visible = visible && colorBy === "damage";
-    priorityGroup.visible = visible && colorBy === "priority";
+    overlayGroup.visible = visible;
   };
   const cleanupNetworkPanel = mountNetworkPanel(ui, {
     models: managedNetworkModels,
@@ -930,110 +867,6 @@ export async function mountReferenceTools(options: Options) {
       },
     );
     pending.id = "include-pending";
-  }
-  for (const [color, batch] of priorityBatches) {
-    const geometry = mergeGeometries(batch);
-    batch.forEach((item) => item.dispose());
-    if (geometry) {
-      const mesh = new THREE.Mesh(
-        geometry,
-        new THREE.MeshStandardMaterial({
-          color,
-          side: THREE.DoubleSide,
-          roughness: 0.9,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        }),
-      );
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      priorityGroup.add(mesh);
-    }
-  }
-  // Legend: a "colour buildings by" switch above the scale, and the priority scale (0 light to 100 dark) in place of the damage scale.
-  if (prioritiesReady) {
-    const legend = find<HTMLDetailsElement>("legend"),
-      damageScale = legend.querySelector<HTMLElement>(".legend-damage")!,
-      chipBar = legend.querySelector<HTMLElement>(".legend-chip-bar");
-    const scale = el(
-      "div",
-      undefined,
-      undefined,
-      "legend-damage legend-priority",
-    );
-    scale.setAttribute("role", "group");
-    const heading = el("strong", "priority.map.legendTitle");
-    heading.id = "legend-priority-title";
-    scale.setAttribute("aria-labelledby", heading.id);
-    const bar = el("div", undefined, undefined, "legend-damage-bar");
-    bar.setAttribute("aria-hidden", "true");
-    const ends = el("div", undefined, undefined, "legend-priority-ends");
-    ends.append(
-      el("span", "priority.map.low"),
-      el("span", "priority.map.high"),
-    );
-    const list = document.createElement("ul");
-    const unscored = document.createElement("li");
-    const swatch = el("span", undefined, undefined, "legend-swatch");
-    swatch.style.background = SCENE.residential;
-    swatch.setAttribute("aria-hidden", "true");
-    unscored.append(swatch, el("span", "priority.map.unscored"));
-    list.append(unscored);
-    scale.append(
-      heading,
-      bar,
-      ends,
-      list,
-      el("p", "priority.map.note", undefined, "legend-note"),
-    );
-    damageScale.after(scale);
-    const mode = el("fieldset", undefined, undefined, "legend-mode");
-    mode.append(el("legend", "priority.map.colorBy"));
-    const choices = el("div", undefined, undefined, "legend-mode-options");
-    const radios = (["damage", "priority"] as const).map((value) => {
-      const item = el("label");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "legend-color-by";
-      input.value = value;
-      input.checked = colorBy === value;
-      input.onchange = () => {
-        if (!input.checked) return;
-        colorBy = value;
-        localStorage.setItem(MODE_KEY, value);
-        paint();
-        syncOverlays();
-        requestDraw();
-      };
-      item.append(
-        input,
-        el(
-          "span",
-          value === "damage" ? "priority.map.damage" : "priority.map.priority",
-        ),
-      );
-      choices.append(item);
-      return input;
-    });
-    mode.append(choices);
-    damageScale.before(mode);
-    const paint = () => {
-      const side = directionOf(getLanguage()) === "ltr" ? "left" : "right";
-      bar.style.background = priorityGradientCss(side);
-      damageScale.hidden = colorBy === "priority";
-      scale.hidden = colorBy !== "priority";
-      radios.forEach((radio) => {
-        radio.checked = radio.value === colorBy;
-      });
-      if (chipBar)
-        chipBar.style.background =
-          colorBy === "priority"
-            ? priorityGradientCss(side)
-            : damageGradientCss(side);
-    };
-    paint();
-    listeners.push(subscribeLanguage(paint));
   }
   {
     const geometry = plainBuildingBatch.length
@@ -1232,23 +1065,6 @@ export async function mountReferenceTools(options: Options) {
       const amount = el("bdi", undefined, undefined, "info-cost-value");
       amount.textContent = formatMoney(cost, currency);
       row.append(el("span", "map.info.repairCost"), amount);
-      damageBlock.append(row);
-    }
-    const priorityScore = entity.feature.properties?.priorityScore;
-    if (entity.tags.building && typeof priorityScore === "number") {
-      if (!damageBlock) {
-        damageBlock = document.createElement("section");
-        damageBlock.className = "info-damage";
-      }
-      const row = el("div", undefined, undefined, "info-cost info-priority");
-      row.dataset.priorityScore = String(priorityScore);
-      const value = el("bdi", undefined, undefined, "info-cost-value");
-      value.dir = "ltr";
-      value.textContent = formatNumber(priorityScore, {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
-      });
-      row.append(el("span", "priority.panelTitle"), value);
       damageBlock.append(row);
     }
     const actions = el("div", undefined, undefined, "info-actions");
@@ -1700,7 +1516,7 @@ export async function mountReferenceTools(options: Options) {
   /** Buildings faded for the network X-ray, colour overlays included. */
   const setFaded = (faded: boolean) => {
     options.setBuildingsFaded?.(faded);
-    for (const group of [plainGroup, overlayGroup, priorityGroup])
+    for (const group of [plainGroup, overlayGroup])
       group.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           const value = object.material as THREE.Material;

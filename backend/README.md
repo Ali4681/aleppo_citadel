@@ -1,7 +1,7 @@
 # Aleppo Atlas — API (backend)
 
 NestJS 12 API backed by PostgreSQL and Prisma 7. It manages the buildings, roads and utility networks of Old Aleppo,
-field damage assessments with photos and AI suggestions, intervention priorities, repair-cost estimates, network
+field damage assessments with photos and AI suggestions, repair-cost estimates, network
 outage analysis, users, roles and the change log. The web console (`../frontend`) and the field app (`../mobile`)
 are its only clients.
 
@@ -71,8 +71,6 @@ Then start the console in `../frontend` with `NEXT_PUBLIC_API_URL=http://localho
 | `npm run db:import-neighbourhoods -- --file <geojson>` | Store neighbourhood boundaries |
 | `npm run db:assign-districts` | Set the district of network nodes and segments from the boundaries |
 | `npm run db:outage-report` | Print sources, current outage and critical segments (read only) |
-| `npm run db:recompute-priorities` | Recompute every priority score |
-| `npm run db:seed-priority-demo` | Demo damage values on 80 buildings (`-- --remove` restores them) |
 | `npm run ai:rerender-heatmaps` | Re-create the heatmap PNGs of stored photos |
 | `npm run ai:eval-gate` | Measure the building gate on the labelled test photos |
 
@@ -91,7 +89,6 @@ src/
   ai/           damage classifier, building gate, photo storage, /files
   field/        endpoints for the field app
   estimate/     automatic repair-cost estimate
-  priority/     intervention priority (AHP + SAW)
   networks/     network GeoJSON and outage/ (graph analysis)
   security/     security event log
   prisma/       Prisma service
@@ -165,25 +162,6 @@ uploads are allowed unchecked. How to produce and install them:
 from the damage level. It is advice for the cost estimator, never the official cost. The unit costs and factors are
 **placeholder values** seeded by a migration; set real values in the console (Settings → Cost estimate).
 
-## Intervention priority
-
-A suggested repair order: the score **suggests**; people decide. Code in `src/priority/`; the maths is pure and unit
-tested (`priority.math.ts`). A full write-up is in [../docs/priority-algorithm.pdf](../docs/priority-algorithm.pdf).
-
-- **Criteria**, each on 0..1, approved values only: damage = `damagePercent / 100`; usage importance from an editable
-  table per building use (healthcare 1.0 … storage and other 0.2); heritage = 1 when protected; collapse risk =
-  damage × (1 within 15 m of a primary, secondary or tertiary road, else 0.5); cost efficiency = 1 − cost / largest
-  cost among scored buildings (0.5 when the cost is unknown or not in the default currency).
-- **Weights** come from AHP: a 5×5 pairwise comparison on the Saaty 1–9 scale, principal eigenvector, CR = CI / 1.12.
-  Saving is refused with 400 `INCONSISTENT` (and the most inconsistent comparisons) when CR ≥ 0.10. Every saved
-  version is kept in `priority_configs`. Defaults: 0.398 / 0.197 / 0.152 / 0.152 / 0.100, CR 0.061.
-- **Score** = Σ(weight × value) × 100, stored with each criterion's contribution in `priority_scores`. Only buildings
-  with an approved damage value have one.
-- **Recomputed** in the same transaction as an approved assessment or a relevant building edit, and in a background
-  batch when the weights, the usage table, the largest cost or a main road change.
-- **Evaluation**: an expert ranks a random sample of 30 buildings; Precision@10 against the system's top 10 is saved
-  in `priority_evaluations`.
-
 ## Utility networks and outage analysis
 
 `npm run db:seed-networks` writes sample electricity, wastewater, telecommunications and water networks (16,901
@@ -205,7 +183,7 @@ of each network within 50 m of the footprint).
 - **Road**: Arabic and English names, class, surface, status and condition, lanes, width, speed, lighting and route.
 - **UtilityNetwork**, **NetworkNode** (valves, manholes, poles, transformers, sources, …) and **NetworkSegment**
   (pipes, cables, lines, with endpoints and technical details).
-- **Assessment** and **AssessmentPhoto** (with AI results), **PriorityScore**, **PriorityConfig**, cost-estimate
+- **Assessment** and **AssessmentPhoto** (with AI results), cost-estimate
   settings, **User**, **Role**, **Neighborhood**, **SecurityEvent**.
 - **AuditEvent**: actor, time, IP, action and before/after snapshots for every change.
 
@@ -226,7 +204,6 @@ All under `/api/v1`. The full list with request and response shapes is in the Op
 | Field app | `GET /field/areas`, `GET /field/buildings`, `GET /field/buildings/:id` |
 | AI | `GET /ai/status`, `GET\|PATCH /ai/gate`, `GET /ai/gate/rejections`, `GET /files/assessment-photos/:id/:kind` |
 | Cost estimate | `GET\|PATCH /cost-estimates/config`, `GET /cost-estimates/buildings/:id` |
-| Priority | `GET /priorities`, `GET /priorities/map`, `GET /priorities/buildings/:id`, `GET\|PATCH /priorities/config`, `GET /priorities/config/history`, `POST /priorities/recompute`, `GET /priorities/export/priorities.csv`, `GET\|POST /priorities/evaluations`, `GET /priorities/evaluations/sample` |
 | Outage | `GET /networks/outage`, `GET /networks/outage/{config,current,critical}`, `POST /networks/outage/what-if`, `GET /networks/outage/buildings/:id`, `PUT /networks/outage/sources/:nodeId` (mark a node as a source; `networks.edit` or `settings.manage`) |
 | Administration | `GET\|POST /admin/users`, `PATCH /admin/users/:id`, `POST /admin/users/:id/{suspend,reactivate,reset-password,unlock}`, `GET\|POST /admin/roles`, `PATCH\|DELETE /admin/roles/:id`, `GET /admin/permissions`, `POST\|PATCH\|DELETE /admin/neighborhoods`, `PATCH /admin/settings`, `GET /admin/security-events`, `GET /neighborhoods`, `GET /settings` |
 

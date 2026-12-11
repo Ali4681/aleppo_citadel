@@ -164,8 +164,6 @@ model User {
   areas        UserArea[]
   assessments  Assessment[] @relation("AssessmentAuthor")
   reviews      Assessment[] @relation("AssessmentReviewer")
-  priorityConfigs     PriorityConfig[]
-  priorityEvaluations PriorityEvaluation[]
 
   @@index([isActive])
 }
@@ -421,7 +419,6 @@ model Building {
   deletedAt           DateTime?
   auditEvents         AuditEvent[]
   assessments         Assessment[]
-  priorityScore       PriorityScore?
   networkLinks        BuildingNetworkLink[]
 
   @@index([status, condition])
@@ -605,87 +602,6 @@ model AuditEvent {
   @@index([networkSegmentId, createdAt])
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
-}
-
-/**
- * Intervention priority settings, one row per saved version (the newest is in force): the AHP pairwise comparisons
- * (upper triangle, Saaty 1–9 scale), the weights and consistency ratio computed from them, and the usage importance
- * table. Saving is refused when CR ≥ 0.10.
- */
-model PriorityConfig {
-  id               String   @id @default(uuid()) @db.Uuid
-  /// The ten upper-triangle comparisons in src/priority/priority.math.ts PAIRS order.
-  comparisons      Json     @db.JsonB
-  /// { damage, usage, heritage, collapseRisk, cost }, summing to 1 (principal eigenvector).
-  weights          Json     @db.JsonB
-  lambdaMax        Float
-  consistencyRatio Float
-  /// Usage importance per BuildingUse, 0..1.
-  usage            Json     @db.JsonB
-  changedById      String?  @db.Uuid
-  changedBy        User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
-  changedByEmail   String?
-  createdAt        DateTime @default(now())
-  scores           PriorityScore[]
-  evaluations      PriorityEvaluation[]
-
-  @@index([createdAt])
-  @@map("priority_configs")
-}
-
-/** A building's intervention priority (only buildings with an approved damage value have one). */
-model PriorityScore {
-  buildingId   String          @id @db.Uuid
-  building     Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
-  /// Σ(weight × normalized value) × 100, one decimal.
-  score        Float
-  /// Normalized criteria, 0..1.
-  damage       Float
-  usage        Float
-  heritage     Float
-  collapseRisk Float
-  cost         Float
-  /// Contributions in score points (they add up to the score).
-  damagePoints       Float
-  usagePoints        Float
-  heritagePoints     Float
-  collapseRiskPoints Float
-  costPoints         Float
-  /// Within 15 m of a primary, secondary or tertiary road (kept so weight changes need no geometry).
-  nearMajorRoad Boolean
-  /// False when the repair cost is unknown or in another currency (cost efficiency is then 0.5).
-  costKnown    Boolean
-  /// The largest repair cost the cost criterion was measured against.
-  maxCost      Float?
-  configId     String?         @db.Uuid
-  config       PriorityConfig? @relation(fields: [configId], references: [id], onDelete: SetNull)
-  computedAt   DateTime        @default(now())
-
-  @@index([score])
-  @@map("priority_scores")
-}
-
-/** An expert's top 10 out of a sample of scored buildings, compared with the system ranking (Precision@10). */
-model PriorityEvaluation {
-  id             String          @id @default(uuid()) @db.Uuid
-  /// Building ids shown to the expert.
-  sampleIds      Json            @db.JsonB
-  /// The expert's top k, in their order.
-  expertIds      Json            @db.JsonB
-  /// The system's top k within the sample when the result was saved.
-  systemIds      Json            @db.JsonB
-  k              Int
-  precision      Float
-  note           String?         @db.Text
-  configId       String?         @db.Uuid
-  config         PriorityConfig? @relation(fields: [configId], references: [id], onDelete: SetNull)
-  createdById    String?         @db.Uuid
-  createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdByEmail String?
-  createdAt      DateTime        @default(now())
-
-  @@index([createdAt])
-  @@map("priority_evaluations")
 }
 
 /**

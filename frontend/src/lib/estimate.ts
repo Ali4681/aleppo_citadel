@@ -8,6 +8,9 @@ export type EstimateInputs = {
   usage: { use: string; factor: number; assumed: boolean };
   heritage: { protected: boolean; factor: number };
 };
+/** Building uses in the order the cost-estimate settings list their factors. */
+export const BUILDING_USES = ['HEALTHCARE', 'EDUCATIONAL', 'RELIGIOUS', 'GOVERNMENT', 'CULTURAL', 'RESIDENTIAL', 'MIXED_USE', 'COMMERCIAL', 'INDUSTRIAL', 'STORAGE', 'OTHER'] as const;
+
 export type Estimate = { low: number; high: number; point: number; currency: string; version: number | null; inputs: EstimateInputs | null };
 export type EstimateResult = { available: true; estimate: Estimate } | { available: false; missing: string[] };
 /** GET /cost-estimates/buildings/:id */
