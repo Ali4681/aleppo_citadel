@@ -18,18 +18,16 @@ describe('OutageService', () => {
     segment('s1', 'tank', 'a'), segment('s2', 'a', 'b'), segment('s3', 'b', 'c', { status: 'UNDER_MAINTENANCE' }), segment('s4', 'c', 'd'),
     segment('s5', 'a', 'p'), segment('s6', 'p', 'e'), segment('s7', 'a', 'e', { status: 'PLANNED' }), segment('s8', 'x', 'y'),
   ];
-  const links = [
-    { buildingId: 'B-d', utilityType: 'WATER', nodeId: 'd', distanceM: 3, computedAt: new Date(0) },
-    { buildingId: 'B-a', utilityType: 'WATER', nodeId: 'a', distanceM: 3, computedAt: new Date(0) },
-    { buildingId: 'B-y', utilityType: 'WATER', nodeId: 'y', distanceM: 3, computedAt: new Date(0) },
-  ];
+  // Each building is a small square beside one node (a, d, y), so the service links it to that node.
+  const square = (x: number) => ({ type: 'Polygon', coordinates: [[[x + 0.0001, -0.0001], [x + 0.0003, -0.0001], [x + 0.0003, 0.0001], [x + 0.0001, 0.0001], [x + 0.0001, -0.0001]]] });
+  const buildings = [{ id: 'B-a', x: 1 }, { id: 'B-d', x: 4 }, { id: 'B-y', x: 8 }];
+  let version = 'v1';
   const prisma = {
-    $queryRawUnsafe: async () => [{ network: 'v1', buildings: 'v1' }],
+    $queryRawUnsafe: async () => [{ network: 'v1', buildings: version }],
     networkNode: { findMany: async () => nodes },
     networkSegment: { findMany: async () => segments },
     networkSourceMark: { findMany: async () => [] },
-    building: { findMany: async () => ['B-a', 'B-d', 'B-y'].map((id) => ({ id, externalId: id, district: null })) },
-    buildingNetworkLink: { findMany: async () => links },
+    building: { findMany: async () => buildings.map(({ id, x }) => ({ id, externalId: id, district: null, geometry: square(x) })) },
   };
   const service = new OutageService(prisma as never);
 
@@ -58,6 +56,14 @@ describe('OutageService', () => {
     expect(response).not.toHaveProperty('uncoveredNodeIds');
     expect(response.counts).toMatchObject({ uncoveredNodes: 3, buildingsNotCovered: 1 });
     expect((await service.summary(actor)).buildingsNotCovered).toBe(1);
+  });
+
+  it('links a building added while the server runs, with no restart or link rebuild', async () => {
+    buildings.push({ id: 'B-c', x: 3 }); version = 'v2';
+    try {
+      const result = await service['compute']('WATER', actor, null);
+      expect(result.affectedBuildings.map((building) => building.id).sort()).toEqual(['B-c', 'B-d']);
+    } finally { buildings.pop(); version = 'v3'; }
   });
 
   it("gives each building's status: available, cut off with the cause, or not covered", async () => {

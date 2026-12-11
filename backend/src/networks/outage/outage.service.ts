@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UtilityType } from '../../generated/prisma/enums.js';
 import { inScope, roleKeys, type Actor } from '../../access/access.js';
+import { computeLinks } from './links.js';
 import { bridges, buildGraph, causes, reach, type Broken, type Graph, type Reach } from './graph.js';
 import { FLOWS_TO_SOURCE, LINK_MAX_DISTANCE_M, NOT_BUILT_STATUSES, OUT_OF_SERVICE_CONDITIONS, OUT_OF_SERVICE_STATUSES, SOURCE_KINDS } from './outage.config.js';
 
@@ -19,8 +20,8 @@ type Network = {
   /** The current-state result, computed once per version. */
   now: Reach;
 };
-type Buildings = {
-  id: string[]; index: Map<string, number>; externalId: (string | null)[]; district: (string | null)[];
+type BuildingRows = { id: string[]; index: Map<string, number>; externalId: (string | null)[]; district: (string | null)[]; geometry: unknown[] };
+type Buildings = BuildingRows & {
   /** Per type: [building index, node id, distance] links. */
   links: Map<UtilityType, { building: number; nodeId: string; distanceM: number }[]>;
   computedAt: Date | null;
@@ -52,13 +53,16 @@ const out = (status: string, condition: string) => (OUT_OF_SERVICE_STATUSES as r
 /**
  * Network outage analysis: which nodes and buildings lose service when segments or nodes are out of service, now
  * (current state) or with parts the user breaks (what-if, nothing saved), and which segments are critical (bridges).
- * The graphs are cached and rebuilt when nodes, segments, networks, source marks or building links change. Results
+ * The graphs are cached and rebuilt when nodes, segments, networks, source marks or buildings change; building links
+ * are computed here and follow new or moved buildings and nodes without a restart. Results
  * are limited to the actor's neighbourhoods: nodes, segments and buildings outside them are counted out.
  */
 @Injectable()
 export class OutageService {
   private networks: { version: string; value: Promise<Map<UtilityType, Network>> } | null = null;
-  private buildingCache: { version: string; value: Promise<Buildings> } | null = null;
+  private buildingCache: { version: string; value: Promise<BuildingRows> } | null = null;
+  /** Building ↔ node links, computed here from the cached buildings and built nodes, so new or moved ones count at once. */
+  private linkCache: { rows: BuildingRows; key: string; value: Buildings } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -70,7 +74,6 @@ export class OutageService {
              (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "NetworkSegment") || '|' ||
              (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "UtilityNetwork") || '|' ||
              (SELECT count(*) || ':' || coalesce(max("createdAt")::text, '') FROM "network_sources") AS network,
-             (SELECT count(*) || ':' || coalesce(max("computedAt")::text, '') FROM "building_network_links") || '|' ||
              (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "Building") AS buildings`);
     return row;
   }
@@ -85,7 +88,23 @@ export class OutageService {
       const value = this.loadBuildings(); this.buildingCache = { version: version.buildings, value };
       value.catch(() => { if (this.buildingCache?.value === value) this.buildingCache = null; });
     }
-    return { networks: await this.networks!.value, buildings: await this.buildingCache!.value };
+    const [networks, rows] = await Promise.all([this.networks!.value, this.buildingCache!.value]);
+    return { networks, buildings: this.linked(rows, networks) };
+  }
+
+  /** Links each building to the nearest built node of each type within LINK_MAX_DISTANCE_M; recomputed only when buildings or node positions change. */
+  private linked(rows: BuildingRows, networks: Map<UtilityType, Network>): Buildings {
+    const nodes = [...networks.values()].flatMap((network) => network.nodeId.flatMap((id, index) => { const point = network.nodePoint[index]; return point ? [{ id, type: network.type, lon: point[0], lat: point[1] }] : []; }));
+    const key = nodes.map((node) => `${node.id}:${node.lon}:${node.lat}`).join('|');
+    if (this.linkCache?.rows === rows && this.linkCache.key === key) return this.linkCache.value;
+    const links = new Map<UtilityType, { building: number; nodeId: string; distanceM: number }[]>();
+    for (const link of computeLinks(rows.id.map((id, position) => ({ id, geometry: rows.geometry[position] as never })), nodes, LINK_MAX_DISTANCE_M)) {
+      const list = links.get(link.utilityType as UtilityType) ?? []; links.set(link.utilityType as UtilityType, list);
+      list.push({ building: rows.index.get(link.buildingId)!, nodeId: link.nodeId, distanceM: link.distanceM });
+    }
+    const value: Buildings = { ...rows, links, computedAt: new Date() };
+    this.linkCache = { rows, key, value };
+    return value;
   }
 
   private async loadNetworks() {
@@ -127,21 +146,9 @@ export class OutageService {
     return result;
   }
 
-  private async loadBuildings(): Promise<Buildings> {
-    const [rows, links] = await Promise.all([
-      this.prisma.building.findMany({ where: { deletedAt: null }, select: { id: true, externalId: true, district: true }, orderBy: { id: 'asc' } }),
-      this.prisma.buildingNetworkLink.findMany({ select: { buildingId: true, utilityType: true, nodeId: true, distanceM: true, computedAt: true } }),
-    ]);
-    const index = new Map(rows.map((row, position) => [row.id, position]));
-    const byType = new Map<UtilityType, { building: number; nodeId: string; distanceM: number }[]>();
-    let computedAt: Date | null = null;
-    for (const link of links) {
-      const building = index.get(link.buildingId); if (building === undefined) continue;
-      const list = byType.get(link.utilityType) ?? []; byType.set(link.utilityType, list);
-      list.push({ building, nodeId: link.nodeId, distanceM: link.distanceM });
-      if (!computedAt || link.computedAt > computedAt) computedAt = link.computedAt;
-    }
-    return { id: rows.map((row) => row.id), index, externalId: rows.map((row) => row.externalId), district: rows.map((row) => row.district), links: byType, computedAt };
+  private async loadBuildings(): Promise<BuildingRows> {
+    const rows = await this.prisma.building.findMany({ where: { deletedAt: null }, select: { id: true, externalId: true, district: true, geometry: true }, orderBy: { id: 'asc' } });
+    return { id: rows.map((row) => row.id), index: new Map(rows.map((row, position) => [row.id, position])), externalId: rows.map((row) => row.externalId), district: rows.map((row) => row.district), geometry: rows.map((row) => row.geometry) };
   }
 
   private async network(type: string) {

@@ -1,13 +1,12 @@
 /**
- * Rebuilds building_network_links: each building is linked to the nearest node of each network type within the
+ * Rebuilds building_network_links, a stored copy for reports and SQL: the server computes the same links itself
+ * (OutageService), so new or moved buildings and nodes count without running this. Rebuilds: each building is linked to the nearest node of each network type within the
  * maximum distance of its footprint (src/networks/outage/links.ts). Nodes that are not built yet (PLANNED) are skipped.
  * The only writer of that table; it replaces every
  * link in one transaction and changes nothing else.
  *
  *   npm run db:link-networks                    (default distance: NETWORK_LINK_MAX_DISTANCE_M or 50 m)
  *   npm run db:link-networks -- --max-distance 80
- *   tsx prisma/link-networks.ts --if-stale      (npm run dev: only when the table is empty, e.g. a fresh clone,
- *                                                or a building or node changed after the links were computed)
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -21,13 +20,6 @@ if (!Number.isFinite(maxDistance) || maxDistance <= 0 || maxDistance > 1000) thr
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 try {
-  if (process.argv.includes('--if-stale')) {
-    const [row] = await prisma.$queryRawUnsafe<{ stale: boolean }[]>(`
-      SELECT NOT EXISTS (SELECT 1 FROM "building_network_links")
-          OR EXISTS (SELECT 1 FROM "Building" WHERE "updatedAt" > (SELECT max("computedAt") FROM "building_network_links"))
-          OR EXISTS (SELECT 1 FROM "NetworkNode" WHERE "updatedAt" > (SELECT max("computedAt") FROM "building_network_links")) AS stale`);
-    if (!row?.stale) { console.log('Building network links are up to date.'); process.exit(0); }
-  }
   const started = Date.now();
   const [buildings, nodes] = await Promise.all([
     prisma.building.findMany({ where: { deletedAt: null }, select: { id: true, geometry: true } }),

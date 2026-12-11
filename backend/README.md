@@ -173,9 +173,9 @@ The outage analysis (`src/networks/outage/`, settings in `outage.config.ts`) wal
 nodes and segments out of service cut off everything downstream, and buildings linked to a cut-off node lose that
 service. It also offers a what-if (break given parts, nothing is saved) and critical segments (bridges, Tarjan)
 ranked by the buildings each alone would cut off. Sources are found by node kind; a user with `networks.edit` or
-`settings.manage` can also mark any node as a source from the map (table `network_sources`). Building links come from `npm run db:link-networks` (nearest node
-of each network within 50 m of the footprint); `npm run dev` rebuilds them when the table is empty (a fresh clone)
-or a building or node changed after they were computed.
+`settings.manage` can also mark any node as a source from the map (table `network_sources`). Building links (nearest built node
+of each network within 50 m of the footprint) are computed by the server from the buildings and nodes, so a new or moved
+building or node counts at once, with no restart; `npm run db:link-networks` only writes a stored copy for reports and SQL.
 
 ## Data model
 
