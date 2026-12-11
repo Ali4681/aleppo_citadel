@@ -14,7 +14,7 @@
     "predev": "npm run db:setup",
     "dev": "nest start --watch",
     "dev:fast": "nest start --watch",
-    "db:setup": "prisma migrate deploy && tsx scripts/import-existing-map.ts && tsx prisma/seed-networks.ts",
+    "db:setup": "prisma migrate deploy && tsx scripts/import-existing-map.ts && tsx prisma/seed-networks.ts && tsx prisma/link-networks.ts --if-stale",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",

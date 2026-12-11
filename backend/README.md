@@ -174,7 +174,8 @@ nodes and segments out of service cut off everything downstream, and buildings l
 service. It also offers a what-if (break given parts, nothing is saved) and critical segments (bridges, Tarjan)
 ranked by the buildings each alone would cut off. Sources are found by node kind; a user with `networks.edit` or
 `settings.manage` can also mark any node as a source from the map (table `network_sources`). Building links come from `npm run db:link-networks` (nearest node
-of each network within 50 m of the footprint).
+of each network within 50 m of the footprint); `npm run dev` rebuilds them when the table is empty (a fresh clone)
+or a building or node changed after they were computed.
 
 ## Data model
 
