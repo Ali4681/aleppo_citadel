@@ -14,6 +14,8 @@
  * Each network also gets 2–4 source nodes (water tank/pump, wastewater outfall, electricity substation, telephone
  * exchange), joined to the network by a short segment, so the outage analysis runs from real sources (see
  * chooseSources below). Their ids derive from the node they are joined to, so they are the same on every run.
+ * Parts of a network that no source would reach are joined to the rest by short tie segments (chooseTies), so
+ * every built part is served and a break anywhere shows what it cuts off. A plain run adds them to an existing database.
  *
  * Ids are UUIDv5-style hashes of the generator's element ids, and the generator is deterministic (seededValue), so
  * every run produces identical rows.
@@ -111,6 +113,62 @@ export function chooseSources(kind: NetworkKind, nodes: NetworkNode[], edges: Ne
   return chosen;
 }
 
+export const TIE_PREFIX = 'SIM-TIE:';
+const TIE_CELL_M = 25;
+
+/**
+ * The generator follows the roads, and some road pieces never meet the rest (overhead lines skip lanes under 3 m in
+ * the Old City), so parts of each network would have no source at all: breaking anything there would change
+ * nothing, because nothing there was ever served. Each such part is joined to the nearest node of another part by
+ * one short tie segment (Borůvka over the parts: every round, each part without a source takes its shortest way
+ * out), until every part reaches a source. A tie that clears buildings is preferred to a slightly shorter one that
+ * crosses them. Deterministic: candidates are ranked by length, then node id.
+ */
+export function chooseTies(nodes: NetworkNode[], edges: NetworkEdge[], sources: NetworkNode[], clear: (from: Point2, to: Point2) => boolean): [NetworkNode, NetworkNode][] {
+  const key = (point: Point2) => `${point[0].toFixed(2)},${point[1].toFixed(2)}`;
+  const order = nodes.map((_, i) => i).sort((a, b) => (nodes[a].id < nodes[b].id ? -1 : 1));
+  const index = new Map(nodes.map((node, i) => [key(node.point), i]));
+  const parent = nodes.map((_, i) => i), fed = new Uint8Array(nodes.length);
+  const find = (x: number): number => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const union = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra === rb) return false; parent[ra] = rb; fed[rb] = fed[ra] | fed[rb]; return true; };
+  for (const edge of edges) { const a = index.get(key(edge.from)), b = index.get(key(edge.to)); if (a !== undefined && b !== undefined) union(a, b); }
+  for (const source of sources) { const i = index.get(key(source.point)); if (i !== undefined) fed[find(i)] = 1; }
+  if (!fed.some(Boolean)) return [];
+  const grid = new Map<string, number[]>(), cellOf = (p: Point2) => [Math.floor(p[0] / TIE_CELL_M), Math.floor(p[1] / TIE_CELL_M)];
+  for (const i of order) { const [cx, cy] = cellOf(nodes[i].point); const list = grid.get(`${cx},${cy}`) ?? []; list.push(i); grid.set(`${cx},${cy}`, list); }
+  const cells = [...grid.keys()].map((cell) => cell.split(',').map(Number));
+  const span = Math.max(...cells.map(([x]) => x)) - Math.min(...cells.map(([x]) => x)) + Math.max(...cells.map(([, y]) => y)) - Math.min(...cells.map(([, y]) => y)) + 2;
+  const distance = (a: number, b: number) => Math.hypot(nodes[a].point[0] - nodes[b].point[0], nodes[a].point[1] - nodes[b].point[1]);
+  /** Nodes outside i's part within `slack` metres of the nearest one, nearest first. */
+  const nearestOutside = (i: number, slack: number) => {
+    const root = find(i), [cx, cy] = cellOf(nodes[i].point), found: [number, number][] = [];
+    let best = Infinity;
+    for (let ring = 0; ring <= span; ring += 1) {
+      if ((ring - 1) * TIE_CELL_M > best + slack) break;
+      for (let dx = -ring; dx <= ring; dx += 1) for (let dy = -ring; dy <= ring; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        for (const j of grid.get(`${cx + dx},${cy + dy}`) ?? []) if (find(j) !== root) { const d = distance(i, j); found.push([j, d]); best = Math.min(best, d); }
+      }
+    }
+    return found.filter(([, d]) => d <= best + slack);
+  };
+  const ties: [NetworkNode, NetworkNode][] = [];
+  for (;;) {
+    const parts = new Map<number, number[]>();
+    for (const i of order) { const root = find(i); if (!fed[root]) { const list = parts.get(root) ?? []; list.push(i); parts.set(root, list); } }
+    if (!parts.size) return ties;
+    const chosen: [number, number, number][] = [];
+    for (const members of parts.values()) {
+      const candidates = members.flatMap((i) => nearestOutside(i, 15).map(([j, d]) => [i, j, d] as [number, number, number]));
+      candidates.sort((x, y) => x[2] - y[2] || (nodes[x[0]].id < nodes[y[0]].id ? -1 : nodes[x[0]].id > nodes[y[0]].id ? 1 : nodes[x[1]].id < nodes[y[1]].id ? -1 : 1));
+      const shortest = candidates[0][2];
+      chosen.push(candidates.find(([i, j, d]) => d <= shortest * 1.5 + 5 && clear(nodes[i].point, nodes[j].point)) ?? candidates[0]);
+    }
+    chosen.sort((x, y) => x[2] - y[2] || (nodes[x[0]].id < nodes[y[0]].id ? -1 : 1));
+    for (const [i, j] of chosen) if (union(i, j)) ties.push([nodes[i], nodes[j]]);
+  }
+}
+
 type Rows = { networks: Prisma.UtilityNetworkCreateManyInput[]; nodes: Prisma.NetworkNodeCreateManyInput[]; segments: Prisma.NetworkSegmentCreateManyInput[] };
 
 /** The rows to write, computed from the map files. Pure: the same files always give the same rows. */
@@ -161,7 +219,8 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
     const kindNodes = generated.nodes.filter((node) => node.kind === kind), kindEdges = generated.edges.filter((edge) => edge.kind === kind);
     const trunkDiameter = Math.max(...kindEdges.map((edge) => edge.diameterMm));
     const sample = kindEdges.find((edge) => edge.diameterMm === trunkDiameter)!;
-    chooseSources(kind, kindNodes, kindEdges, size).forEach(({ node, main, centre }, order) => {
+    const sources = chooseSources(kind, kindNodes, kindEdges, size);
+    sources.forEach(({ node, main, centre }, order) => {
       const attachedExternalId = `SIM-NODE:${node.id}`, attachedId = stableUuid(attachedExternalId);
       const externalId = `${SOURCE_PREFIX}${kind}:${node.id}`, linkExternalId = `${SOURCE_LINK_PREFIX}${kind}:${node.id}`;
       // Outward: toward the nearest map edge for a trunk entry, else away from the centre of its part.
@@ -200,6 +259,32 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
         properties: { sampleData: true, disclaimer: DISCLAIMER, serviceSourceLink: true, fromLevelM: round(fromLevel, 3), toLevelM: round(toLevel, 3), heightM: node.height, attributes: { ...sample.attributes } },
       });
     });
+
+    // Tie segments: join every part of the network that no source reaches to the rest (see chooseTies).
+    const overhead = NETWORKS[kind].overhead;
+    const clearLine = (from: Point2, to: Point2) => { const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1])); for (let step = 1; step < steps; step += 1) if (!inside([from[0] + (to[0] - from[0]) * step / steps, from[1] + (to[1] - from[1]) * step / steps])) return false; return true; };
+    const pointKey = (point: Point2) => `${point[0].toFixed(2)},${point[1].toFixed(2)}`;
+    const incident = new Map<string, NetworkEdge>();
+    for (const edge of kindEdges) for (const end of [edge.from, edge.to]) { const k = pointKey(end), seen = incident.get(k); if (!seen || edge.diameterMm < seen.diameterMm) incident.set(k, edge); }
+    const smallest = kindEdges.reduce((min, edge) => (edge.diameterMm < min.diameterMm ? edge : min), kindEdges[0]);
+    for (const [a, b] of chooseTies(kindNodes, kindEdges, sources.map(({ node }) => node), clearLine)) {
+      const externalId = `${TIE_PREFIX}${kind}:${a.id}|${b.id}`, like = incident.get(pointKey(a.point)) ?? smallest;
+      const length = round(Math.hypot(b.point[0] - a.point[0], b.point[1] - a.point[1]), 2);
+      const fromLevel = overhead ? a.height : -a.depth, toLevel = overhead ? b.height : -b.depth;
+      const from = toLonLat(a.point), to = toLonLat(b.point);
+      segments.push({
+        id: stableUuid(externalId), networkId: networkId(kind), externalId, name: null, source: SAMPLE_SOURCE,
+        assetKind: overhead ? 'OVERHEAD_LINE' : 'PIPE', status: 'ACTIVE', condition: 'UNKNOWN',
+        fromNodeId: stableUuid(`SIM-NODE:${a.id}`), toNodeId: stableUuid(`SIM-NODE:${b.id}`),
+        material: String(like.attributes.material), diameterMm: like.diameterMm, lengthMeters: length, depthMeters: round(overhead ? 0 : (a.depth + b.depth) / 2, 2),
+        ...(kind === 'sewer' ? { slopePercent: round(((fromLevel - toLevel) / Math.max(length, 0.01)) * 100, 3) } : {}),
+        ...(kind === 'water' ? { pressureBar: Number(like.attributes.pressureBar) } : {}),
+        ...(kind === 'electricity' ? { voltageKv: Number(like.attributes.voltageV) / 1000, phases: 3 } : {}),
+        ...(kind === 'telephone' ? { fiberCount: Number(like.attributes.fibreCount) } : {}),
+        geometry: { type: 'LineString', coordinates: [from, to] }, ...bounds([from, to]),
+        properties: { sampleData: true, disclaimer: DISCLAIMER, tie: true, fromLevelM: round(fromLevel, 3), toLevelM: round(toLevel, 3), heightM: overhead ? Math.max(a.height, b.height) : 0, attributes: { ...like.attributes } },
+      });
+    }
   }
 
   const networks = NETWORK_KINDS.map((kind): Prisma.UtilityNetworkCreateManyInput => {
