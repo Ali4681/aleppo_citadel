@@ -4,7 +4,8 @@
  * building footprints in frontend/public/old, and the citadel mound's elevation). Every record has
  * source = "simulated" and is shown with a "Sample data" badge.
  *
- *   npm run db:seed-networks              add what is missing (idempotent; edits made in the console are kept)
+ *   npm run db:seed-networks              add what is missing (idempotent; edits made in the console are kept).
+ *                                         Every sample part starts in service; nothing is broken until someone breaks it.
  *   npm run db:seed-networks -- --reset   restore every sample record to its generated state
  *   npm run db:seed-networks -- --check   compare the database with the generator, change nothing
  *   npm run db:seed-networks -- --ties-only
@@ -288,7 +289,8 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
     return {
       id: stableUuid(externalId), networkId: networkId(edge.kind), externalId, name: edge.road || null, source: SAMPLE_SOURCE,
       assetKind: NETWORKS[edge.kind].overhead ? 'OVERHEAD_LINE' : 'PIPE',
-      status: edge.status === 'maintenance' ? 'UNDER_MAINTENANCE' : 'ACTIVE', condition: 'UNKNOWN',
+      // Everything starts in service (the generator's random 'maintenance' marks are ignored): only people break parts.
+      status: 'ACTIVE', condition: 'UNKNOWN',
       fromNodeId: nodeIds.get(nodeKey(edge.kind, edge.from)) ?? null, toNodeId: nodeIds.get(nodeKey(edge.kind, edge.to)) ?? null,
       material: String(numbers.material), diameterMm: edge.diameterMm, lengthMeters: edge.length, depthMeters: round(edge.depth, 2),
       ...(edge.kind === 'sewer' ? { slopePercent: Number(numbers.slopePercent) } : {}),
@@ -453,6 +455,10 @@ async function main() {
       }
       for (let index = 0; index < rows.nodes.length; index += BATCH) await prisma.networkNode.createMany({ data: rows.nodes.slice(index, index + BATCH), skipDuplicates: true });
       for (let index = 0; index < rows.segments.length; index += BATCH) await prisma.networkSegment.createMany({ data: rows.segments.slice(index, index + BATCH), skipDuplicates: true });
+      // Earlier seeds marked about 2 % of the segments under maintenance at random. Put those back in service; a part
+      // someone changed in the console has audit history and is left as they set it.
+      const restored = await prisma.networkSegment.updateMany({ where: { source: SAMPLE_SOURCE, status: 'UNDER_MAINTENANCE', auditEvents: { none: {} } }, data: { status: 'ACTIVE' } });
+      if (restored.count) console.log(`Put ${restored.count} sample segments the seed had marked under maintenance back in service.`);
     }
     const [nodes, segments] = await Promise.all([
       prisma.networkNode.findMany({ where: { source: SAMPLE_SOURCE, deletedAt: null }, select: { id: true, geometry: true } }),
