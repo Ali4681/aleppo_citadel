@@ -7,6 +7,9 @@
  *   npm run db:seed-networks              add what is missing (idempotent; edits made in the console are kept)
  *   npm run db:seed-networks -- --reset   restore every sample record to its generated state
  *   npm run db:seed-networks -- --check   compare the database with the generator, change nothing
+ *   npm run db:seed-networks -- --ties-only
+ *                                         rewrite only the tie segments (see chooseTies) as generated now; a tie someone
+ *                                         edited or that has audit history is kept
  *   npm run db:seed-networks -- --sources-only
  *                                         add only the missing source nodes and their links (refuses when any other
  *                                         sample record is missing, so nothing else is re-created or changed)
@@ -14,8 +17,9 @@
  * Each network also gets 2–4 source nodes (water tank/pump, wastewater outfall, electricity substation, telephone
  * exchange), joined to the network by a short segment, so the outage analysis runs from real sources (see
  * chooseSources below). Their ids derive from the node they are joined to, so they are the same on every run.
- * Parts of a network that no source would reach are joined to the rest by short tie segments (chooseTies), so
- * every built part is served and a break anywhere shows what it cuts off. A plain run adds them to an existing database.
+ * Parts of a network that no source would reach are joined to the rest by short tie segments (chooseTies) that
+ * follow the open ground between buildings, so every built part is served and a break anywhere shows what it cuts
+ * off. A plain run adds them to an existing database; --ties-only rewrites them.
  *
  * Ids are UUIDv5-style hashes of the generator's element ids, and the generator is deterministic (seededValue), so
  * every run produces identical rows.
@@ -115,16 +119,24 @@ export function chooseSources(kind: NetworkKind, nodes: NetworkNode[], edges: Ne
 
 export const TIE_PREFIX = 'SIM-TIE:';
 const TIE_CELL_M = 25;
+/** Candidate ends per part: within this many metres (straight) of its nearest outside node, at most this many routed. */
+const TIE_SLACK_M = 40, TIE_MAX_ROUTES = 12;
+
+export type Tie = { from: NetworkNode; to: NetworkNode; path: Point2[]; length: number };
+/** The way a tie takes from one point to another (both ends included), or null when there is none. */
+export type Router = (from: Point2, to: Point2) => Point2[] | null;
+const pathLength = (path: Point2[]) => path.reduce((sum, point, i) => (i ? sum + Math.hypot(point[0] - path[i - 1][0], point[1] - path[i - 1][1]) : 0), 0);
 
 /**
  * The generator follows the roads, and some road pieces never meet the rest (overhead lines skip lanes under 3 m in
  * the Old City), so parts of each network would have no source at all: breaking anything there would change
- * nothing, because nothing there was ever served. Each such part is joined to the nearest node of another part by
- * one short tie segment (Borůvka over the parts: every round, each part without a source takes its shortest way
- * out), until every part reaches a source. A tie that clears buildings is preferred to a slightly shorter one that
- * crosses them. Deterministic: candidates are ranked by length, then node id.
+ * nothing, because nothing there was ever served. Each such part is joined to another part by one tie segment
+ * (Borůvka over the parts: every round, each part without a source takes its shortest way out), until every part
+ * reaches a source. A tie follows the open ground between buildings (`route`), and is ranked by the length of that
+ * way, not the straight distance; only when no way is found does it run straight. Deterministic: candidates are
+ * ranked by length, then node id.
  */
-export function chooseTies(nodes: NetworkNode[], edges: NetworkEdge[], sources: NetworkNode[], clear: (from: Point2, to: Point2) => boolean): [NetworkNode, NetworkNode][] {
+export function chooseTies(nodes: NetworkNode[], edges: NetworkEdge[], sources: NetworkNode[], route: Router): Tie[] {
   const key = (point: Point2) => `${point[0].toFixed(2)},${point[1].toFixed(2)}`;
   const order = nodes.map((_, i) => i).sort((a, b) => (nodes[a].id < nodes[b].id ? -1 : 1));
   const index = new Map(nodes.map((node, i) => [key(node.point), i]));
@@ -139,7 +151,7 @@ export function chooseTies(nodes: NetworkNode[], edges: NetworkEdge[], sources: 
   const cells = [...grid.keys()].map((cell) => cell.split(',').map(Number));
   const span = Math.max(...cells.map(([x]) => x)) - Math.min(...cells.map(([x]) => x)) + Math.max(...cells.map(([, y]) => y)) - Math.min(...cells.map(([, y]) => y)) + 2;
   const distance = (a: number, b: number) => Math.hypot(nodes[a].point[0] - nodes[b].point[0], nodes[a].point[1] - nodes[b].point[1]);
-  /** Nodes outside i's part within `slack` metres of the nearest one, nearest first. */
+  /** Nodes outside i's part within `slack` metres of the nearest one. */
   const nearestOutside = (i: number, slack: number) => {
     const root = find(i), [cx, cy] = cellOf(nodes[i].point), found: [number, number][] = [];
     let best = Infinity;
@@ -152,21 +164,96 @@ export function chooseTies(nodes: NetworkNode[], edges: NetworkEdge[], sources: 
     }
     return found.filter(([, d]) => d <= best + slack);
   };
-  const ties: [NetworkNode, NetworkNode][] = [];
+  const byIds = (x: [number, number, number], y: [number, number, number]) => x[2] - y[2] || (nodes[x[0]].id < nodes[y[0]].id ? -1 : nodes[x[0]].id > nodes[y[0]].id ? 1 : nodes[x[1]].id < nodes[y[1]].id ? -1 : nodes[x[1]].id > nodes[y[1]].id ? 1 : 0);
+  const ties: Tie[] = [];
   for (;;) {
     const parts = new Map<number, number[]>();
     for (const i of order) { const root = find(i); if (!fed[root]) { const list = parts.get(root) ?? []; list.push(i); parts.set(root, list); } }
     if (!parts.size) return ties;
-    const chosen: [number, number, number][] = [];
+    const chosen: { i: number; j: number; path: Point2[]; length: number }[] = [];
     for (const members of parts.values()) {
-      const candidates = members.flatMap((i) => nearestOutside(i, 15).map(([j, d]) => [i, j, d] as [number, number, number]));
-      candidates.sort((x, y) => x[2] - y[2] || (nodes[x[0]].id < nodes[y[0]].id ? -1 : nodes[x[0]].id > nodes[y[0]].id ? 1 : nodes[x[1]].id < nodes[y[1]].id ? -1 : 1));
-      const shortest = candidates[0][2];
-      chosen.push(candidates.find(([i, j, d]) => d <= shortest * 1.5 + 5 && clear(nodes[i].point, nodes[j].point)) ?? candidates[0]);
+      const candidates = members.flatMap((i) => nearestOutside(i, TIE_SLACK_M).map(([j, d]) => [i, j, d] as [number, number, number])).sort(byIds);
+      let best: { i: number; j: number; path: Point2[]; length: number } | null = null;
+      for (const [i, j, d] of candidates.slice(0, TIE_MAX_ROUTES)) {
+        if (best && d >= best.length) break; // a way is never shorter than the straight line
+        const path = route(nodes[i].point, nodes[j].point); if (!path) continue;
+        const length = pathLength(path);
+        if (!best || length < best.length - 1e-9) best = { i, j, path, length };
+      }
+      if (!best) { const [i, j, d] = candidates[0]; best = { i, j, path: [nodes[i].point, nodes[j].point], length: d }; }
+      chosen.push(best);
     }
-    chosen.sort((x, y) => x[2] - y[2] || (nodes[x[0]].id < nodes[y[0]].id ? -1 : 1));
-    for (const [i, j] of chosen) if (union(i, j)) ties.push([nodes[i], nodes[j]]);
+    chosen.sort((x, y) => byIds([x.i, x.j, x.length], [y.i, y.j, y.length]));
+    for (const { i, j, path, length } of chosen) if (union(i, j)) ties.push({ from: nodes[i], to: nodes[j], path, length });
   }
+}
+
+/**
+ * A router over the open ground (`open`: not a building, not the mound): A* on a 1 m grid (8 directions) within a box
+ * around the two ends, then the corners pulled tight (each point joins the farthest later point it sees in a straight
+ * line), so the way runs along the street rather than in 1 m steps. Both ends count as open (nodes sit on the road
+ * centre line, which a footprint may overlap). Cells are tested once and remembered.
+ */
+export function openGroundRouter(open: (point: Point2) => boolean, size: { width: number; height: number }, margin = 60): Router {
+  const W = Math.ceil(size.width) + 1, H = Math.ceil(size.height) + 1, known = new Uint8Array(W * H); // 0 untested, 1 open, 2 blocked
+  const isOpen = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return false;
+    const c = y * W + x; if (!known[c]) known[c] = open([x + 0.5, y + 0.5]) ? 1 : 2;
+    return known[c] === 1;
+  };
+  // Straight runs are tested on the footprints themselves every 25 cm (a cell's centre alone would let a line clip a corner).
+  const sees = (a: Point2, b: Point2) => { const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4); for (let s = 1; s < steps; s += 1) if (!open([a[0] + (b[0] - a[0]) * s / steps, a[1] + (b[1] - a[1]) * s / steps])) return false; return true; };
+  return (from, to) => {
+    if (sees(from, to)) return [from, to];
+    const sx = Math.floor(from[0]), sy = Math.floor(from[1]), tx = Math.floor(to[0]), ty = Math.floor(to[1]);
+    const x0 = Math.max(0, Math.min(sx, tx) - margin), y0 = Math.max(0, Math.min(sy, ty) - margin);
+    const bw = Math.min(W, Math.max(sx, tx) + margin + 1) - x0, bh = Math.min(H, Math.max(sy, ty) + margin + 1) - y0;
+    const local = (x: number, y: number) => (y - y0) * bw + (x - x0);
+    const g = new Float64Array(bw * bh).fill(Infinity), came = new Int32Array(bw * bh).fill(-1), closed = new Uint8Array(bw * bh);
+    const heap: [number, number][] = []; // [f, cell]
+    const push = (item: [number, number]) => { heap.push(item); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= item[0]) break; heap[i] = heap[p]; i = p; } heap[i] = item; };
+    const pop = () => {
+      const top = heap[0], last = heap.pop()!;
+      if (!heap.length) return top;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = -1, value = last[0];
+        if (l < heap.length && heap[l][0] < value) { m = l; value = heap[l][0]; }
+        if (r < heap.length && heap[r][0] < value) m = r;
+        if (m < 0) break;
+        heap[i] = heap[m]; i = m;
+      }
+      heap[i] = last;
+      return top;
+    };
+    const h = (x: number, y: number) => { const dx = Math.abs(x - tx), dy = Math.abs(y - ty); return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy); };
+    const passable = (x: number, y: number) => (x === sx && y === sy) || (x === tx && y === ty) || isOpen(x, y);
+    const start = local(sx, sy), goal = local(tx, ty);
+    g[start] = 0; push([h(sx, sy), start]);
+    while (heap.length) {
+      const [, c] = pop(); if (closed[c]) continue; closed[c] = 1;
+      if (c === goal) break;
+      const cx = (c % bw) + x0, cy = Math.floor(c / bw) + y0;
+      for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) {
+        if (!dx && !dy) continue;
+        const nx = cx + dx, ny = cy + dy; if (nx < x0 || ny < y0 || nx >= x0 + bw || ny >= y0 + bh || !passable(nx, ny)) continue;
+        if (dx && dy && !(passable(cx + dx, cy) && passable(cx, cy + dy))) continue; // no cutting a building corner
+        const n = local(nx, ny), cost = g[c] + (dx && dy ? Math.SQRT2 : 1);
+        if (cost < g[n]) { g[n] = cost; came[n] = c; push([cost + h(nx, ny), n]); }
+      }
+    }
+    if (!closed[goal]) return null;
+    const cellsOnWay: Point2[] = [];
+    for (let c = goal; c !== -1; c = came[c]) cellsOnWay.push([(c % bw) + x0 + 0.5, Math.floor(c / bw) + y0 + 0.5]);
+    cellsOnWay.reverse(); cellsOnWay[0] = from; cellsOnWay[cellsOnWay.length - 1] = to;
+    const way: Point2[] = [from];
+    for (let i = 0; i < cellsOnWay.length - 1;) {
+      let j = cellsOnWay.length - 1; while (j > i + 1 && !sees(cellsOnWay[i], cellsOnWay[j])) j -= 1;
+      way.push(cellsOnWay[j]); i = j;
+    }
+    return way;
+  };
 }
 
 type Rows = { networks: Prisma.UtilityNetworkCreateManyInput[]; nodes: Prisma.NetworkNodeCreateManyInput[]; segments: Prisma.NetworkSegmentCreateManyInput[] };
@@ -215,6 +302,7 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
 
   // Source nodes, each joined to its chosen network node by a short segment, placed clear of buildings and the mound.
   const inside = placementTest(details, meta, elevation), size = { width: meta.W * meta.S, height: meta.H * meta.S };
+  const router = openGroundRouter(inside, size);
   for (const kind of NETWORK_KINDS) {
     const kindNodes = generated.nodes.filter((node) => node.kind === kind), kindEdges = generated.edges.filter((edge) => edge.kind === kind);
     const trunkDiameter = Math.max(...kindEdges.map((edge) => edge.diameterMm));
@@ -262,16 +350,15 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
 
     // Tie segments: join every part of the network that no source reaches to the rest (see chooseTies).
     const overhead = NETWORKS[kind].overhead;
-    const clearLine = (from: Point2, to: Point2) => { const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1])); for (let step = 1; step < steps; step += 1) if (!inside([from[0] + (to[0] - from[0]) * step / steps, from[1] + (to[1] - from[1]) * step / steps])) return false; return true; };
     const pointKey = (point: Point2) => `${point[0].toFixed(2)},${point[1].toFixed(2)}`;
     const incident = new Map<string, NetworkEdge>();
     for (const edge of kindEdges) for (const end of [edge.from, edge.to]) { const k = pointKey(end), seen = incident.get(k); if (!seen || edge.diameterMm < seen.diameterMm) incident.set(k, edge); }
     const smallest = kindEdges.reduce((min, edge) => (edge.diameterMm < min.diameterMm ? edge : min), kindEdges[0]);
-    for (const [a, b] of chooseTies(kindNodes, kindEdges, sources.map(({ node }) => node), clearLine)) {
+    for (const tie of chooseTies(kindNodes, kindEdges, sources.map(({ node }) => node), router)) {
+      const { from: a, to: b } = tie;
       const externalId = `${TIE_PREFIX}${kind}:${a.id}|${b.id}`, like = incident.get(pointKey(a.point)) ?? smallest;
-      const length = round(Math.hypot(b.point[0] - a.point[0], b.point[1] - a.point[1]), 2);
+      const length = round(tie.length, 2), way = tie.path.map(toLonLat);
       const fromLevel = overhead ? a.height : -a.depth, toLevel = overhead ? b.height : -b.depth;
-      const from = toLonLat(a.point), to = toLonLat(b.point);
       segments.push({
         id: stableUuid(externalId), networkId: networkId(kind), externalId, name: null, source: SAMPLE_SOURCE,
         assetKind: overhead ? 'OVERHEAD_LINE' : 'PIPE', status: 'ACTIVE', condition: 'UNKNOWN',
@@ -281,7 +368,7 @@ export function buildRows(roads: FeatureCollection, details: FeatureCollection, 
         ...(kind === 'water' ? { pressureBar: Number(like.attributes.pressureBar) } : {}),
         ...(kind === 'electricity' ? { voltageKv: Number(like.attributes.voltageV) / 1000, phases: 3 } : {}),
         ...(kind === 'telephone' ? { fiberCount: Number(like.attributes.fibreCount) } : {}),
-        geometry: { type: 'LineString', coordinates: [from, to] }, ...bounds([from, to]),
+        geometry: { type: 'LineString', coordinates: way }, ...bounds(way),
         properties: { sampleData: true, disclaimer: DISCLAIMER, tie: true, fromLevelM: round(fromLevel, 3), toLevelM: round(toLevel, 3), heightM: overhead ? Math.max(a.height, b.height) : 0, attributes: { ...like.attributes } },
       });
     }
@@ -312,11 +399,34 @@ export function digest(rows: { id: string; geometry: unknown }[]) {
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is missing. Configure backend/.env first.');
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-  const reset = process.argv.includes('--reset'), check = process.argv.includes('--check'), sourcesOnly = process.argv.includes('--sources-only');
+  const reset = process.argv.includes('--reset'), check = process.argv.includes('--check'), sourcesOnly = process.argv.includes('--sources-only'), tiesOnly = process.argv.includes('--ties-only');
   try {
     const rows = await loadRows();
     const expected = { nodes: digest(rows.nodes as { id: string; geometry: unknown }[]), segments: digest(rows.segments as { id: string; geometry: unknown }[]) };
-    if (sourcesOnly) {
+    if (tiesOnly) {
+      // Write the tie segments as generated now. An old tie that was edited (status, condition, deleted) or has audit
+      // history is left as it is and listed, so no one's work or record is lost.
+      const generated = rows.segments.filter((row) => row.externalId?.startsWith(TIE_PREFIX));
+      const wanted = new Map(generated.map((row) => [row.id!, row]));
+      const existing = await prisma.networkSegment.findMany({
+        where: { source: SAMPLE_SOURCE, externalId: { startsWith: TIE_PREFIX } },
+        select: { id: true, externalId: true, status: true, condition: true, deletedAt: true, _count: { select: { auditEvents: true } } },
+      });
+      const untouched = (row: (typeof existing)[number]) => row.status === 'ACTIVE' && row.condition === 'UNKNOWN' && !row.deletedAt && !row._count.auditEvents;
+      const kept = existing.filter((row) => !untouched(row));
+      const keptIds = new Set(kept.map((row) => row.id)), existingIds = new Set(existing.map((row) => row.id));
+      const stale = existing.filter((row) => untouched(row) && !wanted.has(row.id)).map((row) => row.id);
+      const update = generated.filter((row) => existingIds.has(row.id!) && !keptIds.has(row.id!)), create = generated.filter((row) => !existingIds.has(row.id!));
+      await prisma.$transaction(async (tx) => {
+        if (stale.length) await tx.networkSegment.deleteMany({ where: { id: { in: stale } } });
+        for (const row of update) {
+          const { geometry, minLongitude, minLatitude, maxLongitude, maxLatitude, lengthMeters, depthMeters, slopePercent, properties, fromNodeId, toNodeId } = row;
+          await tx.networkSegment.update({ where: { id: row.id! }, data: { geometry, minLongitude, minLatitude, maxLongitude, maxLatitude, lengthMeters, depthMeters, slopePercent, properties, fromNodeId, toNodeId } });
+        }
+        if (create.length) await tx.networkSegment.createMany({ data: create });
+      }, { timeout: 120_000 });
+      console.log(JSON.stringify({ ties: { generated: generated.length, updated: update.length, created: create.length, removed: stale.length, keptBecauseEdited: kept.map((row) => row.externalId) } }, null, 2));
+    } else if (sourcesOnly) {
       // Add only the missing source nodes and their links; refuse if anything else from the generator is missing.
       const isSourceRow = (row: { externalId?: string | null }) => Boolean(row.externalId?.startsWith(SOURCE_PREFIX) || row.externalId?.startsWith(SOURCE_LINK_PREFIX));
       const [nodeIds, segmentIds] = await Promise.all([
@@ -354,7 +464,7 @@ async function main() {
              (SELECT count(*) FROM "NetworkNode" o WHERE o."networkId" = n.id AND o.source = ${SAMPLE_SOURCE} AND o."deletedAt" IS NULL)::int AS nodes,
              (SELECT count(*) FROM "NetworkSegment" s WHERE s."networkId" = n.id AND s.source = ${SAMPLE_SOURCE} AND s."deletedAt" IS NULL)::int AS segments
       FROM "UtilityNetwork" n WHERE n.source = ${SAMPLE_SOURCE} ORDER BY 1`;
-    console.log(JSON.stringify({ mode: check ? 'check' : sourcesOnly ? 'sourcesOnly' : reset ? 'reset' : 'seed', generated: { nodes: rows.nodes.length, segments: rows.segments.length }, inDatabase: { nodes: nodes.length, segments: segments.length }, matchesGenerator: actual.nodes === expected.nodes && actual.segments === expected.segments, digest: actual, summary }, null, 2));
+    console.log(JSON.stringify({ mode: check ? 'check' : tiesOnly ? 'tiesOnly' : sourcesOnly ? 'sourcesOnly' : reset ? 'reset' : 'seed', generated: { nodes: rows.nodes.length, segments: rows.segments.length }, inDatabase: { nodes: nodes.length, segments: segments.length }, matchesGenerator: actual.nodes === expected.nodes && actual.segments === expected.segments, digest: actual, summary }, null, 2));
   } finally {
     await prisma.$disconnect();
   }
