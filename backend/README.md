@@ -36,12 +36,15 @@ the next one runs, and the whole setup gives up after 120 s. In order:
 | settings | default settings (the coverage model, below) | `npm run db:seed-settings` |
 | map | the buildings and roads import, once | `npm run db:import-map` |
 | networks | missing sample networks, sources and ties | `npm run db:seed-networks` |
-| towers | 16 sample telecom towers, then the coverage cache | `npm run db:seed-towers` |
+| operators | the two sample telecom operators (MTN and Syriatel) as rows of `telecom_operators` | `npm run db:seed-operators` |
+| towers | 16 sample telecom towers of those operators, then the coverage cache | `npm run db:seed-towers` |
 | test-users | one test account per role (needs `TEST_USERS_PASSWORD` in the shell; skipped without it) | `npm run db:seed-test-users` |
 
 Every seed is **add-only and idempotent**: records have stable IDs, and each one added is recorded in `seed_markers`
 (seed + record id). A record that is already marked is never created again, so a sample tower or test account that
-someone edited keeps its edits, and one someone deleted stays deleted. When nothing is missing the whole setup takes
+someone edited keeps its edits, and one someone deleted stays deleted. An operator row that exists without a marker
+(the migration that replaced the operator enum creates them for existing towers) is adopted, never changed; an operator
+whose code is already used is not added; a sample tower whose operator is missing or deleted waits for it. When nothing is missing the whole setup takes
 about a second. Sample records say so: towers are named "(sample data)" / "(بيانات تجريبية)" with `source = simulated`.
 `db:seed-test-users -- --reset` restores the test accounts' passwords and roles (the old behaviour), `-- --remove`
 deletes them.
@@ -86,6 +89,7 @@ Then start the console in `../frontend` with `NEXT_PUBLIC_API_URL=http://localho
 | `npm run db:seed-test-users` | One test account per role, add-only (needs `TEST_USERS_PASSWORD`; `-- --reset`, `-- --remove`) |
 | `npm run db:seed-access` | Permissions, built-in roles and one-time grants |
 | `npm run db:seed-settings` | Default settings that are missing |
+| `npm run db:seed-operators` | Sample telecom operators that were never added |
 | `npm run db:seed-towers` | Sample telecom towers that were never added, then the coverage cache |
 | `npm run db:link-networks` | Rebuild building ↔ network links (`-- --max-distance 50`) |
 | `npm run db:import-neighbourhoods -- --file <geojson>` | Store neighbourhood boundaries |
@@ -140,7 +144,7 @@ Permissions are data (tables `permissions`, `roles`, `role_permissions`, `user_r
 | `water_company` | dashboard, map, change log (own), the water network: view, edit, outage, what-if, critical segments |
 | `electricity_company` | the same for the electricity network |
 | `wastewater_company` | the same for the wastewater and stormwater networks |
-| `telecom_company` | the same for the telecommunications network, plus every MTN and Syriatel tower (`towers.view`, `towers.edit`) and the coverage |
+| `telecom_company` | the same for the telecommunications network, plus the operators (`operators.manage`), every tower (`towers.view`, `towers.edit`) and the coverage |
 
 - **Utility scope**: `utility.water`, `utility.electricity`, `utility.wastewater` (also stormwater) and
   `utility.telecom` limit a person to those networks; `utilities.all` sees every network (granted once to the roles
@@ -213,14 +217,27 @@ building or node counts at once, with no restart; `npm run db:link-networks` onl
 
 ## Telecom towers and coverage
 
-Towers (`telecom_towers`, `src/telecom/`): operator MTN or Syriatel, position, ground elevation, antenna height,
+Operators (`telecom_operators`, `src/telecom/operators.service.ts`) are a managed list, not fixed values: Arabic and
+English names, a short code (unique, capitals), a colour from the allowed token names (`operator-colors.ts`: never red,
+violet, green or amber), an optional logo (PNG/JPEG/WebP up to 200 KB, checked by its bytes, stored in the row and served
+as a data URL by this API only), status ACTIVE / INACTIVE, sort order and notes. Everyone with `towers.view` reads them
+(`GET /telecom/operators`); `operators.manage` (system administrator, telecom company) adds and edits them
+(`POST`, `PATCH /telecom/operators/:id`, `POST|DELETE /telecom/operators/:id/logo`); with `records.delete` also
+`DELETE` and `POST …/restore` (soft delete). Deleting answers 409 `OPERATOR_IN_USE` while a tower that is not deleted
+uses the operator; `POST /telecom/operators/:id/reassign { toOperatorId }` moves all its towers first (each move is a
+tower change in the log). Every change is in the change log (`entityType = operator`). An inactive operator is hidden
+from pickers and filters; its towers stay visible with a note and do not count in the coverage. A new tower must use an
+active operator.
+
+Towers (`telecom_towers`, `src/telecom/`): operator (`operatorId`), position, ground elevation, antenna height,
 technologies 2G–5G each with EIRP (dBm) and band (MHz), 0–3 sectors (azimuth, beamwidth; none = omnidirectional),
 status ACTIVE / DOWN / MAINTENANCE / PLANNED. Create, edit, move, status, delete and restore go to the change log
 (`entityType = tower`). Only ACTIVE towers serve.
 
 The coverage is an **estimate from a propagation model, not field measurement** (`coverage.math.ts`,
-`coverage.engine.ts`). A grid of 15 m cells (10–50 m in settings) around the towers; per cell and operator/technology
-the best server's received level:
+`coverage.engine.ts`). A grid of 15 m cells (10–50 m in settings) around the towers; per cell and operator id × technology
+the best server's received level (only towers of ACTIVE operators). "Best of all operators" (`ALL`) takes the strongest
+operator per cell, so a new operator's coverage appears as soon as it has an active tower:
 
 `received = EIRP + sector gain − path loss − obstruction − reference offset`
 
@@ -234,7 +251,7 @@ the best server's received level:
 Sector gain follows 3GPP TR 36.814 (A(θ) = −min(12 (θ/θ3dB)², 25 dB)); every building whose voxel height crosses
 the ray costs 4 dB, at most 20 dB. The thresholds and parameters are in Settings → Telecom coverage (stored as the
 `coverage` setting, audited). The result is cached per tower in memory and in `coverage_cache` (keyed by a hash of
-the towers, settings and buildings), recomputed in the background after any change; requests are answered from the
+the towers, operators, settings and buildings), recomputed in the background after any change; requests are answered from the
 last result meanwhile. Buildings get the level at their centroid cell. Endpoints: `GET /telecom/towers`,
 `/telecom/coverage` (Int8 rasters), `/telecom/coverage/buildings` (counts per level), `/telecom/coverage/buildings/:id`,
 `POST /telecom/coverage/what-if` (towers switched off, nothing saved: rasters, counts, drops and the buildings that drop

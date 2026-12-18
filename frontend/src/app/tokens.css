@@ -225,10 +225,17 @@
   --network-cut-off: #646a75;
   --network-no-service: #7c3aed;
   --network-hover: #ffda68;
-  /* Telecom towers and the coverage ESTIMATE (src/lib/map/towers.ts). Operator tops are blue and orange; never red
-     (damage) or violet (no service). Coverage levels: dark green, light green, amber, gray. */
-  --telecom-mtn: #2563eb;
-  --telecom-syriatel: #d9700f;
+  /* Telecom towers and the coverage ESTIMATE (src/lib/map/towers.ts). Each operator picks one of the operator colours
+     below (backend src/telecom/operator-colors.ts); never red (damage), violet (no service), green or amber (coverage
+     levels). The light values reach 3:1 on --color-surface as swatches. Coverage levels: dark green, light green,
+     amber, gray. */
+  --operator-blue: #2563eb;
+  --operator-orange: #d9700f;
+  --operator-teal: #0f7f7a;
+  --operator-cyan: #0784a8;
+  --operator-brown: #8a5a2b;
+  --operator-slate: #5b6575;
+  --operator-navy: #23408e;
   --telecom-mast: #8a8f98;
   --coverage-excellent: #1f6f3d;
   --coverage-good: #6fbf5e;
@@ -250,8 +257,13 @@
 [dir='ltr'] { --start-x: -1; }
 /* Telecom dark values: after the scene block and more specific than it, so they win in the dark theme. */
 :root[data-theme='dark'] {
-  --telecom-mtn: #6b9cf5;
-  --telecom-syriatel: #f29a4a;
+  --operator-blue: #6b9cf5;
+  --operator-orange: #f29a4a;
+  --operator-teal: #3cbcb4;
+  --operator-cyan: #3fc0e0;
+  --operator-brown: #c4925f;
+  --operator-slate: #a3adbd;
+  --operator-navy: #8ea6ee;
   --telecom-mast: #a3a8b1;
   --coverage-excellent: #2f9a58;
   --coverage-good: #9ad58a;

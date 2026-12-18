@@ -83,7 +83,7 @@ export function useConsoleSession() {
   const request: Request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     let response: Response;
     try {
-      response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }, cache: 'no-store' });
+      response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }, cache: 'no-store' });
     } catch {
       throw new Error(t('admin.error.server'));
     }

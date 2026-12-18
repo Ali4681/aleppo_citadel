@@ -102,7 +102,7 @@ Rules:
 - Swatches, chips and meters carry a 1px inset edge of 40% text colour, which keeps every step at ≥4.1:1 against both surfaces (step 1 on light 4.6:1, step 5 on dark 4.1:1).
 - **No green inside map data.** The olive accent and the success green never encode anything on the map, in the legend or in damage readouts (selection is the scene's yellow `#FFDA68`). The scene's own vegetation colours (parks, trees) are the city's appearance, not a data encoding, and stay.
 
-### Telecom towers and coverage (map layer, dashboard, Towers page)
+### Telecom operators, towers and coverage (map layer, dashboard, Towers and Operators pages)
 
 The coverage estimate is the one exception to "no green inside map data", by request: its levels read as a traffic
 scale, and they are only shown with the coverage layer, its legend and the words "estimate, not field measurement".
@@ -110,8 +110,13 @@ Damage never appears together with it for the utility roles (they do not see dam
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--telecom-mtn` | `#2563EB` | `#6B9CF5` | MTN tower tops, panels, sector wedges, dots |
-| `--telecom-syriatel` | `#D9700F` | `#F29A4A` | Syriatel tower tops, panels, sector wedges, dots |
+| `--operator-blue` | `#2563EB` | `#6B9CF5` | an operator's colour: tower tops, panels, sector wedges, dots, chips |
+| `--operator-orange` | `#D9700F` | `#F29A4A` | the same |
+| `--operator-teal` | `#0F7F7A` | `#3CBCB4` | the same |
+| `--operator-cyan` | `#0784A8` | `#3FC0E0` | the same |
+| `--operator-brown` | `#8A5A2B` | `#C4925F` | the same |
+| `--operator-slate` | `#5B6575` | `#A3ADBD` | the same; also the fallback for an unknown operator |
+| `--operator-navy` | `#23408E` | `#8EA6EE` | the same |
 | `--telecom-mast` | `#8A8F98` | `#A3A8B1` | lattice masts; the whole tower when it is down (never red) |
 | `--coverage-excellent` | `#1F6F3D` | `#2F9A58` | coverage level Excellent |
 | `--coverage-good` | `#6FBF5E` | `#9AD58A` | coverage level Good |
@@ -119,9 +124,15 @@ Damage never appears together with it for the utility roles (they do not see dam
 | `--coverage-none` | `#8B9099` | `#6B7079` | no coverage |
 | `--coverage-drop` | `#B45309` | `#F59E0B` | buildings whose level drops in a tower what-if |
 
-Operator colours are never red (damage) or violet (no service). Status is always spelled out beside the colour
+Each operator picks one of the `--operator-*` colours on the Operators page (the list is
+`backend/src/telecom/operator-colors.ts`, mirrored in `src/lib/telecom.ts`). Operator colours are never red (damage),
+violet (no service), green or amber (coverage levels). Status is always spelled out beside the colour
 (badge text "Down", "Maintenance"). The dark values live in `:root[data-theme='dark']` after the scene block, so
 they win over the theme-independent `:root` block.
+
+Tower labels (the chips with technologies and status) are off by default so the city stays readable: "Show tower
+labels" in the Layers panel turns them on (remembered per browser). With labels off, hovering a tower shows one tooltip
+(name, operator, technologies, status) with the operator's colour as its leading edge; a click opens the card as before.
 
 ### Map chrome tokens
 

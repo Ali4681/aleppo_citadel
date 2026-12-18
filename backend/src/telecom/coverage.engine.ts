@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import {
-  NO_SIGNAL, OPERATORS, TECHNOLOGIES, levelOf, normaliseSettings, receivedSignal, toInt8,
+  NO_SIGNAL, TECHNOLOGIES, levelOf, normaliseSettings, receivedSignal, toInt8,
   type CoverageSettings, type Level, type Operator, type Technology,
 } from './coverage.math.js';
 
@@ -9,8 +9,9 @@ import {
  * The coverage estimate over the map: a grid of square cells (gridSizeM) aligned with longitude and latitude, in
  * local metres (x = (lon − west)·kx, y = (lat − south)·ky, the same equirectangular frame the 3D map draws its
  * overlays in). Per ACTIVE tower and technology, the signal of every cell is computed once and kept (memory and the
- * coverage_cache table); the operator rasters are the best server per cell (the maximum over the towers), so a status
- * change, a what-if, "Both operators" or "Best available" is a maximum over a subset. A tower's propagation is
+ * coverage_cache table); the operator rasters (one per operator id and technology) are the best server per cell (the
+ * maximum over the operator's towers), so a status change, a what-if, "Best of all operators" or "Best available" is a
+ * maximum over a subset. Only towers of ACTIVE operators count; an inactive operator has no rasters. A tower's propagation is
  * recomputed only when the tower moves or changes, the settings change or building heights change.
  *
  * Building heights (for the obstruction between a tower and a cell) follow the voxel model's rule
@@ -25,7 +26,7 @@ const FLOOR_HEIGHT_M = 3, FALLBACK_HEIGHT_M = 6, MAX_HEIGHT_M = 300;
 export type TowerTechnology = { technology: Technology; eirpDbm: number; bandMhz: number };
 export type TowerSector = { azimuthDeg: number; beamwidthDeg: number };
 export type TowerInput = {
-  id: string; name: string; operator: Operator; status: string; longitude: number; latitude: number; district: string | null;
+  id: string; name: string; operatorId: Operator; status: string; longitude: number; latitude: number; district: string | null;
   groundElevationM: number | null; antennaHeightM: number; technologies: TowerTechnology[]; sectors: TowerSector[];
 };
 export type Grid = { west: number; south: number; east: number; north: number; columns: number; rows: number; cellM: number; kx: number; ky: number };
@@ -33,6 +34,8 @@ export type RasterKey = `${Operator}:${Technology}`;
 export type CoverageBuildings = { id: string[]; index: Map<string, number>; district: (string | null)[]; cell: Int32Array };
 export type CoverageState = {
   version: string; settings: CoverageSettings; grid: Grid; towers: TowerInput[];
+  /** The operators whose towers count (ACTIVE, not deleted), in their sort order. */
+  operators: Operator[];
   perTower: Map<string, Map<Technology, Int8Array>>;
   rasters: Map<RasterKey, Int8Array>;
   buildings: CoverageBuildings; computedAt: Date; tookMs: number; propagated: number; reused: number;
@@ -90,7 +93,7 @@ export function centroidOf(geometry: unknown): [number, number] | null {
 }
 
 export function towerFromRow(row: {
-  id: string; name: string; operator: string; status: string; longitude: unknown; latitude: unknown; district: string | null;
+  id: string; name: string; operatorId: string; status: string; longitude: unknown; latitude: unknown; district: string | null;
   groundElevationM: unknown; antennaHeightM: unknown; technologies: unknown; sectors: unknown;
 }): TowerInput {
   const technologies = (Array.isArray(row.technologies) ? row.technologies : []).flatMap((item: Record<string, unknown>) => (TECHNOLOGIES as readonly string[]).includes(String(item?.technology))
@@ -98,7 +101,7 @@ export function towerFromRow(row: {
   const sectors = (Array.isArray(row.sectors) ? row.sectors : []).map((item: Record<string, unknown>) => ({ azimuthDeg: Number(item?.azimuthDeg), beamwidthDeg: Number(item?.beamwidthDeg) }))
     .filter((item) => Number.isFinite(item.azimuthDeg) && item.beamwidthDeg > 0);
   return {
-    id: row.id, name: row.name, operator: row.operator as Operator, status: row.status, longitude: Number(row.longitude), latitude: Number(row.latitude), district: row.district,
+    id: row.id, name: row.name, operatorId: row.operatorId, status: row.status, longitude: Number(row.longitude), latitude: Number(row.latitude), district: row.district,
     groundElevationM: row.groundElevationM == null ? null : Number(row.groundElevationM), antennaHeightM: Number(row.antennaHeightM), technologies, sectors,
   };
 }
@@ -196,14 +199,18 @@ export function propagate(grid: Grid, heights: Heights, tower: TowerInput, setti
   return result;
 }
 
-/** The best server per cell for each operator and technology, over the given towers (ACTIVE and not switched off). */
-export function aggregate(grid: Grid, towers: TowerInput[], perTower: Map<string, Map<Technology, Int8Array>>, off: ReadonlySet<string> = new Set()) {
+/**
+ * The best server per cell for each operator and technology, over the given towers (ACTIVE, of a counted operator and
+ * not switched off).
+ */
+export function aggregate(grid: Grid, towers: TowerInput[], perTower: Map<string, Map<Technology, Int8Array>>, operators: readonly Operator[], off: ReadonlySet<string> = new Set()) {
   const cells = grid.columns * grid.rows, rasters = new Map<RasterKey, Int8Array>();
-  for (const operator of OPERATORS) for (const technology of TECHNOLOGIES) rasters.set(rasterKey(operator, technology), new Int8Array(cells).fill(NO_SIGNAL));
+  for (const operator of operators) for (const technology of TECHNOLOGIES) rasters.set(rasterKey(operator, technology), new Int8Array(cells).fill(NO_SIGNAL));
   for (const tower of towers) {
     if (tower.status !== 'ACTIVE' || off.has(tower.id)) continue;
     for (const [technology, raster] of perTower.get(tower.id) ?? []) {
-      const target = rasters.get(rasterKey(tower.operator, technology))!;
+      const target = rasters.get(rasterKey(tower.operatorId, technology));
+      if (!target) continue;
       for (let at = 0; at < cells; at += 1) if (raster[at] > target[at]) target[at] = raster[at];
     }
   }
@@ -212,52 +219,59 @@ export function aggregate(grid: Grid, towers: TowerInput[], perTower: Map<string
 
 /* ---------------- levels and counts ---------------- */
 
-export type OperatorChoice = Operator | 'BOTH';
+/** An operator id, or "ALL": the strongest operator per cell. */
+export type OperatorChoice = Operator | 'ALL';
 export type TechnologyChoice = Technology | 'BEST';
-export const OPERATOR_CHOICES: OperatorChoice[] = ['MTN', 'SYRIATEL', 'BOTH'];
+export const ALL_OPERATORS = 'ALL';
 export const TECHNOLOGY_CHOICES: TechnologyChoice[] = [...TECHNOLOGIES, 'BEST'];
+/** The choices for a set of operators: each one, then "ALL". */
+export const operatorChoices = (operators: readonly Operator[]): OperatorChoice[] => [...operators, ALL_OPERATORS];
 
 /**
- * The level of one cell for a choice: "BOTH" is the better operator, "BEST" the best level over the technologies.
- * (Signals are compared as levels across technologies, because each technology has its own thresholds.)
+ * The level of one cell for a choice: "ALL" is the strongest operator, "BEST" the best level over the technologies.
+ * (Signals are compared as levels across technologies, because each technology has its own thresholds.) An operator
+ * without rasters (inactive, or unknown) has no coverage.
  */
-export function levelAt(rasters: Map<RasterKey, Int8Array>, settings: CoverageSettings, cell: number, operator: OperatorChoice, technology: TechnologyChoice): Level {
+export function levelAt(rasters: Map<RasterKey, Int8Array>, settings: CoverageSettings, cell: number, operator: OperatorChoice, technology: TechnologyChoice, operators: readonly Operator[]): Level {
   if (cell < 0) return 0;
-  const operators: Operator[] = operator === 'BOTH' ? [...OPERATORS] : [operator];
+  const chosen: readonly Operator[] = operator === ALL_OPERATORS ? operators : [operator];
   const technologies: Technology[] = technology === 'BEST' ? [...TECHNOLOGIES] : [technology];
   let best: Level = 0;
   for (const tech of technologies) {
     let signal = NO_SIGNAL;
-    for (const op of operators) signal = Math.max(signal, rasters.get(rasterKey(op, tech))![cell]);
+    for (const op of chosen) { const raster = rasters.get(rasterKey(op, tech)); if (raster && raster[cell] > signal) signal = raster[cell]; }
     if (signal > NO_SIGNAL) { const level = levelOf(signal, settings.technologies[tech].thresholds); if (level > best) best = level; }
   }
   return best;
 }
 
 export type LevelCounts = { excellent: number; good: number; weak: number; none: number };
+/** Keyed by operator id and "ALL". */
 export type CountTable = Record<OperatorChoice, Record<TechnologyChoice, LevelCounts>>;
 const emptyCounts = (): LevelCounts => ({ excellent: 0, good: 0, weak: 0, none: 0 });
 const NAMES = ['none', 'weak', 'good', 'excellent'] as const;
 
 /** Buildings per level for every operator × technology choice; `include` limits the buildings (area scoping). */
-export function countBuildings(state: Pick<CoverageState, 'rasters' | 'settings' | 'buildings'>, rasters: Map<RasterKey, Int8Array>, include: (index: number) => boolean): CountTable {
-  const table = Object.fromEntries(OPERATOR_CHOICES.map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, emptyCounts()]))])) as CountTable;
+export function countBuildings(state: Pick<CoverageState, 'rasters' | 'settings' | 'buildings' | 'operators'>, rasters: Map<RasterKey, Int8Array>, include: (index: number) => boolean): CountTable {
+  const choices = operatorChoices(state.operators);
+  const table = Object.fromEntries(choices.map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, emptyCounts()]))])) as CountTable;
   const { cell } = state.buildings;
   for (let index = 0; index < cell.length; index += 1) {
     if (!include(index)) continue;
-    for (const operator of OPERATOR_CHOICES) for (const technology of TECHNOLOGY_CHOICES) table[operator][technology][NAMES[levelAt(rasters, state.settings, cell[index], operator, technology)]] += 1;
+    for (const operator of choices) for (const technology of TECHNOLOGY_CHOICES) table[operator][technology][NAMES[levelAt(rasters, state.settings, cell[index], operator, technology, state.operators)]] += 1;
   }
   return table;
 }
 
 /** Buildings whose level falls (from → to rasters), per operator × technology choice. */
-export function countDrops(state: Pick<CoverageState, 'settings' | 'buildings'>, before: Map<RasterKey, Int8Array>, after: Map<RasterKey, Int8Array>, include: (index: number) => boolean) {
-  const table = Object.fromEntries(OPERATOR_CHOICES.map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, { dropped: 0, lostCoverage: 0 }]))])) as Record<OperatorChoice, Record<TechnologyChoice, { dropped: number; lostCoverage: number }>>;
+export function countDrops(state: Pick<CoverageState, 'settings' | 'buildings' | 'operators'>, before: Map<RasterKey, Int8Array>, after: Map<RasterKey, Int8Array>, include: (index: number) => boolean) {
+  const choices = operatorChoices(state.operators);
+  const table = Object.fromEntries(choices.map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, { dropped: 0, lostCoverage: 0 }]))])) as Record<OperatorChoice, Record<TechnologyChoice, { dropped: number; lostCoverage: number }>>;
   const { cell } = state.buildings;
   for (let index = 0; index < cell.length; index += 1) {
     if (!include(index) || cell[index] < 0) continue;
-    for (const operator of OPERATOR_CHOICES) for (const technology of TECHNOLOGY_CHOICES) {
-      const was = levelAt(before, state.settings, cell[index], operator, technology), now = levelAt(after, state.settings, cell[index], operator, technology);
+    for (const operator of choices) for (const technology of TECHNOLOGY_CHOICES) {
+      const was = levelAt(before, state.settings, cell[index], operator, technology, state.operators), now = levelAt(after, state.settings, cell[index], operator, technology, state.operators);
       if (now < was) { table[operator][technology].dropped += 1; if (now === 0) table[operator][technology].lostCoverage += 1; }
     }
   }
@@ -269,13 +283,14 @@ export function countDrops(state: Pick<CoverageState, 'settings' | 'buildings'>,
 const TOWER_PREFIX = 'tower:';
 const yieldToLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-/** What decides whether a computed state is still current: tower rows, the coverage setting and the buildings. */
+/** What decides whether a computed state is still current: tower and operator rows, the coverage setting and the buildings. */
 export async function coverageVersion(prisma: PrismaClient) {
-  const [row] = await prisma.$queryRawUnsafe<{ towers: string; settings: string; buildings: string }[]>(`
+  const [row] = await prisma.$queryRawUnsafe<{ towers: string; operators: string; settings: string; buildings: string }[]>(`
     SELECT (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "telecom_towers") AS towers,
+           (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "telecom_operators") AS operators,
            (SELECT coalesce(max("updatedAt")::text, '') FROM "settings" WHERE key = '${SETTING_KEY}') AS settings,
            (SELECT count(*) || ':' || coalesce(max("updatedAt")::text, '') FROM "Building") AS buildings`);
-  return { all: `${row.towers}|${row.settings}|${row.buildings}`, buildings: row.buildings };
+  return { all: `${row.towers}|${row.operators}|${row.settings}|${row.buildings}`, buildings: row.buildings };
 }
 
 /** The buildings as the coverage needs them, kept between runs while no building changes. */
@@ -314,12 +329,14 @@ export async function buildCoverage(prisma: PrismaClient, previous: CoverageStat
   const started = performance.now();
   const old = previous as InternalState | null;
   const version = await coverageVersion(prisma);
-  const [settingRow, towerRows, buildingData] = await Promise.all([
+  const [settingRow, towerRows, operatorRows, buildingData] = await Promise.all([
     prisma.setting.findUnique({ where: { key: SETTING_KEY } }),
     prisma.telecomTower.findMany({ where: { deletedAt: null }, orderBy: { id: 'asc' } }),
+    prisma.telecomOperator.findMany({ where: { deletedAt: null, status: 'ACTIVE' }, orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }], select: { id: true } }),
     old?.buildingData.version === version.buildings ? old.buildingData : loadBuildings(prisma, version.buildings),
   ]);
   const settings = normaliseSettings(settingRow?.value);
+  const operators = operatorRows.map((row) => row.id), counted = new Set(operators);
   const towers = towerRows.map(towerFromRow);
   const extent = buildingData.extent ?? (towers.length
     ? { west: Math.min(...towers.map((t) => t.longitude)) - 0.01, east: Math.max(...towers.map((t) => t.longitude)) + 0.01, south: Math.min(...towers.map((t) => t.latitude)) - 0.01, north: Math.max(...towers.map((t) => t.latitude)) + 0.01 }
@@ -330,7 +347,7 @@ export async function buildCoverage(prisma: PrismaClient, previous: CoverageStat
   const propagationKey = { ...propagationSettings, offsets: Object.fromEntries(Object.entries(technologies).map(([key, value]) => [key, [value.model, value.referenceOffsetDb]])), grid, buildings: buildingData.hash };
   const towerVersion = (tower: TowerInput) => hash({ ...propagationKey, tower: [tower.longitude, tower.latitude, tower.groundElevationM, tower.antennaHeightM, tower.technologies, tower.sectors] });
 
-  const active = towers.filter((tower) => tower.status === 'ACTIVE');
+  const active = towers.filter((tower) => tower.status === 'ACTIVE' && counted.has(tower.operatorId));
   const perTower = new Map<string, Map<Technology, Int8Array>>();
   const wanted = new Map(active.map((tower) => [tower.id, towerVersion(tower)]));
   // 1. From memory.
@@ -368,14 +385,15 @@ export async function buildCoverage(prisma: PrismaClient, previous: CoverageStat
       }
     }
   }
-  // Rows of towers that are gone, no longer ACTIVE or lost a technology are dropped (they would be recomputed anyway).
-  const keep = active.flatMap((tower) => tower.technologies.map((entry) => `${TOWER_PREFIX}${tower.id}:${entry.technology}`));
+  // Rows of towers that are gone, no longer ACTIVE or lost a technology are dropped (they would be recomputed anyway);
+  // those of an inactive operator's towers are kept, so reactivating it is quick.
+  const keep = towers.filter((tower) => tower.status === 'ACTIVE').flatMap((tower) => tower.technologies.map((entry) => `${TOWER_PREFIX}${tower.id}:${entry.technology}`));
   await prisma.coverageCache.deleteMany({ where: { key: { startsWith: TOWER_PREFIX, notIn: keep } } });
 
   const cell = new Int32Array(buildingData.ids.length);
   buildingData.centroids.forEach((centre, index) => { cell[index] = centre ? cellAt(grid, centre[0], centre[1]) : -1; });
   const state: InternalState = {
-    version: version.all, settings, grid, towers, perTower, rasters: aggregate(grid, towers, perTower),
+    version: version.all, settings, grid, towers, operators, perTower, rasters: aggregate(grid, towers, perTower, operators),
     buildings: { id: buildingData.ids, index: new Map(buildingData.ids.map((id, index) => [id, index])), district: buildingData.districts, cell },
     computedAt: new Date(), tookMs: Math.round(performance.now() - started), propagated: toCompute.length, reused,
     towerVersions: wanted, buildingData,

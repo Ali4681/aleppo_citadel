@@ -10,7 +10,7 @@ export type Permission =
   | 'dashboard.view' | 'map.view' | 'buildings.view' | 'buildings.edit' | 'roads.view' | 'roads.edit' | 'networks.view' | 'networks.edit'
   | 'notes.view' | 'records.delete' | 'areas.all' | 'costs.edit' | 'heritage.edit' | 'assessments.submit' | 'assessments.approve'
   | 'export' | 'export.costs' | 'audit.view' | 'audit.view_own' | 'users.manage' | 'roles.manage' | 'security.view' | 'settings.manage'
-  | 'utilities.all' | 'utility.water' | 'utility.electricity' | 'utility.wastewater' | 'utility.telecom' | 'towers.view' | 'towers.edit';
+  | 'utilities.all' | 'utility.water' | 'utility.electricity' | 'utility.wastewater' | 'utility.telecom' | 'towers.view' | 'towers.edit' | 'operators.manage';
 
 export type UtilityType = 'WATER' | 'WASTEWATER' | 'STORMWATER' | 'ELECTRICITY' | 'TELECOMMUNICATIONS';
 export const UTILITY_TYPES: UtilityType[] = ['WATER', 'WASTEWATER', 'STORMWATER', 'ELECTRICITY', 'TELECOMMUNICATIONS'];
@@ -20,8 +20,8 @@ const UTILITY_PERMISSIONS: Record<string, UtilityType[]> = {
 };
 
 /** Console sections (the `section` URL parameter). */
-export type NavId = 'dashboard' | 'map' | 'buildings' | 'roads' | 'networks' | 'towers' | 'review' | 'submissions' | 'costs' | 'heritage' | 'reports' | 'audit' | 'users' | 'roles' | 'security' | 'settings' | 'profile';
-export const SECTIONS: NavId[] = ['dashboard', 'map', 'buildings', 'roads', 'networks', 'towers', 'review', 'submissions', 'costs', 'heritage', 'reports', 'audit', 'users', 'roles', 'security', 'settings', 'profile'];
+export type NavId = 'dashboard' | 'map' | 'buildings' | 'roads' | 'networks' | 'towers' | 'operators' | 'review' | 'submissions' | 'costs' | 'heritage' | 'reports' | 'audit' | 'users' | 'roles' | 'security' | 'settings' | 'profile';
+export const SECTIONS: NavId[] = ['dashboard', 'map', 'buildings', 'roads', 'networks', 'towers', 'operators', 'review', 'submissions', 'costs', 'heritage', 'reports', 'audit', 'users', 'roles', 'security', 'settings', 'profile'];
 
 export type Access = {
   can: (permission: Permission) => boolean;
@@ -52,7 +52,7 @@ export function accessOf(permissions: readonly string[] | null | undefined): Acc
   const canSeeTowers = can('towers.view') && canSeeUtility('TELECOMMUNICATIONS');
   const rules: Record<NavId, () => boolean> = {
     dashboard: () => can('dashboard.view'), map: () => can('map.view'), buildings: () => can('buildings.view'), roads: () => can('roads.view'),
-    networks: () => can('networks.view') && utilityTypes.length > 0, towers: () => canSeeTowers,
+    networks: () => can('networks.view') && utilityTypes.length > 0, towers: () => canSeeTowers, operators: () => canSeeTowers && can('operators.manage'),
     review: () => can('assessments.approve'), submissions: () => can('assessments.submit'), costs: () => can('costs.edit'), heritage: () => can('heritage.edit'),
     reports: () => canAny('export', 'export.costs'), audit: () => canAny('audit.view', 'audit.view_own'), users: () => can('users.manage'), roles: () => can('roles.manage'),
     security: () => can('security.view'), settings: () => can('settings.manage'), profile: () => true,

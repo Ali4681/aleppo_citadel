@@ -1,7 +1,8 @@
 'use client';
 /**
- * Telecom towers (towers.view and the telecommunications network): MTN and Syriatel masts with filters by operator,
- * technology and status (only matching towers are listed, with counts per operator), and the coverage ESTIMATE per
+ * Telecom towers (towers.view and the telecommunications network): masts of every operator (the managed list, GET
+ * /telecom/operators) with filters by operator (one per active operator, plus All), technology and status (only
+ * matching towers are listed, with counts per operator; towers of an inactive operator show a note), and the coverage ESTIMATE per
  * operator and technology as buildings per level. towers.edit changes a tower's status here (and adds, moves and edits
  * towers on the 3D map); records.delete deletes and restores. Every change goes to the change log.
  */
@@ -12,23 +13,24 @@ import type { PageProps } from '../AdminConsole';
 import { Badge, Banner, Empty, Icon, IconButton, Skeleton, button, cx, ui, type Tone } from '../ui';
 import { Select } from '../Select';
 import { useI18n } from '@/i18n/react';
-import { formatNumber } from '@/i18n/format';
+import { formatNumber, toLatinDigits } from '@/i18n/format';
 import {
-  LEVELS, OPERATORS, STATUSES, TECHNOLOGIES, operatorToken, levelToken, technologyLabel, towerName,
-  type CountTable, type OperatorChoice, type Technology, type TechnologyChoice, type Tower, type TowerList, type TowerStatus,
+  ALL_OPERATORS, LEVELS, STATUSES, TECHNOLOGIES, operatorName, operatorToken, levelToken, pickable, technologyLabel, towerName,
+  type CountTable, type Operator, type OperatorChoice, type OperatorList, type Technology, type TechnologyChoice, type Tower, type TowerList, type TowerStatus,
 } from '@/lib/telecom';
 
 const STATUS_TONE: Record<TowerStatus, Tone> = { ACTIVE: 'success', DOWN: 'neutral', MAINTENANCE: 'warning', PLANNED: 'info' };
 
 export default function TowersPage({ request, can, notify, openMap }: PageProps) {
   const { t, language } = useI18n();
-  const [operator, setOperator] = useState<OperatorChoice>('BOTH');
+  const [operators, setOperators] = useState<Operator[]>([]);
+  const [operator, setOperator] = useState<OperatorChoice>(ALL_OPERATORS);
   const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [status, setStatus] = useState<TowerStatus | ''>('');
   const [deleted, setDeleted] = useState(false);
   const [list, setList] = useState<TowerList | null>(null);
   const [counts, setCounts] = useState<CountTable | null>(null);
-  const [coverageOperator, setCoverageOperator] = useState<OperatorChoice>('BOTH');
+  const [coverageOperator, setCoverageOperator] = useState<OperatorChoice>(ALL_OPERATORS);
   const [coverageTechnology, setCoverageTechnology] = useState<TechnologyChoice>('4G');
   const [error, setError] = useState('');
   const n = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
@@ -37,13 +39,15 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
   const load = useCallback(() => {
     setError('');
     const query = new URLSearchParams();
-    if (operator !== 'BOTH') query.set('operator', operator);
+    if (operator !== ALL_OPERATORS) query.set('operator', operator);
     if (technologies.length) query.set('technology', technologies.join(','));
     if (status) query.set('status', status);
     if (deleted && removable) query.set('includeDeleted', 'true');
     request<TowerList>(`/telecom/towers?${query}`).then(setList).catch((reason: Error) => setError(reason.message));
   }, [deleted, operator, removable, request, status, technologies]);
   useEffect(() => { load(); }, [load]);
+  const loadOperators = useCallback(() => { request<OperatorList>('/telecom/operators').then((result) => setOperators(result.data)).catch(() => setOperators([])); }, [request]);
+  useEffect(() => { loadOperators(); }, [loadOperators]);
   const loadCounts = useCallback(() => { request<{ counts: CountTable }>('/telecom/coverage/buildings').then((result) => setCounts(result.counts)).catch(() => setCounts(null)); }, [request]);
   useEffect(() => { loadCounts(); }, [loadCounts]);
 
@@ -59,7 +63,13 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
   const rows = list?.data ?? [];
   const level = counts?.[coverageOperator]?.[coverageTechnology];
   const levelTotal = level ? LEVELS.reduce((sum, key) => sum + level[key], 0) : 0;
-  const operatorLabel = (value: OperatorChoice) => t(value === 'BOTH' ? 'telecom.operator.both' : value === 'MTN' ? 'telecom.operator.MTN' : 'telecom.operator.SYRIATEL');
+  const byId = useMemo(() => new Map(operators.map((item) => [item.id, item])), [operators]);
+  const active = useMemo(() => pickable(operators), [operators]);
+  const nameOf = (id: string) => { const item = byId.get(id); return item ? toLatinDigits(operatorName(item, language) || item.code) : ''; };
+  const operatorLabel = (value: OperatorChoice) => (value === ALL_OPERATORS ? t('telecom.operator.all') : nameOf(value));
+  const inactive = (id: string) => { const item = byId.get(id); return Boolean(item && (item.status !== 'ACTIVE' || item.deletedAt)); };
+  // Coverage: each operator the counts include (active ones), then the best of all.
+  const coverageChoices = [...active.map((item) => item.id).filter((id) => counts?.[id]), ALL_OPERATORS];
   const statusOptions = useMemo(() => STATUSES.map((value) => ({ value, label: t(`telecom.status.${value}`) })), [t]);
 
   return <div className={styles.page}>
@@ -67,7 +77,7 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
       <header className={styles.pageHeader}>
         <div><h1>{t('telecom.nav.towers')}</h1><p>{t('telecom.towers.description')}</p></div>
         <div className={styles.headerActions}>
-          <IconButton icon="refresh" label={t('admin.refresh')} onClick={() => { load(); loadCounts(); }} variant="outline" side="bottom-end" />
+          <IconButton icon="refresh" label={t('admin.refresh')} onClick={() => { load(); loadCounts(); loadOperators(); }} variant="outline" side="bottom-end" />
           <button type="button" className={button('secondary')} onClick={() => openMap('towers')}><Icon name="map" />{t('telecom.towers.openMap')}</button>
           {editable && <button type="button" className={button('primary')} onClick={() => openMap('tower:new')}><Icon name="plus" />{t('telecom.towers.add')}</button>}
         </div>
@@ -77,10 +87,10 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
 
       <dl className={styles.kpis}>
         <div className={styles.kpi}><dt>{t('telecom.towers.shown')}</dt><dd>{list ? <bdi className={styles.kpiValue}>{n(list.total)}</bdi> : <Skeleton width={56} height={24} />}</dd><dd className={styles.kpiNote}>{t('telecom.towers.shownNote')}</dd></div>
-        {OPERATORS.map((value) => <div key={value} className={styles.kpi}>
-          <dt><span className={own.dot} style={{ background: `var(${operatorToken(value)})` }} aria-hidden="true" />{operatorLabel(value)}</dt>
-          <dd>{list ? <bdi className={styles.kpiValue}>{n(list.counts[value])}</bdi> : <Skeleton width={56} height={24} />}</dd>
-          <dd className={styles.kpiNote}>{t('telecom.towers.active', { count: rows.filter((tower) => tower.operator === value && tower.status === 'ACTIVE' && !tower.deletedAt).length })}</dd>
+        {active.map((item) => <div key={item.id} className={styles.kpi}>
+          <dt><span className={own.dot} style={{ background: `var(${operatorToken(item)})` }} aria-hidden="true" /><bdi>{operatorLabel(item.id)}</bdi></dt>
+          <dd>{list ? <bdi className={styles.kpiValue}>{n(list.counts[item.id] ?? 0)}</bdi> : <Skeleton width={56} height={24} />}</dd>
+          <dd className={styles.kpiNote}>{t('telecom.towers.active', { count: rows.filter((tower) => tower.operatorId === item.id && tower.status === 'ACTIVE' && !tower.deletedAt).length })}</dd>
         </div>)}
       </dl>
 
@@ -89,7 +99,7 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
           <h2 id="coverage-title">{t('telecom.coverage.buildingsTitle')}</h2>
           <div className={own.choices}>
             <div className={own.segmented} role="group" aria-label={t('telecom.filter.operator')}>
-              {(['BOTH', ...OPERATORS] as OperatorChoice[]).map((value) => <button key={value} type="button" aria-pressed={coverageOperator === value} onClick={() => setCoverageOperator(value)}>{operatorLabel(value)}</button>)}
+              {coverageChoices.map((value) => <button key={value} type="button" aria-pressed={coverageOperator === value} onClick={() => setCoverageOperator(value)}>{value === ALL_OPERATORS ? t('telecom.operator.bestOfAll') : <bdi>{operatorLabel(value)}</bdi>}</button>)}
             </div>
             <div className={own.segmented} role="group" aria-label={t('telecom.filter.technology')}>
               {([...TECHNOLOGIES, 'BEST'] as TechnologyChoice[]).map((value) => <button key={value} type="button" aria-pressed={coverageTechnology === value} onClick={() => setCoverageTechnology(value)}>{value === 'BEST' ? t('telecom.technology.best') : <bdi dir="ltr">{value}</bdi>}</button>)}
@@ -109,7 +119,7 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
       <section className={styles.tableCard} aria-label={t('telecom.nav.towers')}>
         <div className={own.filters}>
           <div className={own.segmented} role="group" aria-label={t('telecom.filter.operator')}>
-            {(['BOTH', ...OPERATORS] as OperatorChoice[]).map((value) => <button key={value} type="button" aria-pressed={operator === value} onClick={() => setOperator(value)}>{operatorLabel(value)}</button>)}
+            {[ALL_OPERATORS, ...active.map((item) => item.id)].map((value) => <button key={value} type="button" aria-pressed={operator === value} onClick={() => setOperator(value)}><bdi>{operatorLabel(value)}</bdi></button>)}
           </div>
           <div className={own.segmented} role="group" aria-label={t('telecom.filter.technology')}>
             {TECHNOLOGIES.map((value) => <button key={value} type="button" aria-pressed={technologies.includes(value)} onClick={() => toggleTechnology(value)}><bdi dir="ltr">{value}</bdi></button>)}
@@ -136,7 +146,7 @@ export default function TowersPage({ request, can, notify, openMap }: PageProps)
                     <button type="button" className={styles.rowLink} onClick={() => openMap(`tower:${tower.id}`)}>{towerName(tower, language)}</button>
                     <small>{tower.source === 'simulated' ? t('telecom.towers.sample') : t('telecom.towers.manual')}</small>
                   </th>
-                  <td><span className={own.operator}><span className={own.dot} style={{ background: `var(${operatorToken(tower.operator)})` }} aria-hidden="true" />{operatorLabel(tower.operator)}</span></td>
+                  <td><span className={own.operator}><span className={own.dot} style={{ background: `var(${operatorToken(byId.get(tower.operatorId))})` }} aria-hidden="true" /><bdi>{operatorLabel(tower.operatorId)}</bdi></span>{inactive(tower.operatorId) && <small className={ui.muted}> · {t('telecom.towers.operatorInactive')}</small>}</td>
                   <td><bdi dir="ltr" className={own.tech}>{technologyLabel(tower)}</bdi></td>
                   <td>{editable && !tower.deletedAt
                     ? <Select className={own.statusSelect} aria-label={t('telecom.towers.changeStatus', { name: towerName(tower, language) })} value={tower.status} onChange={(event) => void setTowerStatus(tower, event.target.value)} options={statusOptions} />

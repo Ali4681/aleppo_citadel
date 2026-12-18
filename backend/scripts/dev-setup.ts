@@ -7,8 +7,9 @@
  *   3. settings       default settings: telecom coverage grid, model parameters, thresholds (prisma/seed-settings.ts)
  *   4. map            the buildings and roads of the existing map (scripts/import-existing-map.ts), once
  *   5. networks       the sample utility networks with their sources (prisma/seed-networks.ts), when missing
- *   6. towers         the sample MTN and Syriatel towers, then the coverage cache (prisma/seed-towers.ts)
- *   7. test-users     one test account per role, add-only, when TEST_USERS_PASSWORD is set (prisma/seed-test-users.ts)
+ *   6. operators      the sample telecom operators, MTN and Syriatel (prisma/seed-operators.ts)
+ *   7. towers         the sample towers of those operators, then the coverage cache (prisma/seed-towers.ts)
+ *   8. test-users     one test account per role, add-only, when TEST_USERS_PASSWORD is set (prisma/seed-test-users.ts)
  *
  * Each step prints one line and never stops the server: a failing step is logged and the next one runs. The script
  * always exits 0. Every step is also runnable alone (see backend/README.md).
@@ -88,6 +89,14 @@ async function main() {
       run('npx tsx prisma/seed-networks.ts');
       const after = await prisma.networkSegment.count({ where: { source: SAMPLE } }) + await prisma.networkNode.count({ where: { source: SAMPLE } });
       return `${after - before} nodes and segments added`;
+    });
+
+    await step('operators', async () => {
+      const { seedOperators } = await import('../prisma/seed-operators.js');
+      const result = await seedOperators(prisma);
+      const extra = [result.adopted.length ? `${result.adopted.length} adopted (${result.adopted.join(', ')})` : '', result.skipped.length ? `${result.skipped.length} skipped, code in use (${result.skipped.join(', ')})` : ''].filter(Boolean).join(', ');
+      if (!result.added.length) return `0 added, already present${extra ? ` (${extra})` : ''}`;
+      return `${result.added.length} added (${result.added.join(', ')})${extra ? `, ${extra}` : ''}`;
     });
 
     await step('towers', async () => {

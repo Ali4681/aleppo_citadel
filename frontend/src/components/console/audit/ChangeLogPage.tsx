@@ -30,7 +30,7 @@ const TYPES: { id: string; label: MessageKey; kind?: EditableKind }[] = [
   { id: 'building', label: 'admin.section.buildings', kind: 'buildings' }, { id: 'road', label: 'admin.section.roads', kind: 'roads' }, { id: 'network', label: 'admin.section.networks', kind: 'networks' },
   { id: 'networkNode', label: 'admin.section.network-nodes', kind: 'network-nodes' }, { id: 'networkSegment', label: 'admin.section.network-segments', kind: 'network-segments' },
   { id: 'cost_estimate_config', label: 'estimate.log.config' },
-  { id: 'tower', label: 'telecom.towers.one' }, { id: 'coverage_settings', label: 'telecom.settings.title' },
+  { id: 'tower', label: 'telecom.towers.one' }, { id: 'operator', label: 'telecom.operators.one' }, { id: 'coverage_settings', label: 'telecom.settings.title' },
 ];
 /** Settings entries of a feature that has since been removed: kept in the log, shown as settings, not offered as a filter. */
 const RETIRED_TYPES = new Set(['priority_config', 'priority_evaluation']);
@@ -99,8 +99,9 @@ export default function ChangeLogPage({ request, can }: PageProps) {
   const typeLabel = (type: string) => t(TYPES.find((item) => item.id === type)?.label ?? (RETIRED_TYPES.has(type) ? 'access.nav.settings' : 'admin.audit.mapImport'));
   const unnamed = (type: string) => (type === 'building' ? t('admin.unnamed.building') : type === 'road' ? t('admin.unnamed.road') : typeLabel(type));
   const recordName = (change: Change) => {
-    // Towers carry their name in the record saved with the change.
-    const snapshot = change.entityType === 'tower' ? ((change as { after?: unknown; before?: unknown }).after ?? (change as { before?: unknown }).before) as { name?: string | null; nameAr?: string | null } | null : null;
+    // Towers and operators carry their name in the record saved with the change (operators as nameEn / nameAr).
+    const saved = change.entityType === 'tower' || change.entityType === 'operator' ? ((change as { after?: unknown; before?: unknown }).after ?? (change as { before?: unknown }).before) as { name?: string | null; nameEn?: string | null; nameAr?: string | null } | null : null;
+    const snapshot = saved ? { name: saved.name ?? saved.nameEn ?? null, nameAr: saved.nameAr ?? null } : null;
     const record = change.building ?? change.road ?? snapshot;
     const name = record ? (language === 'en' ? record.name || record.nameAr : record.nameAr || record.name) : null;
     return name ? toLatinDigits(name) : null;

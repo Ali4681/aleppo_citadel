@@ -13,7 +13,7 @@ import { Badge, Empty, IconButton, Skeleton, ui } from '../ui';
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
 import { formatNumber, formatPercent, toLatinDigits } from '@/i18n/format';
-import { OPERATORS, TECHNOLOGIES, type CountTable, type OperatorChoice, type TechnologyChoice } from '@/lib/telecom';
+import { ALL_OPERATORS, TECHNOLOGIES, operatorName, pickable, type CountTable, type Operator, type OperatorChoice, type TechnologyChoice } from '@/lib/telecom';
 
 export type OutageRow = { utilityType: string; sampleData: boolean; counts: { brokenSegments: number; brokenNodes: number; buildingsWithoutService: number; kmWithoutService: number; kmTotal: number } };
 type Affected = { total: number; buildings: { id: string; externalId: string | null; name: string | null; nameAr: string | null; use: string; district: string | null }[] };
@@ -84,10 +84,11 @@ export function CompanyNetworks({ rows, request, openMap }: { rows: OutageRow[] 
   return <div className={styles.networkGrid}>{rows.map((row) => <NetworkCard key={row.utilityType} row={row} request={request} openMap={openMap} />)}</div>;
 }
 
-/** Share of buildings at good or excellent, per operator (and both) and technology. */
-export function TelecomCoverage({ counts }: { counts: CountTable | null }) {
-  const { t } = useI18n();
-  const operators: OperatorChoice[] = [...OPERATORS, 'BOTH'];
+/** Share of buildings at good or excellent, per active operator (and the best of all) and technology. */
+export function TelecomCoverage({ counts, operators: list }: { counts: CountTable | null; operators: Operator[] | null }) {
+  const { t, language } = useI18n();
+  const byId = new Map((list ?? []).map((operator) => [operator.id, operator]));
+  const operators: OperatorChoice[] = [...pickable(list ?? []).map((operator) => operator.id).filter((id) => counts?.[id]), ALL_OPERATORS];
   const technologies: TechnologyChoice[] = [...TECHNOLOGIES, 'BEST'];
   const cell = (operator: OperatorChoice, technology: TechnologyChoice) => {
     const level = counts?.[operator]?.[technology];
@@ -98,11 +99,11 @@ export function TelecomCoverage({ counts }: { counts: CountTable | null }) {
   return <section className={styles.card} aria-labelledby="dash-telecom">
     <header className={styles.cardHead}><h2 id="dash-telecom">{t('telecom.dashboard.coverageTable')}</h2></header>
     <div className={styles.cardBody}>
-      {!counts ? <Skeleton height={120} /> : <div className={styles.tableScroll}><table className={styles.coverageTable}>
+      {!counts || !list ? <Skeleton height={120} /> : <div className={styles.tableScroll}><table className={styles.coverageTable}>
         <caption className={styles.srOnly}>{t('telecom.dashboard.coverageTable')}</caption>
         <thead><tr><th scope="col">{t('telecom.dashboard.operator')}</th>{technologies.map((technology) => <th key={technology} scope="col">{technology === 'BEST' ? t('telecom.technology.best') : <bdi dir="ltr">{technology}</bdi>}</th>)}</tr></thead>
         <tbody>{operators.map((operator) => <tr key={operator}>
-          <th scope="row">{t(operator === 'BOTH' ? 'telecom.operator.both' : `telecom.operator.${operator}`)}</th>
+          <th scope="row">{operator === ALL_OPERATORS ? t('telecom.operator.bestOfAll') : <bdi>{toLatinDigits(operatorName(byId.get(operator), language) || byId.get(operator)?.code || '')}</bdi>}</th>
           {technologies.map((technology) => { const value = cell(operator, technology); return <td key={technology}>{value == null ? <Empty /> : <bdi>{formatPercent(value, undefined, value < 10 && value % 1 ? 1 : 0)}</bdi>}</td>; })}
         </tr>)}</tbody>
       </table></div>}

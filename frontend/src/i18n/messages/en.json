@@ -2030,13 +2030,13 @@
   },
   "telecom": {
     "nav": {
-      "towers": "Telecom towers"
+      "towers": "Telecom towers",
+      "operators": "Telecom operators"
     },
     "estimateNote": "Coverage is an estimate from a propagation model, not field measurement.",
     "operator": {
-      "both": "Both operators",
-      "MTN": "MTN",
-      "SYRIATEL": "Syriatel"
+      "all": "All operators",
+      "bestOfAll": "Best of all operators"
     },
     "technology": {
       "best": "Best available"
@@ -2090,7 +2090,7 @@
     },
     "towers": {
       "one": "Telecom tower",
-      "description": "MTN and Syriatel masts, their technologies and status. Add, move and edit towers on the 3D map.",
+      "description": "Masts of every operator, their technologies and status. Add, move and edit towers on the 3D map.",
       "openMap": "Open on the map",
       "add": "Add tower",
       "shown": "Towers shown",
@@ -2113,7 +2113,8 @@
       "delete": "Delete {name}",
       "emptyTitle": "No towers match these filters",
       "emptyBody": "Change the operator, technology or status filter to see more towers.",
-      "sampleNote": "Simulated tower for demonstration; not a real site."
+      "sampleNote": "Simulated tower for demonstration; not a real site.",
+      "operatorInactive": "operator inactive"
     },
     "coverage": {
       "buildingsTitle": "Buildings by coverage level",
@@ -2124,15 +2125,13 @@
       "towers": "Towers",
       "towersNote": "{active} active, {down} down, {maintenance} in maintenance",
       "coverage": "Buildings with good or excellent {technology} coverage",
-      "coverageNote": "Both operators, best server",
-      "towersMTN": "MTN towers",
-      "towersSYRIATEL": "Syriatel towers",
-      "coverage4GMTN": "MTN 4G coverage",
-      "coverage4GSYRIATEL": "Syriatel 4G coverage",
+      "coverageNote": "All operators, strongest per building",
       "coverageKpiNote": "Buildings at good or excellent: {count} · estimate",
       "coverageTable": "Telecom coverage of buildings",
       "operator": "Operator",
-      "coverageTableNote": "Share of buildings at good or excellent per operator and technology; both operators takes the best server."
+      "coverageTableNote": "Share of buildings at good or excellent per operator and technology; \"Best of all operators\" takes the strongest operator.",
+      "towersOf": "{operator} towers",
+      "coverage4GOf": "{operator} 4G coverage"
     },
     "settings": {
       "title": "Telecom coverage",
@@ -2180,7 +2179,6 @@
       "addSector": "Add sector",
       "removeSector": "Remove sector",
       "omni": "No sectors: an omnidirectional antenna.",
-      "counts": "MTN {mtn} · Syriatel {syriatel}",
       "whatIf": "What if towers go off",
       "whatIfHelp": "Pick towers on the map or in the list to switch them off. Nothing is saved.",
       "whatIfOff": "Switch off",
@@ -2199,7 +2197,97 @@
       "error": "The coverage could not be loaded.",
       "invalid": "Check the highlighted fields.",
       "needTechnology": "Choose at least one technology.",
-      "confirmDelete": "Confirm: delete the tower"
+      "confirmDelete": "Confirm: delete the tower",
+      "showLabels": "Show tower labels",
+      "noOperators": "No active operator. Add one in Telecom operators first.",
+      "noOperatorCoverage": "No operator has coverage here yet."
+    },
+    "operators": {
+      "one": "Telecom operator",
+      "description": "The mobile operators that towers belong to. Their names, codes and colours appear on the map, in the filters and on the dashboard.",
+      "inactiveNote": "An inactive operator is hidden from pickers and filters. Its towers stay on the map with a note and do not count in the coverage.",
+      "add": "Add operator",
+      "newTitle": "New operator",
+      "editTitle": "Edit {name}",
+      "save": "Save operator",
+      "cancel": "Cancel",
+      "edit": "Edit {name}",
+      "field": {
+        "nameEn": "Name (English)",
+        "nameAr": "Name (Arabic)",
+        "code": "Short code",
+        "codeHelp": "2 to 8 Latin letters or digits, shown on chips and badges.",
+        "color": "Colour",
+        "colorHelp": "Red and violet are not offered: they mark damage and buildings without service.",
+        "logo": "Logo",
+        "logoHelp": "PNG, JPEG or WebP, up to 200 KB. Kept on our server only.",
+        "status": "Status",
+        "order": "Order",
+        "notes": "Notes",
+        "towers": "Towers",
+        "operator": "Operator"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "color": {
+        "blue": "Blue",
+        "orange": "Orange",
+        "teal": "Teal",
+        "cyan": "Cyan",
+        "brown": "Brown",
+        "slate": "Slate",
+        "navy": "Navy"
+      },
+      "towersNote": "{active} of {total} active",
+      "deactivate": "Deactivate {name}",
+      "activate": "Activate {name}",
+      "delete": "Delete {name}",
+      "restore": "Restore {name}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "uploadLogo": "Upload logo",
+      "replaceLogo": "Replace logo",
+      "removeLogo": "Remove logo",
+      "logoAlt": "Logo of {name}",
+      "noLogo": "No logo",
+      "created": "{name} was added.",
+      "saved": "{name} was saved.",
+      "deactivated": "{name} was deactivated. Its towers stay on the map but no longer count in the coverage.",
+      "activated": "{name} was activated.",
+      "deleted": "{name} was deleted.",
+      "restored": "{name} was restored.",
+      "logoSaved": "The logo of {name} was saved.",
+      "logoRemoved": "The logo of {name} was removed.",
+      "reassigned": {
+        "one": "One tower moved from {from} to {to}.",
+        "other": "{count} towers moved from {from} to {to}."
+      },
+      "error": {
+        "codeTaken": "Another operator has this code.",
+        "required": "Enter both names.",
+        "code": "Use 2 to 8 Latin letters or digits.",
+        "logoSize": "The logo must be at most 200 KB.",
+        "logoType": "Choose a PNG, JPEG or WebP image.",
+        "inUse": "Towers still use this operator. Move them to another operator first.",
+        "order": "Use a whole number from 0 to 9999."
+      },
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "No tower uses this operator. You can restore it later from the deleted operators.",
+      "inUseTitle": {
+        "one": "{name} still has one tower",
+        "other": "{name} still has {count} towers"
+      },
+      "inUseBody": "An operator can be deleted only when no tower uses it. Move its towers to another operator, then it is deleted. Every move is written to the change log.",
+      "reassignTo": "Move the towers to",
+      "reassignAndDelete": "Move towers and delete",
+      "noTarget": "Add or activate another operator first.",
+      "confirmDelete": "Delete operator",
+      "showDeleted": "Show deleted operators",
+      "emptyTitle": "No operators yet",
+      "emptyBody": "Add the mobile operators whose towers you manage.",
+      "table": "Operators"
     }
   }
 }

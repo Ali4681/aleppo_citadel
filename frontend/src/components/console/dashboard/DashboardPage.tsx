@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
 import { Money } from '../Money';
 import { CompanyNetworks, TelecomCoverage, type OutageRow } from './UtilityPanels';
-import type { CountTable, Operator, TowerList } from '@/lib/telecom';
+import { operatorName, pickable, type CountTable, type Operator, type OperatorList, type TowerList } from '@/lib/telecom';
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/format';
 
 type Group = { key: string; total: number; assessed: number; damaged: number; averageDamage: number | null };
@@ -104,9 +104,11 @@ export default function DashboardPage({ request, navigate, openMap, select, down
   const seesTowers = access.canSeeTowers;
   const [towers, setTowers] = useState<TowerList | null>(null);
   const [coverage, setCoverage] = useState<CountTable | null>(null);
+  const [operators, setOperators] = useState<Operator[] | null>(null);
   useEffect(() => {
     if (!seesTowers) return;
     let cancelled = false;
+    request<OperatorList>('/telecom/operators').then((value) => { if (!cancelled) setOperators(value.data); }).catch(() => { if (!cancelled) setOperators(null); });
     request<TowerList>('/telecom/towers').then((value) => { if (!cancelled) setTowers(value); }).catch(() => { if (!cancelled) setTowers(null); });
     request<{ counts: CountTable }>('/telecom/coverage/buildings').then((value) => { if (!cancelled) setCoverage(value.counts); }).catch(() => { if (!cancelled) setCoverage(null); });
     return () => { cancelled = true; };
@@ -119,13 +121,18 @@ export default function DashboardPage({ request, navigate, openMap, select, down
 
   const kpis = useMemo(() => {
     if (!data) return null;
-    const towerKpis = towers ? (['MTN', 'SYRIATEL'] as Operator[]).map((operator) => {
-      const list = towers.data.filter((tower) => tower.operator === operator), count = (status: string) => list.filter((tower) => tower.status === status).length;
-      return { id: `towers-${operator}`, label: `telecom.dashboard.towers${operator}` as MessageKey, value: n(list.length), note: t('telecom.dashboard.towersNote', { active: count('ACTIVE'), down: count('DOWN'), maintenance: count('MAINTENANCE') }), go: () => navigate('towers') };
+    // One tower KPI and one 4G coverage KPI per active operator, from the managed operator list.
+    const active = operators ? pickable(operators) : [];
+    const operatorLabel = (operator: Operator) => toLatinDigits(operatorName(operator, language) || operator.code);
+    const towerKpis = towers ? active.map((operator) => {
+      const list = towers.data.filter((tower) => tower.operatorId === operator.id), count = (status: string) => list.filter((tower) => tower.status === status).length;
+      return { id: `towers-${operator.id}`, label: 'telecom.dashboard.towersOf' as MessageKey, text: t('telecom.dashboard.towersOf', { operator: operatorLabel(operator) }), value: n(list.length), note: t('telecom.dashboard.towersNote', { active: count('ACTIVE'), down: count('DOWN'), maintenance: count('MAINTENANCE') }), go: () => navigate('towers') };
     }) : [];
-    const coverageKpis = coverage ? (['MTN', 'SYRIATEL'] as Operator[]).map((operator) => {
-      const level = coverage[operator]['4G'], total = level.excellent + level.good + level.weak + level.none;
-      return { id: `coverage-${operator}`, label: `telecom.dashboard.coverage4G${operator}` as MessageKey, value: total ? percentText(share(level.excellent + level.good, total)) : null, note: t('telecom.dashboard.coverageKpiNote', { count: level.excellent + level.good }), go: () => navigate('towers') };
+    const coverageKpis = coverage ? active.flatMap((operator) => {
+      const level = coverage[operator.id]?.['4G'];
+      if (!level) return [];
+      const total = level.excellent + level.good + level.weak + level.none;
+      return [{ id: `coverage-${operator.id}`, label: 'telecom.dashboard.coverage4GOf' as MessageKey, text: t('telecom.dashboard.coverage4GOf', { operator: operatorLabel(operator) }), value: total ? percentText(share(level.excellent + level.good, total)) : null, note: t('telecom.dashboard.coverageKpiNote', { count: level.excellent + level.good }), go: () => navigate('towers') }];
     }) : [];
     const outageKpi = outage && outage.networks.length ? [{
       id: 'outage', label: 'outage.kpi.label' as MessageKey, value: n(outage.buildingsWithoutService),
@@ -145,7 +152,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
       ...companyKpis,
       ...(data.networks ? [{ id: 'networks', label: 'console.dashboard.kpi.networks' as MessageKey, value: n(data.networks.total), note: t('console.dashboard.kpi.networksNote', { nodes: data.networks.nodes, segments: data.networks.segments }), go: () => navigate('networks') }] : []),
       ...towerKpis, ...coverageKpis,
-    ] as { id: string; label: MessageKey; value: string | null; exact?: string; note: string; go: () => void }[];
+    ] as { id: string; label: MessageKey; text?: string; value: string | null; exact?: string; note: string; go: () => void }[];
     return [
       { id: 'total', label: 'console.dashboard.kpi.total', value: n(b.total), note: t('console.dashboard.kpi.totalNote', { heritage: b.heritage }), go: () => navigate('buildings') },
       { id: 'damaged', label: 'console.dashboard.kpi.damaged', value: n(b.damaged), note: t('console.dashboard.kpi.damagedNote', { severe: b.severe, percent: isolate(formatPercent(75)) }), go: () => navigate('buildings', { quick: 'damaged', sort: 'damagePercent' }) },
@@ -158,8 +165,8 @@ export default function DashboardPage({ request, navigate, openMap, select, down
       ...(approver ? [{ id: 'pending', label: 'access.dashboard.pending', value: n(data.pendingReview ?? 0), note: t('access.dashboard.pendingNote'), go: () => navigate('review') }] : []),
       ...b.costs.slice(0, 1).map((cost) => ({ id: 'cost', label: 'access.dashboard.repairCost', value: formatMoney(cost.total, cost.currency, { compact: true }), exact: formatMoney(cost.total, cost.currency), note: t('access.costs.buildings', { count: cost.buildings }), go: () => navigate(can('costs.edit') ? 'costs' : 'buildings', can('costs.edit') ? {} : { sort: 'repairCost' }) })),
       ...towerKpis,
-    ] as { id: string; label: MessageKey; value: string | null; exact?: string; note: string; go: () => void }[];
-  }, [approver, b, can, coverage, data, navigate, outage, t, towers]); // eslint-disable-line react-hooks/exhaustive-deps
+    ] as { id: string; label: MessageKey; text?: string; value: string | null; exact?: string; note: string; go: () => void }[];
+  }, [approver, b, can, coverage, data, language, navigate, operators, outage, t, towers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const assessedShare = b ? share(b.assessed, b.total) : 0;
   const levels = b ? TONES.map((tone) => ({ tone, count: b.distribution[tone] ?? 0 })) : [];
@@ -199,7 +206,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
     <ul className={styles.kpis} data-count={kpis?.length ?? 7} aria-label={t('console.dashboard.kpi.label')} aria-busy={loading && !data}>
       {(kpis ?? Array.from({ length: 7 }, (_, index) => ({ id: `s${index}`, label: null, value: null, note: '', go: () => {} }))).map((kpi) => <li key={kpi.id}>
         {kpi.label ? <button type="button" className={styles.kpi} data-kpi={kpi.id} onClick={kpi.go}>
-          <span className={styles.kpiLabel}>{t(kpi.label)}</span>
+          <span className={styles.kpiLabel}>{kpi.text ?? t(kpi.label)}</span>
           <span className={styles.kpiValue} style={kpi.value ? { '--len': [...kpi.value].length } as React.CSSProperties : undefined}>
             {kpi.value == null ? <Empty /> : <bdi className={styles.money} title={kpi.exact && kpi.exact !== kpi.value ? kpi.exact : undefined}>{kpi.value}</bdi>}
           </span>
@@ -209,7 +216,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
     </ul>
 
     {data && !b && seesNetworks && <CompanyNetworks rows={outage?.networks ?? null} request={request} openMap={openMap} />}
-    {seesTowers && <TelecomCoverage counts={coverage} />}
+    {seesTowers && <TelecomCoverage counts={coverage} operators={operators} />}
 
     {(!data || b) && <>
     <div className={styles.rowA}>

@@ -25,8 +25,9 @@ export const PERMISSIONS = [
   { key: 'utility.electricity', area: 'utilities', en: 'Electricity network', ar: 'شبكة الكهرباء' },
   { key: 'utility.wastewater', area: 'utilities', en: 'Wastewater and stormwater networks', ar: 'شبكتا الصرف الصحي ومياه الأمطار' },
   { key: 'utility.telecom', area: 'utilities', en: 'Telecommunications network', ar: 'شبكة الاتصالات' },
-  { key: 'towers.view', area: 'utilities', en: 'View telecom towers and coverage (MTN and Syriatel)', ar: 'عرض أبراج الاتصالات والتغطية (MTN وسيريتل)' },
+  { key: 'towers.view', area: 'utilities', en: 'View telecom towers and coverage', ar: 'عرض أبراج الاتصالات والتغطية' },
   { key: 'towers.edit', area: 'utilities', en: 'Add, edit and move telecom towers', ar: 'إضافة أبراج الاتصالات وتعديلها ونقلها' },
+  { key: 'operators.manage', area: 'utilities', en: 'Manage telecom operators (names, colours, logos, status)', ar: 'إدارة مشغّلي الاتصالات (الأسماء والألوان والشعارات والحالة)' },
   // Field fields
   { key: 'costs.edit', area: 'fields', en: 'Edit repair cost fields', ar: 'تعديل حقول تكلفة الإصلاح' },
   { key: 'heritage.edit', area: 'fields', en: 'Edit heritage fields', ar: 'تعديل حقول التراث' },
@@ -145,9 +146,9 @@ export const SYSTEM_ROLES: { key: string; id?: string; nameAr: string; nameEn: s
   },
   {
     key: 'telecom_company', id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a004', nameAr: 'شركة الاتصالات', nameEn: 'Telecom company', landing: 'dashboard',
-    descriptionEn: 'Works on the telecommunications network and the MTN and Syriatel towers only: coverage per technology, what-if, critical cables.',
-    descriptionAr: 'تعمل على شبكة الاتصالات وأبراج MTN وسيريتل فقط: التغطية لكل تقنية، ومحاكاة الأعطال، والكابلات الحرجة.',
-    permissions: [...COMPANY, 'utility.telecom', 'towers.view', 'towers.edit'],
+    descriptionEn: 'Works on the telecommunications network, the operators and their towers only: coverage per technology, what-if, critical cables.',
+    descriptionAr: 'تعمل على شبكة الاتصالات والمشغّلين وأبراجهم فقط: التغطية لكل تقنية، ومحاكاة الأعطال، والكابلات الحرجة.',
+    permissions: [...COMPANY, 'utility.telecom', 'towers.view', 'towers.edit', 'operators.manage'],
   },
 ];
 
@@ -159,6 +160,7 @@ export const ACCESS_GRANTS: { id: string; permission: Permission; roleKeys?: str
   // Before utility scoping, every role with networks.view saw every network: the existing roles keep that.
   { id: '2026-12-18:utilities.all', permission: 'utilities.all', rolesWith: 'networks.view', unlessAny: ['utility.water', 'utility.electricity', 'utility.wastewater', 'utility.telecom'] },
   { id: '2026-12-18:towers.view:director', permission: 'towers.view', roleKeys: ['director'] },
+  { id: '2026-12-19:operators.manage:telecom_company', permission: 'operators.manage', roleKeys: ['telecom_company'] },
 ];
 
 /**

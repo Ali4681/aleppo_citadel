@@ -126,7 +126,7 @@ describe('access catalog sync', () => {
     const prisma = { $transaction: async (run: (client: typeof tx) => unknown) => run(tx) };
     const first = await syncAccessCatalog(prisma as never);
     expect(first.rolesAdded).toEqual([]);
-    expect(first.grantsApplied).toHaveLength(2);
+    expect(first.grantsApplied).toHaveLength(3);
     expect(granted.filter((row) => row.roleId === 'r1' && row.permissionKey === 'utilities.all')).toHaveLength(1);
     // The utilities.all grant skips roles that already have a utility.* scope (the companies).
     expect(JSON.stringify(roleQueries[0])).toContain('utility.water');

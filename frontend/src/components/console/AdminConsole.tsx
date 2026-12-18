@@ -16,6 +16,7 @@ import { recordTitle, type Building } from './buildings/fields';
 import { API_BASE, accessFor, useConsoleSession, type Access, type Can, type ConsoleUser, type Request } from './session';
 import { SECTIONS } from '@/lib/access';
 import TowersPage from './telecom/TowersPage';
+import OperatorsPage from './telecom/OperatorsPage';
 import DashboardPage from './dashboard/DashboardPage';
 import SignIn from './login/SignIn';
 import PasswordUpdate from './login/PasswordUpdate';
@@ -64,12 +65,12 @@ type Counts = { pending: number; mine: Record<'DRAFT' | 'SUBMITTED' | 'APPROVED'
 
 /** The registered pages (the map is the framed 3D viewer below). */
 const PAGES: Partial<Record<NavId, ComponentType<PageProps>>> = {
-  dashboard: DashboardPage, buildings: BuildingsRegister, roads: RoadsRegister, networks: NetworksPage, towers: TowersPage, review: ReviewPage, submissions: SubmissionsPage,
+  dashboard: DashboardPage, buildings: BuildingsRegister, roads: RoadsRegister, networks: NetworksPage, towers: TowersPage, operators: OperatorsPage, review: ReviewPage, submissions: SubmissionsPage,
   costs: CostsPage, heritage: HeritagePage, reports: ReportsPage, audit: ChangeLogPage, users: UsersPage, roles: RolesPage, security: SecurityLogPage, settings: SettingsPage, profile: ProfilePage,
 };
 
 export const SECTION_LABEL: Record<NavId, MessageKey> = {
-  dashboard: 'console.nav.dashboard', map: 'console.nav.map3d', buildings: 'admin.section.buildings', roads: 'console.nav.roads', networks: 'console.nav.networks', towers: 'telecom.nav.towers',
+  dashboard: 'console.nav.dashboard', map: 'console.nav.map3d', buildings: 'admin.section.buildings', roads: 'console.nav.roads', networks: 'console.nav.networks', towers: 'telecom.nav.towers', operators: 'telecom.nav.operators',
   review: 'access.nav.review', submissions: 'access.nav.submissions', costs: 'access.nav.costs', heritage: 'access.nav.heritage', reports: 'access.nav.reports',
   audit: 'admin.section.audit', users: 'admin.section.users', roles: 'access.nav.roles', security: 'access.nav.security', settings: 'access.nav.settings', profile: 'console.profile.title',
 };

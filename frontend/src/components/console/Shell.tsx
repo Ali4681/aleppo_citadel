@@ -27,7 +27,7 @@ type AuditEntry = { id: string; action: string; entityType: string; createdAt: s
 const WIDE = '(min-width: 1280px)';
 const SIDEBAR_KEY = 'console.sidebar';
 const SEEN_KEY = 'console.changes.seen';
-const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', tower: 'telecom.towers.one', coverage_settings: 'telecom.settings.title' };
+const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', tower: 'telecom.towers.one', operator: 'telecom.operators.one', coverage_settings: 'telecom.settings.title' };
 const actionTone = (action: string): Tone => (action === 'DELETE' ? 'danger' : action === 'CREATE' ? 'success' : action === 'RESTORE' ? 'info' : 'neutral');
 
 function useMedia(query: string) {
@@ -201,7 +201,7 @@ export default function ConsoleShell({ user, request, can, access, active, onNav
   const groups: NavGroup[] = [
     { id: 'overview', label: 'console.nav.groupOverview', items: [{ id: 'dashboard', label: 'console.nav.dashboard', icon: 'overview' }] },
     { id: 'map', label: 'console.nav.groupMap', items: [{ id: 'map', label: 'console.nav.map3d', icon: 'map' }] },
-    { id: 'data', label: 'console.nav.groupData', items: [{ id: 'buildings', label: 'admin.section.buildings', icon: 'building', count: counts.buildings }, { id: 'roads', label: 'console.nav.roads', icon: 'road', count: counts.roads }, { id: 'networks', label: 'console.nav.networks', icon: 'network', count: counts.networks }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower', count: counts.towers }] },
+    { id: 'data', label: 'console.nav.groupData', items: [{ id: 'buildings', label: 'admin.section.buildings', icon: 'building', count: counts.buildings }, { id: 'roads', label: 'console.nav.roads', icon: 'road', count: counts.roads }, { id: 'networks', label: 'console.nav.networks', icon: 'network', count: counts.networks }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower', count: counts.towers }, { id: 'operators', label: 'telecom.nav.operators', icon: 'shield' }] },
     { id: 'work', label: 'access.nav.groupWork', items: [
       { id: 'review', label: 'access.nav.review', icon: 'check', count: counts.review, attention: Boolean(counts.review) },
       { id: 'submissions', label: 'access.nav.submissions', icon: 'edit', count: counts.submissions || undefined, attention: Boolean(counts.submissions) },

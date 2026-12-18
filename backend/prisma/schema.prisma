@@ -634,9 +634,41 @@ model NetworkSourceMark {
   @@map("network_sources")
 }
 
-enum TowerOperator {
-  MTN
-  SYRIATEL
+enum OperatorStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/**
+ * A mobile network operator (managed in the console: Telecom operators). Towers reference it by id; the coverage is
+ * computed per operator id. `color` is one of the allowed token names (src/telecom/operators.service.ts
+ * OPERATOR_COLORS: never red, which is damage, and never violet, which is no service). The logo is kept here (PNG,
+ * JPEG or WebP, at most 200 KB), never loaded from another site. Removals are soft deletes and are refused while
+ * towers still use the operator. Every change goes to the change log (entityType "operator").
+ */
+model TelecomOperator {
+  id          String          @id @default(uuid()) @db.Uuid
+  nameEn      String
+  nameAr      String
+  /// Short code shown on chips and badges, e.g. MTN (unique among operators that are not deleted).
+  code        String
+  color       String
+  logo        Bytes?
+  logoType    String?
+  status      OperatorStatus  @default(ACTIVE)
+  sortOrder   Int             @default(0)
+  notes       String?         @db.Text
+  createdById String?         @db.Uuid
+  createdBy   String?
+  updatedById String?         @db.Uuid
+  updatedBy   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  deletedAt   DateTime?
+  towers      TelecomTower[]
+
+  @@index([deletedAt])
+  @@map("telecom_operators")
 }
 
 enum TowerStatus {
@@ -647,14 +679,15 @@ enum TowerStatus {
 }
 
 /**
- * A mobile network mast of MTN or Syriatel. Only ACTIVE towers count in the coverage estimate (src/telecom). Every
+ * A mobile network mast of one operator (TelecomOperator). Only ACTIVE towers count in the coverage estimate (src/telecom). Every
  * change goes to the change log (AuditEvent, entityType "tower"); removals are soft deletes.
  */
 model TelecomTower {
   id               String        @id @default(uuid()) @db.Uuid
   name             String
   nameAr           String?
-  operator         TowerOperator
+  operatorId       String        @db.Uuid
+  operator         TelecomOperator @relation(fields: [operatorId], references: [id], onDelete: Restrict)
   longitude        Decimal       @db.Decimal(11, 8)
   latitude         Decimal       @db.Decimal(10, 8)
   /// Ground elevation at the foot of the mast above the surrounding streets (m), when known.
@@ -678,7 +711,7 @@ model TelecomTower {
   updatedAt        DateTime      @updatedAt
   deletedAt        DateTime?
 
-  @@index([operator, status])
+  @@index([operatorId, status])
   @@index([district])
   @@index([deletedAt])
   @@map("telecom_towers")

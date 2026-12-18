@@ -14,8 +14,8 @@
 
 export const TECHNOLOGIES = ['2G', '3G', '4G', '5G'] as const;
 export type Technology = (typeof TECHNOLOGIES)[number];
-export const OPERATORS = ['MTN', 'SYRIATEL'] as const;
-export type Operator = (typeof OPERATORS)[number];
+/** Operators are rows of telecom_operators: an operator is its id. */
+export type Operator = string;
 /** 3 excellent, 2 good, 1 weak, 0 no coverage. */
 export type Level = 0 | 1 | 2 | 3;
 export const LEVEL_NAMES = ['none', 'weak', 'good', 'excellent'] as const;

@@ -3,10 +3,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canSeeTowers, inScope, roleKeys, type Actor } from '../access/access.js';
 import {
-  DEFAULT_COVERAGE_SETTINGS, LEVEL_NAMES, OPERATORS, TECHNOLOGIES, normaliseSettings, type CoverageSettings, type Operator,
+  DEFAULT_COVERAGE_SETTINGS, LEVEL_NAMES, TECHNOLOGIES, normaliseSettings, type CoverageSettings, type Operator,
 } from './coverage.math.js';
 import {
-  OPERATOR_CHOICES, SETTING_KEY, TECHNOLOGY_CHOICES, aggregate, buildCoverage, countBuildings, countDrops, coverageVersion, encodeRaster, levelAt,
+  ALL_OPERATORS, SETTING_KEY, operatorChoices, TECHNOLOGY_CHOICES, aggregate, buildCoverage, countBuildings, countDrops, coverageVersion, encodeRaster, levelAt,
   rasterKey, type CountTable, type CoverageState, type OperatorChoice, type TechnologyChoice,
 } from './coverage.engine.js';
 import type { CoverageSettingsDto } from './telecom.dto.js';
@@ -81,11 +81,15 @@ export class CoverageService implements OnApplicationBootstrap {
     return actor.allAreas ? () => true : (index: number) => inScope(actor, state.buildings.district[index]);
   }
 
-  /** The grid, the eight rasters (best server per operator × technology, Int8 dBm, base64) and the level thresholds. */
-  async coverage(actor: Actor, operators: Operator[] = [...OPERATORS]) {
+  /**
+   * The grid, the rasters (best server per operator id × technology, Int8 dBm, base64; only operators whose towers
+   * count, i.e. ACTIVE ones) and the level thresholds. `operators` limits the rasters sent.
+   */
+  async coverage(actor: Actor, operators?: Operator[]) {
     demandTowers(actor);
     const { state, computing } = await this.current();
-    return { ...this.meta(state, computing), rasters: this.encode(state.rasters, operators) };
+    const wanted = operators?.length ? state.operators.filter((id) => operators.includes(id)) : state.operators;
+    return { ...this.meta(state, computing), rasters: this.encode(state.rasters, wanted) };
   }
 
   private meta(state: CoverageState, computing: boolean) {
@@ -95,10 +99,12 @@ export class CoverageService implements OnApplicationBootstrap {
       grid: { west: grid.west, south: grid.south, east: grid.east, north: grid.north, columns: grid.columns, rows: grid.rows, cellM: grid.cellM, rowOrder: 'south-to-north', noSignal: -128 },
       thresholds: Object.fromEntries(TECHNOLOGIES.map((technology) => [technology, { metric: settings.technologies[technology].metric, model: settings.technologies[technology].model, ...settings.technologies[technology].thresholds }])),
       towers: { active: state.towers.filter((tower) => tower.status === 'ACTIVE').length, total: state.towers.length },
+      /** The operator ids with coverage (ACTIVE operators), in their sort order; "ALL" is the strongest of them. */
+      operators: state.operators,
     };
   }
 
-  private encode(rasters: CoverageState['rasters'], operators: Operator[]) {
+  private encode(rasters: CoverageState['rasters'], operators: readonly Operator[]) {
     return Object.fromEntries(operators.flatMap((operator) => TECHNOLOGIES.map((technology) => [rasterKey(operator, technology), encodeRaster(rasters.get(rasterKey(operator, technology))!)])));
   }
 
@@ -118,33 +124,35 @@ export class CoverageService implements OnApplicationBootstrap {
     return this.building(row.id, actor);
   }
 
-  /** One building's level per operator and technology (and the best of both). */
+  /** One building's level per operator and technology (and the strongest operator, "ALL"). */
   async building(id: string, actor: Actor) {
     demandTowers(actor);
     const { state } = await this.current();
     const index = state.buildings.index.get(id);
     if (index === undefined || !inScope(actor, state.buildings.district[index])) throw new NotFoundException('Building not found.');
     const cell = state.buildings.cell[index];
-    const levels = Object.fromEntries(OPERATOR_CHOICES.map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, LEVEL_NAMES[levelAt(state.rasters, state.settings, cell, operator, technology)]]))]));
+    const levels = Object.fromEntries(operatorChoices(state.operators).map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, LEVEL_NAMES[levelAt(state.rasters, state.settings, cell, operator, technology, state.operators)]]))]));
     // The signal itself per operator and technology (null where no tower reaches).
-    const signal = Object.fromEntries(OPERATORS.map((operator) => [operator, Object.fromEntries(TECHNOLOGIES.map((technology) => {
+    const signal = Object.fromEntries(state.operators.map((operator) => [operator, Object.fromEntries(TECHNOLOGIES.map((technology) => {
       const value = cell >= 0 ? state.rasters.get(rasterKey(operator, technology))![cell] : -128;
       return [technology, value > -128 ? value : null];
     }))]));
-    return { estimate: true, buildingId: id, levels, signal };
+    return { estimate: true, buildingId: id, operators: state.operators, levels, signal };
   }
 
   /**
    * Switch towers off (on top of the current statuses; nothing is saved) and see the coverage left: the rasters
    * without them, the buildings per level, and the buildings whose level drops, per operator and technology.
    */
-  async whatIf(towerIds: string[], actor: Actor, view: { operator: OperatorChoice; technology: TechnologyChoice } = { operator: 'BOTH', technology: 'BEST' }, limit = 3000) {
+  async whatIf(towerIds: string[], actor: Actor, view: { operator: OperatorChoice; technology: TechnologyChoice } = { operator: ALL_OPERATORS, technology: 'BEST' }, limit = 3000) {
     demandTowers(actor);
     const { state, computing } = await this.current();
+    // An operator without coverage (inactive, deleted or unknown) is read as all operators.
+    if (view.operator !== ALL_OPERATORS && !state.operators.includes(view.operator)) view = { ...view, operator: ALL_OPERATORS };
     const visible = new Set(state.towers.filter((tower) => inScope(actor, tower.district)).map((tower) => tower.id));
     const off = new Set(towerIds.filter((id) => visible.has(id)));
     const unknown = towerIds.filter((id) => !visible.has(id));
-    const after = aggregate(state.grid, state.towers, state.perTower, off);
+    const after = aggregate(state.grid, state.towers, state.perTower, state.operators, off);
     const include = this.includeFor(state, actor);
     const switchedOff = state.towers.filter((tower) => off.has(tower.id));
     // The buildings (in the actor's areas) whose level drops in the chosen view, for the map to highlight.
@@ -152,15 +160,15 @@ export class CoverageService implements OnApplicationBootstrap {
     const { cell } = state.buildings;
     if (off.size) for (let index = 0; index < cell.length && dropped.length < limit; index += 1) {
       if (cell[index] < 0 || !include(index)) continue;
-      const from = levelAt(state.rasters, state.settings, cell[index], view.operator, view.technology), to = levelAt(after, state.settings, cell[index], view.operator, view.technology);
+      const from = levelAt(state.rasters, state.settings, cell[index], view.operator, view.technology, state.operators), to = levelAt(after, state.settings, cell[index], view.operator, view.technology, state.operators);
       if (to < from) dropped.push({ index, from, to });
     }
     const external = dropped.length ? new Map((await this.prisma.building.findMany({ where: { id: { in: dropped.map((item) => state.buildings.id[item.index]) } }, select: { id: true, externalId: true } })).map((row) => [row.id, row.externalId])) : new Map<string, string | null>();
     return {
       ...this.meta(state, computing),
-      towersOff: switchedOff.map((tower) => ({ id: tower.id, name: tower.name, operator: tower.operator, wasActive: tower.status === 'ACTIVE' })),
+      towersOff: switchedOff.map((tower) => ({ id: tower.id, name: tower.name, operatorId: tower.operatorId, wasActive: tower.status === 'ACTIVE' })),
       unknownTowerIds: unknown,
-      rasters: this.encode(after, [...OPERATORS]),
+      rasters: this.encode(after, state.operators),
       before: actor.allAreas ? this.allCounts(state) : countBuildings(state, state.rasters, include),
       after: countBuildings(state, after, include),
       drops: countDrops(state, state.rasters, after, include),
@@ -198,7 +206,7 @@ export class CoverageService implements OnApplicationBootstrap {
     return result;
   }
 
-  /** Dashboard numbers for the telecom company and directors: buildings per level per operator × technology. */
+  /** Dashboard numbers for the telecom company and directors: buildings per level per operator id (and ALL) × technology. */
   async summary(actor: Actor) {
     if (!canSeeTowers(actor)) return null;
     const { state, computing } = await this.current();

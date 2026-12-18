@@ -20,7 +20,7 @@ type Option = { id: string; group: 'pages' | 'buildings' | 'actions'; label: str
 
 const PAGES: { id: NavId; label: MessageKey; icon: ViewerIconName }[] = [
   { id: 'buildings', label: 'admin.section.buildings', icon: 'building' }, { id: 'map', label: 'console.nav.map3d', icon: 'map' },
-  { id: 'roads', label: 'console.nav.roads', icon: 'road' }, { id: 'networks', label: 'console.nav.networks', icon: 'network' }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower' },
+  { id: 'roads', label: 'console.nav.roads', icon: 'road' }, { id: 'networks', label: 'console.nav.networks', icon: 'network' }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower' }, { id: 'operators', label: 'telecom.nav.operators', icon: 'shield' },
   { id: 'review', label: 'access.nav.review', icon: 'check' }, { id: 'submissions', label: 'access.nav.submissions', icon: 'edit' }, { id: 'reports', label: 'access.nav.reports', icon: 'download' },
   { id: 'audit', label: 'admin.section.audit', icon: 'history' }, { id: 'users', label: 'admin.section.users', icon: 'users' }, { id: 'roles', label: 'access.nav.roles', icon: 'lock' },
   { id: 'security', label: 'access.nav.security', icon: 'alert' }, { id: 'settings', label: 'access.nav.settings', icon: 'settings' },

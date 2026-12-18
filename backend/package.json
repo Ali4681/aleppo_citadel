@@ -39,6 +39,7 @@
     "db:outage-report": "tsx prisma/outage-report.ts",
     "db:seed-access": "tsx prisma/seed-access.ts",
     "db:seed-settings": "tsx prisma/seed-settings.ts",
+    "db:seed-operators": "tsx prisma/seed-operators.ts",
     "db:seed-towers": "tsx prisma/seed-towers.ts"
   },
   "dependencies": {

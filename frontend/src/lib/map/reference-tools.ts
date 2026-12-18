@@ -1722,9 +1722,10 @@ export async function mountReferenceTools(options: Options) {
           },
         })
       : null;
-  // Telecom towers and the coverage estimate: only for people who may see them (src/lib/access.ts), not in the field app.
+  // Telecom towers and the coverage estimate: only for people who may see them (src/lib/access.ts), in the console
+  // and in the field app's embedded map (the "Show tower labels" switch goes in the Layers panel of both).
   const towers =
-    session.access.canSeeTowers && !options.onSelect
+    session.access.canSeeTowers
       ? mountTowers({
           ui,
           group: legacy,
@@ -1744,6 +1745,7 @@ export async function mountReferenceTools(options: Options) {
               distance,
             ),
           footprints,
+          layersPanel: root.querySelector<HTMLElement>("[data-voxel-model-panel]"),
         })
       : null;
   // The Networks panel's X-ray switch and the analysis panel's stay in step; its type chips show or hide source marks too.

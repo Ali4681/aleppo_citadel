@@ -1,14 +1,20 @@
 /**
- * The 3D map's telecom layer (MTN and Syriatel), mounted only for people who may see towers (src/lib/access.ts
- * canSeeTowers: telecom company, directors, administrators):
+ * The 3D map's telecom layer, mounted only for people who may see towers (src/lib/access.ts canSeeTowers: telecom
+ * company, directors, administrators), in the console and in the field app's embedded map. Operators are the managed
+ * list (GET /telecom/operators): nothing here names one.
  *
- *  - towers as lattice masts with an operator-coloured top (tokens --telecom-*; never red, never violet), one antenna
- *    panel per sector, and a technology badge ("4G · 5G"); a selected tower shows its sector wedges on the ground;
- *    a tower that is down is all mast-gray, one in maintenance has a dashed mast, a planned one is faint;
- *  - the coverage ESTIMATE (GET /telecom/coverage, Int8 dBm rasters per operator and technology) as one textured quad:
- *    operator MTN / Syriatel / both (best server) and technology 2G–5G / best, levels from the thresholds the API
- *    sends; opacity slider and legend; the estimate disclaimer is always shown with it;
- *  - filters by operator (with counts), technology and status, applied to the models and the list;
+ *  - towers as lattice masts with a top in the operator's colour (tokens --operator-*; never red, never violet), one
+ *    antenna panel per sector; a selected tower shows its sector wedges on the ground; a tower that is down is all
+ *    mast-gray, one in maintenance has a dashed mast, a planned one is faint;
+ *  - labels: "Show tower labels" in the Layers panel (off by default, remembered in this browser) shows a chip over
+ *    every tower (technologies, status); with labels off, hovering a tower shows a small tooltip (name, operator,
+ *    technologies, status) and a click still opens its card;
+ *  - the coverage ESTIMATE (GET /telecom/coverage, Int8 dBm rasters per operator id and technology) as one textured
+ *    quad: each operator with coverage, or "Best of all" (the strongest operator per cell), and technology 2G–5G or
+ *    best, levels from the thresholds the API sends; opacity slider and legend; the estimate disclaimer is always
+ *    shown with it;
+ *  - filters by operator (one chip per active operator, with counts, plus All), technology and status, applied to the
+ *    models and the list; towers of an inactive operator stay visible under All, with a note;
  *  - what-if: pick towers to switch off (nothing is saved), Analyse → POST /telecom/coverage/what-if; the overlay shows
  *    the coverage left, the panel the buildings that drop a level, and the map outlines them; Reset restores;
  *  - editing (towers.edit): add (click on the map, then the form), move (drag the tower, click a new place, or type
@@ -18,7 +24,7 @@
  * Nothing here runs per frame except placing the badges when the view changes; the overlay is one quad.
  */
 import * as THREE from 'three';
-import {attr,el,label,text} from '@/i18n/dom';
+import {attr,el,label} from '@/i18n/dom';
 import {t,type MessageKey} from '@/i18n/translate';
 import {formatNumber,parseLocalizedNumber,toLatinDigits} from '@/i18n/format';
 import {getLanguage,subscribeLanguage} from '@/i18n/state';
@@ -26,8 +32,8 @@ import {onThemeChange} from './networks';
 import {viewerIconMarkup} from './viewer-icons';
 import type {mapSession} from './map-session';
 import {
-  LEVEL_BY_VALUE,LEVELS,OPERATORS,RADIO_DEFAULTS,SAMPLE_NOTE,STATUSES,TECHNOLOGIES,decodeCoverage,decodeRaster,levelAt,technologyLabel,towerName,
-  type CoverageResponse,type DecodedCoverage,type LevelName,type Operator,type OperatorChoice,type Technology,type TechnologyChoice,
+  ALL_OPERATORS,LEVEL_BY_VALUE,LEVELS,RADIO_DEFAULTS,SAMPLE_NOTE,STATUSES,TECHNOLOGIES,decodeCoverage,decodeRaster,levelAt,operatorColorToken,operatorName,pickable,technologyLabel,towerName,
+  type CoverageResponse,type DecodedCoverage,type LevelName,type Operator,type OperatorChoice,type OperatorList,type Technology,type TechnologyChoice,
   type Tower,type TowerList,type TowerStatus,type WhatIfResponse,
 } from '../telecom';
 
@@ -41,18 +47,25 @@ type Options={
   requestDraw:()=>void;
   focus:(x:number,height:number,y:number,distance:number)=>void;
   footprints:(buildings:{id:string;externalId:string|null}[])=>{tint:THREE.BufferGeometry|null;rim:THREE.BufferGeometry|null};
+  /** The Layers panel, where the "Show tower labels" switch goes. */
+  layersPanel?:HTMLElement|null;
 };
 type Draft={
-  id:string|null;name:string;nameAr:string;operator:Operator;status:TowerStatus;height:string;ground:string;longitude:string;latitude:string;notes:string;
+  id:string|null;name:string;nameAr:string;operatorId:string;status:TowerStatus;height:string;ground:string;longitude:string;latitude:string;notes:string;
   technologies:Record<Technology,{on:boolean;eirp:string;band:string}>;sectors:{azimuth:string;beamwidth:string}[];
 };
 
 const LEVEL_LABEL:Record<LevelName,MessageKey>={excellent:'telecom.level.excellent',good:'telecom.level.good',weak:'telecom.level.weak',none:'telecom.level.none'};
-const OPERATOR_LABEL:Record<OperatorChoice,MessageKey>={MTN:'telecom.operator.MTN',SYRIATEL:'telecom.operator.SYRIATEL',BOTH:'telecom.operator.both'};
 const WEDGE_RADIUS=320,OVERLAY_HEIGHT=.6,BADGE_RANGE=4000;
+/** "Show tower labels" is remembered in this browser (off by default). */
+const LABELS_KEY='aleppo.map.towerLabels';
+const readLabels=()=>{try{return window.localStorage.getItem(LABELS_KEY)==='1';}catch{return false;}};
+const writeLabels=(on:boolean)=>{try{window.localStorage.setItem(LABELS_KEY,on?'1':'0');}catch{/* storage blocked: the choice lasts this visit */}};
 const token=(name:string,fallback:string)=>(typeof document==='undefined'?'':getComputedStyle(document.documentElement).getPropertyValue(name).trim())||fallback;
+/** An operator colour (a token name such as "blue") as a CSS colour. */
+const operatorColor=(color:string)=>token(operatorColorToken(color),'#5b6575');
 const colors=()=>({
-  MTN:token('--telecom-mtn','#2563eb'),SYRIATEL:token('--telecom-syriatel','#d9700f'),mast:token('--telecom-mast','#8a8f98'),drop:token('--coverage-drop','#b45309'),
+  mast:token('--telecom-mast','#8a8f98'),drop:token('--coverage-drop','#b45309'),
   excellent:token('--coverage-excellent','#1f6f3d'),good:token('--coverage-good','#6fbf5e'),weak:token('--coverage-weak','#e0a526'),none:token('--coverage-none','#8b9099'),
 });
 const n=(value:number,digits=0)=>formatNumber(value,{maximumFractionDigits:digits});
@@ -93,21 +106,25 @@ export function mountTowers(options:Options){
     ?material('mast:dashed',()=>new THREE.LineDashedMaterial({color:palette.mast,dashSize:.04,gapSize:.035}))
     :material(`mast:${status}`,()=>new THREE.LineBasicMaterial({color:palette.mast,transparent:status!=='ACTIVE',opacity:status==='PLANNED'?.35:status==='DOWN'?.6:1}));
   /** The top: the operator's colour while the tower can serve; mast-gray when it is down (never red). */
-  const topMaterial=(tower:Tower)=>{const gray=tower.status==='DOWN';return material(`top:${gray?'mast':tower.operator}:${tower.status==='PLANNED'?'faint':'solid'}`,()=>new THREE.MeshStandardMaterial({color:gray?palette.mast:palette[tower.operator],roughness:.55,transparent:tower.status==='PLANNED',opacity:tower.status==='PLANNED'?.4:1}));};
-  const repaintMaterials=()=>{for(const [key,value] of materials){const [kind,which]=key.split(':');const color=kind==='mast'?palette.mast:kind==='top'?(which==='mast'?palette.mast:palette[which as Operator]):kind==='wedge'?palette[which as Operator]:kind==='drop'?palette.drop:null;if(color)(value as THREE.MeshBasicMaterial).color.set(color);}};
+  const topMaterial=(tower:Tower)=>{const gray=tower.status==='DOWN',color=colorOf(tower);return material(`top:${gray?'mast':color}:${tower.status==='PLANNED'?'faint':'solid'}`,()=>new THREE.MeshStandardMaterial({color:gray?palette.mast:operatorColor(color),roughness:.55,transparent:tower.status==='PLANNED',opacity:tower.status==='PLANNED'?.4:1}));};
+  const repaintMaterials=()=>{for(const [key,value] of materials){const [kind,which]=key.split(':');const color=kind==='mast'?palette.mast:kind==='top'?(which==='mast'?palette.mast:operatorColor(which)):kind==='wedge'?operatorColor(which):kind==='drop'?palette.drop:null;if(color)(value as THREE.MeshBasicMaterial).color.set(color);}};
 
   /* ---------- state ---------- */
-  let towers:Tower[]=[];
-  let operatorFilter:OperatorChoice='BOTH';
+  let towers:Tower[]=[],operators:Operator[]=[];
+  const operatorOf=(id:string)=>operators.find(operator=>operator.id===id)??null;
+  /** A tower's colour name: its operator's, slate while the list loads or for an unknown operator. */
+  const colorOf=(tower:Pick<Tower,'operatorId'>)=>operatorOf(tower.operatorId)?.color??'slate';
+  const inactiveOperator=(tower:Pick<Tower,'operatorId'>)=>{const operator=operatorOf(tower.operatorId);return Boolean(operator&&(operator.status!=='ACTIVE'||operator.deletedAt));};
+  let operatorFilter:OperatorChoice=ALL_OPERATORS,showLabels=readLabels();
   const technologyFilter=new Set<Technology>(TECHNOLOGIES),statusFilter=new Set<TowerStatus>(STATUSES);
   let showDeleted=false,showTowers=true,showCoverage=false,opacity=.55;
-  let view:{operator:OperatorChoice;technology:TechnologyChoice}={operator:'BOTH',technology:'4G'};
+  let view:{operator:OperatorChoice;technology:TechnologyChoice}={operator:ALL_OPERATORS,technology:'4G'};
   let coverage:DecodedCoverage|null=null,coverageMeta:Pick<CoverageResponse,'computing'|'computedAt'>|null=null,coverageError=false;
   let whatIf=false,whatIfResult:WhatIfResponse|null=null,whatIfRasters:DecodedCoverage|null=null,whatIfBusy=false;
   const off=new Set<string>();
   let selectedId:string|null=null,draft:Draft|null=null,placing=false,moving=false,confirmDelete=false,message:{key:MessageKey;params?:Record<string,string|number>;error?:boolean}|null=null;
   const abort=new AbortController();
-  const visible=(tower:Tower)=>(showDeleted||!tower.deletedAt)&&(operatorFilter==='BOTH'||tower.operator===operatorFilter)&&statusFilter.has(tower.status)&&tower.technologies.some(entry=>technologyFilter.has(entry.technology));
+  const visible=(tower:Tower)=>(showDeleted||!tower.deletedAt)&&(operatorFilter===ALL_OPERATORS||tower.operatorId===operatorFilter)&&statusFilter.has(tower.status)&&tower.technologies.some(entry=>technologyFilter.has(entry.technology));
   const selected=()=>towers.find(tower=>tower.id===selectedId)??null;
 
   /* ---------- API ---------- */
@@ -116,7 +133,13 @@ export function mountTowers(options:Options){
     if(!response.ok){let detail='';try{const body=await response.json() as {message?:string|string[]};detail=Array.isArray(body.message)?body.message.join(' '):body.message??'';}catch{/* no body */}throw new Error(detail||`HTTP ${response.status}`);}
     return response.status===204?undefined as T:await response.json() as T;
   };
-  const loadTowers=async()=>{const list=await call<TowerList>(`/telecom/towers${canDelete?'?includeDeleted=true':''}`);towers=list.data;drawTowers();renderPanel();};
+  const loadTowers=async()=>{
+    const [list,operatorList]=await Promise.all([call<TowerList>(`/telecom/towers${canDelete?'?includeDeleted=true':''}`),call<OperatorList>('/telecom/operators')]);
+    towers=list.data;operators=operatorList.data;
+    // A filter or view on an operator that is no longer pickable falls back to all operators.
+    if(operatorFilter!==ALL_OPERATORS&&!pickable(operators).some(operator=>operator.id===operatorFilter))operatorFilter=ALL_OPERATORS;
+    drawTowers();renderPanel();
+  };
   /** Loads the coverage; after a change, waits (in the background) for the API to finish the new result. */
   const loadCoverage=async(waitForNew=false)=>{
     const previous=coverageMeta?.computedAt;
@@ -128,6 +151,7 @@ export function mountTowers(options:Options){
         coverageError=false;
         if(waitForNew&&(response.computing||response.computedAt===previous))continue;
         coverage=decodeCoverage(response);coverageMeta={computing:response.computing,computedAt:response.computedAt};
+        if(view.operator!==ALL_OPERATORS&&!coverage.operators.includes(view.operator))view={...view,operator:ALL_OPERATORS};
         if(whatIfResult)void runWhatIf();else paintOverlay();
         renderPanel();return;
       }catch{if(abort.signal.aborted)return;coverageError=true;renderPanel();return;}
@@ -136,6 +160,33 @@ export function mountTowers(options:Options){
 
   /* ---------- tower models ---------- */
   const badges=el('div',undefined,undefined,'tower-badges');badges.setAttribute('aria-hidden','true');ui.append(badges);
+  /** With labels off: a tooltip for the tower under the mouse (name, operator, technologies, status). */
+  const tooltip=el('div',undefined,undefined,'tower-tooltip');tooltip.setAttribute('role','tooltip');tooltip.id='tower-tooltip';tooltip.hidden=true;ui.append(tooltip);
+  let tooltipFor:string|null=null;
+  function hideTooltip(){tooltip.hidden=true;tooltipFor=null;}
+  function showTooltip(tower:Tower,clientX:number,clientY:number){
+    if(tooltipFor!==tower.id){
+      tooltipFor=tower.id;tooltip.replaceChildren();
+      tooltip.style.setProperty('--tower-operator',`var(${operatorColorToken(colorOf(tower))})`);
+      const title=el('strong',undefined,undefined,'tower-tooltip-name');title.textContent=toLatinDigits(towerName(tower,getLanguage()));
+      const operatorLine=el('span',undefined,undefined,'tower-tooltip-operator');const dot=el('i',undefined,undefined,'tower-dot');dot.setAttribute('aria-hidden','true');operatorLine.append(dot,operatorText(tower.operatorId));
+      if(inactiveOperator(tower))operatorLine.append(' · ',el('span','telecom.towers.operatorInactive'));
+      const tech=document.createElement('bdi');tech.dir='ltr';tech.className='tower-tooltip-tech';tech.textContent=technologyLabel(tower);
+      const status=el('span',tower.deletedAt?'telecom.status.deleted':`telecom.status.${tower.status}` as MessageKey,undefined,'tower-tooltip-status');
+      tooltip.append(title,operatorLine,tech,status);
+    }
+    tooltip.hidden=false;
+    // Physical placement next to the pointer, kept inside the window.
+    const width=tooltip.offsetWidth,height=tooltip.offsetHeight,x=Math.min(clientX+14,window.innerWidth-width-8),y=clientY+height+20>window.innerHeight?clientY-height-12:clientY+16;
+    tooltip.style.transform=`translate(${Math.max(8,x)}px,${Math.max(8,y)}px)`;
+  }
+  /** Turns the labels on or off (the switch in the Layers panel and the one in this panel), remembered in this browser. */
+  const labelSwitches=new Set<HTMLInputElement>();
+  function setLabels(on:boolean){
+    showLabels=on;writeLabels(on);hideTooltip();
+    for(const input of labelSwitches)input.checked=on;
+    badges.hidden=!showTowers||!showLabels;placeBadges();renderPanel();requestDraw();
+  }
   const badgeOf=new Map<string,HTMLElement>();
   function drawTowers(){
     for(const child of [...towerGroup.children])towerGroup.remove(child);
@@ -154,7 +205,7 @@ export function mountTowers(options:Options){
       }else{const whip=new THREE.Mesh(omniGeometry,topMaterial(tower));whip.position.y=height+2.6;group.add(whip);}
       if(whatIf&&off.has(tower.id))group.traverse(object=>{if(object instanceof THREE.Mesh&&object.material!==pickMaterial)object.material=material('off',()=>new THREE.MeshStandardMaterial({color:palette.mast,transparent:true,opacity:.45}));});
       towerGroup.add(group);
-      const badge=el('span',undefined,undefined,'tower-badge');badge.dataset.operator=tower.operator;badge.dataset.status=tower.status;
+      const badge=el('span',undefined,undefined,'tower-badge');badge.dataset.status=tower.status;badge.style.setProperty('--tower-operator',`var(${operatorColorToken(colorOf(tower))})`);
       if(tower.id===selectedId)badge.dataset.selected='';
       if(off.has(tower.id)&&whatIf)badge.dataset.off='';
       const dot=el('i',undefined,undefined,'tower-dot');dot.setAttribute('aria-hidden','true');
@@ -163,14 +214,14 @@ export function mountTowers(options:Options){
       if(tower.status!=='ACTIVE')badge.append(el('small',`telecom.status.${tower.status}` as MessageKey));
       badges.append(badge);badgeOf.set(tower.id,badge);
     }
-    towerGroup.visible=showTowers;badges.hidden=!showTowers;
+    towerGroup.visible=showTowers;badges.hidden=!showTowers||!showLabels;hideTooltip();
     drawWedges();placeBadges();requestDraw();
   }
   function drawWedges(){
     for(const child of [...wedgeGroup.children]){wedgeGroup.remove(child);(child as THREE.Mesh).geometry.dispose();}
     const tower=selected();if(!tower||!showTowers||!visible(tower))return;
     const [x,y]=options.project(tower.longitude,tower.latitude),ground=options.groundAt(x,y);
-    const wedgeMaterial=material(`wedge:${tower.operator}`,()=>new THREE.MeshBasicMaterial({color:palette[tower.operator],transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide}));
+    const color=colorOf(tower),wedgeMaterial=material(`wedge:${color}`,()=>new THREE.MeshBasicMaterial({color:operatorColor(color),transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide}));
     const sectors=tower.sectors.length?tower.sectors:[{azimuthDeg:0,beamwidthDeg:360}];
     for(const sector of sectors){
       const width=Math.min(360,sector.beamwidthDeg),start=THREE.MathUtils.degToRad(90-sector.azimuthDeg-width/2);
@@ -181,7 +232,7 @@ export function mountTowers(options:Options){
   /** Places the HTML badges over the tower tops (called by the map when the view changes). */
   const scratch=new THREE.Vector3();
   function placeBadges(){
-    if(!showTowers||!badgeOf.size)return;
+    if(!showTowers||!showLabels||!badgeOf.size)return;
     const rect=options.canvas.getBoundingClientRect(),camera=options.camera;
     for(const group of towerGroup.children){
       const badge=badgeOf.get(group.userData.towerId as string);if(!badge)continue;
@@ -226,7 +277,7 @@ export function mountTowers(options:Options){
     try{
       const result=await call<WhatIfResponse>('/telecom/coverage/what-if',{method:'POST',body:{towerIds:[...off],operator:view.operator,technology:view.technology}});
       whatIfResult=result;
-      whatIfRasters={grid:result.grid,thresholds:result.thresholds,rasters:new Map(Object.entries(result.rasters).map(([key,value])=>[key,decodeRaster(value)]))};
+      whatIfRasters={grid:result.grid,thresholds:result.thresholds,operators:result.operators??[],rasters:new Map(Object.entries(result.rasters).map(([key,value])=>[key,decodeRaster(value)]))};
       clearDrops();
       const {tint,rim}=options.footprints(result.droppedBuildings);
       const dropMaterial=material('drop:mesh',()=>new THREE.MeshBasicMaterial({color:palette.drop,transparent:true,opacity:.7,depthWrite:false}));
@@ -239,7 +290,7 @@ export function mountTowers(options:Options){
 
   /* ---------- editing ---------- */
   const draftOf=(tower:Tower|null,at?:[number,number]):Draft=>({
-    id:tower?.id??null,name:tower?.name??'',nameAr:tower?.nameAr??'',operator:tower?.operator??(operatorFilter==='BOTH'?'MTN':operatorFilter),status:tower?.status??'ACTIVE',
+    id:tower?.id??null,name:tower?.name??'',nameAr:tower?.nameAr??'',operatorId:tower?.operatorId??(operatorFilter!==ALL_OPERATORS?operatorFilter:pickable(operators)[0]?.id??''),status:tower?.status??'ACTIVE',
     height:String(tower?.antennaHeightM??30),ground:tower?.groundElevationM==null?'':String(tower.groundElevationM),
     longitude:String(tower?.longitude??at?.[0]??''),latitude:String(tower?.latitude??at?.[1]??''),notes:tower?.notes===SAMPLE_NOTE?'':tower?.notes??'',
     technologies:Object.fromEntries(TECHNOLOGIES.map(technology=>{const entry=tower?.technologies.find(item=>item.technology===technology);return [technology,{on:tower?Boolean(entry):technology==='4G'||technology==='2G',eirp:String(entry?.eirpDbm??RADIO_DEFAULTS[technology].eirpDbm),band:String(entry?.bandMhz??RADIO_DEFAULTS[technology].bandMhz)}];})) as Draft['technologies'],
@@ -250,6 +301,7 @@ export function mountTowers(options:Options){
   const draftProblems=(value:Draft)=>{
     const fields=new Set<string>();
     if(!value.name.trim())fields.add('name');
+    if(!value.operatorId)fields.add('operator');
     for(const [key,limit] of [['height',LIMITS.height],['longitude',LIMITS.longitude],['latitude',LIMITS.latitude]] as const)if(bad(value[key],limit))fields.add(key);
     if(bad(value.ground,LIMITS.ground,true))fields.add('ground');
     for(const technology of TECHNOLOGIES){const entry=value.technologies[technology];if(!entry.on)continue;if(bad(entry.eirp,LIMITS.eirp))fields.add(`eirp-${technology}`);if(bad(entry.band,LIMITS.band))fields.add(`band-${technology}`);}
@@ -262,7 +314,7 @@ export function mountTowers(options:Options){
     const problems=draftProblems(draft);
     if(problems.fields.size||problems.noTechnology){message={key:problems.noTechnology?'telecom.map.needTechnology':'telecom.map.invalid',error:true};renderPanel();return;}
     const body={
-      name:draft.name.trim(),nameAr:draft.nameAr.trim()||undefined,operator:draft.operator,status:draft.status,
+      name:draft.name.trim(),nameAr:draft.nameAr.trim()||undefined,operatorId:draft.operatorId,status:draft.status,
       longitude:number(draft.longitude),latitude:number(draft.latitude),antennaHeightM:number(draft.height),groundElevationM:draft.ground.trim()?number(draft.ground):null,
       technologies:TECHNOLOGIES.filter(technology=>draft!.technologies[technology].on).map(technology=>({technology,eirpDbm:number(draft!.technologies[technology].eirp),bandMhz:number(draft!.technologies[technology].band)})),
       sectors:draft.sectors.map(sector=>({azimuthDeg:number(sector.azimuth),beamwidthDeg:number(sector.beamwidth)})),notes:draft.notes.trim()||null,
@@ -302,15 +354,18 @@ export function mountTowers(options:Options){
   };
   const techText=(technology:Technology)=>{const value=document.createElement('bdi');value.dir='ltr';value.textContent=technology;return value;};
   const heading=(key:MessageKey)=>el('strong',key,undefined,'analysis-label');
-  const customSelect=<T extends string>(id:string,key:MessageKey,current:T,choices:T[],labelOf:(choice:T)=>MessageKey,onChange:(next:T)=>void)=>{
+  /** The operator's name in the current language (its code as a fallback), isolated for mixed-direction text. */
+  const operatorText=(id:string)=>{const operator=operatorOf(id);const value=document.createElement('bdi');value.textContent=operator?toLatinDigits(operatorName(operator,getLanguage())||operator.code):'';return value;};
+  const choiceText=(choice:OperatorChoice)=>choice===ALL_OPERATORS?el('span','telecom.operator.all'):operatorText(choice);
+  const customSelect=<T extends string>(id:string,key:MessageKey,current:T,choices:T[],render:(choice:T)=>HTMLElement,onChange:(next:T)=>void)=>{
     const wrap=el('label',undefined,undefined,'telecom-field');
     wrap.append(el('span',key));
     const control=document.createElement('details');control.className='telecom-select';control.id=`telecom-${id}`;
-    const summary=document.createElement('summary');summary.append(el('span',labelOf(current)));control.append(summary);
+    const summary=document.createElement('summary');summary.append(render(current));control.append(summary);
     const menu=document.createElement('div');menu.className='telecom-select-menu';
     for(const choice of choices){
       const option=document.createElement('button');option.type='button';option.className='telecom-select-option';option.setAttribute('aria-pressed',String(choice===current));
-      option.append(el('span',labelOf(choice)));option.onclick=()=>{onChange(choice);summary.replaceChildren(el('span',labelOf(choice)));for(const sibling of menu.querySelectorAll<HTMLButtonElement>('.telecom-select-option'))sibling.setAttribute('aria-pressed',String(sibling===option));control.open=false;};
+      option.append(render(choice));option.onclick=()=>{onChange(choice);summary.replaceChildren(render(choice));for(const sibling of menu.querySelectorAll<HTMLButtonElement>('.telecom-select-option'))sibling.setAttribute('aria-pressed',String(sibling===option));control.open=false;};
       menu.append(option);
     }
     control.append(menu);wrap.append(control);return wrap;
@@ -325,19 +380,22 @@ export function mountTowers(options:Options){
 
     // Layers.
     body.append(toggleRow('telecom.map.showTowers',showTowers,value=>{showTowers=value;drawTowers();renderPanel();}));
+    const labelsRow=toggleRow('telecom.map.showLabels',showLabels,value=>setLabels(value));
+    for(const input of labelSwitches)if(!input.isConnected)labelSwitches.delete(input);
+    const labelsInput=labelsRow.querySelector('input');if(labelsInput)labelSwitches.add(labelsInput);
+    body.append(labelsRow);
     body.append(toggleRow('telecom.map.showCoverage',showCoverage,value=>{showCoverage=value;if(value&&!coverage)void loadCoverage();paintOverlay();renderPanel();}));
 
     // Filters (towers): operator with counts, technology, status.
     const counted=towers.filter(tower=>(showDeleted||!tower.deletedAt)&&statusFilter.has(tower.status)&&tower.technologies.some(entry=>technologyFilter.has(entry.technology)));
-    const count=(operator:Operator)=>counted.filter(tower=>tower.operator===operator).length;
+    const count=(choice:OperatorChoice)=>choice===ALL_OPERATORS?counted.length:counted.filter(tower=>tower.operatorId===choice).length;
     body.append(heading('telecom.filter.operator'));
-    const operators=chipGroup('telecom.filter.operator','radiogroup');
-    for(const choice of ['BOTH',...OPERATORS] as OperatorChoice[]){
-      const amount=choice==='BOTH'?count('MTN')+count('SYRIATEL'):count(choice);
-      const value=el('bdi',undefined,undefined,'network-count');value.textContent=n(amount);
-      chip(operators,[el('span',OPERATOR_LABEL[choice]),value],operatorFilter===choice,()=>{operatorFilter=choice;drawTowers();renderPanel();},true,choice==='BOTH'?undefined:palette[choice]);
+    const operatorChips=chipGroup('telecom.filter.operator','radiogroup');
+    for(const choice of [ALL_OPERATORS,...pickable(operators).map(operator=>operator.id)]){
+      const value=el('bdi',undefined,undefined,'network-count');value.textContent=n(count(choice));
+      chip(operatorChips,[choiceText(choice),value],operatorFilter===choice,()=>{operatorFilter=choice;drawTowers();renderPanel();},true,choice===ALL_OPERATORS?undefined:operatorColor(operatorOf(choice)?.color??'slate'));
     }
-    body.append(operators);
+    body.append(operatorChips);
     body.append(heading('telecom.filter.technology'));
     const technologies=chipGroup('telecom.filter.technology','group','technology');
     for(const technology of TECHNOLOGIES)chip(technologies,[techText(technology)],technologyFilter.has(technology),()=>{if(technologyFilter.has(technology)&&technologyFilter.size>1)technologyFilter.delete(technology);else technologyFilter.add(technology);drawTowers();renderPanel();},false);
@@ -357,7 +415,7 @@ export function mountTowers(options:Options){
       else if(!coverage)box.append(el('p','telecom.map.loading',undefined,'analysis-status'));
       else if(coverageMeta?.computing)box.append(el('p','telecom.coverage.computing',undefined,'analysis-status'));
       const operatorView=chipGroup('telecom.filter.operator','radiogroup');
-      for(const choice of [...OPERATORS,'BOTH'] as OperatorChoice[])chip(operatorView,[el('span',OPERATOR_LABEL[choice])],view.operator===choice,()=>{view={...view,operator:choice};if(whatIfResult)void runWhatIf();paintOverlay();renderPanel();},true,choice==='BOTH'?undefined:palette[choice]);
+      for(const choice of [...(coverage?.operators??[]),ALL_OPERATORS])chip(operatorView,[choice===ALL_OPERATORS?el('span','telecom.operator.bestOfAll'):operatorText(choice)],view.operator===choice,()=>{view={...view,operator:choice};if(whatIfResult)void runWhatIf();paintOverlay();renderPanel();},true,choice===ALL_OPERATORS?undefined:operatorColor(operatorOf(choice)?.color??'slate'));
       const technologyView=chipGroup('telecom.filter.technology','radiogroup');
       for(const choice of [...TECHNOLOGIES,'BEST'] as TechnologyChoice[])chip(technologyView,[choice==='BEST'?el('span','telecom.technology.best'):techText(choice)],view.technology===choice,()=>{view={...view,technology:choice};if(whatIfResult)void runWhatIf();paintOverlay();renderPanel();});
       box.append(heading('telecom.filter.operator'),operatorView,heading('telecom.filter.technology'),technologyView);
@@ -384,8 +442,9 @@ export function mountTowers(options:Options){
       const reset=el('button','telecom.map.reset');reset.type='button';reset.disabled=!off.size&&!whatIfResult;reset.onclick=()=>resetWhatIf();
       whatIfBox.append(analyse,reset);
       if(whatIfResult){
-        const drop=whatIfResult.drops[view.operator][view.technology];
-        whatIfBox.append(drop.dropped?el('p','telecom.map.dropsLine',{operator:{$t:OPERATOR_LABEL[view.operator]},technology:view.technology==='BEST'?{$t:'telecom.technology.best'}:view.technology,dropped:n(drop.dropped),lost:n(drop.lostCoverage)},'analysis-picked'):el('p','telecom.map.noDrops'));
+        const drop=whatIfResult.drops[whatIfResult.view.operator]?.[whatIfResult.view.technology]??{dropped:0,lostCoverage:0};
+        const viewName=whatIfResult.view.operator===ALL_OPERATORS?{$t:'telecom.operator.bestOfAll' as MessageKey}:toLatinDigits(operatorName(operatorOf(whatIfResult.view.operator),getLanguage()));
+        whatIfBox.append(drop.dropped?el('p','telecom.map.dropsLine',{operator:viewName,technology:view.technology==='BEST'?{$t:'telecom.technology.best'}:view.technology,dropped:n(drop.dropped),lost:n(drop.lostCoverage)},'analysis-picked'):el('p','telecom.map.noDrops'));
         if(drop.dropped){const key=el('p',undefined,undefined,'telecom-drop-key');const dot=el('i',undefined,undefined,'network-swatch');dot.style.background=palette.drop;dot.setAttribute('aria-hidden','true');key.append(dot,el('span','telecom.map.drops',{count:n(whatIfResult.droppedBuildings.length)}));whatIfBox.append(key);}
       }
     }
@@ -408,10 +467,11 @@ export function mountTowers(options:Options){
     for(const tower of towers.filter(visible)){
       const item=document.createElement('li');const button=el('button',undefined,undefined,'telecom-row');button.type='button';button.id=`telecom-row-${tower.id}`;
       if(whatIf)button.setAttribute('aria-pressed',String(off.has(tower.id)));else button.setAttribute('aria-current',String(tower.id===selectedId));
-      const dot=el('i',undefined,undefined,'network-swatch');dot.style.background=palette[tower.operator];dot.setAttribute('aria-hidden','true');
+      const dot=el('i',undefined,undefined,'network-swatch');dot.style.background=operatorColor(colorOf(tower));dot.setAttribute('aria-hidden','true');
       const nameText=el('span',undefined,undefined,'telecom-row-name');nameText.textContent=toLatinDigits(towerName(tower,getLanguage()));
       const tech=document.createElement('bdi');tech.dir='ltr';tech.className='telecom-row-tech';tech.textContent=technologyLabel(tower);
       const status=el('small',tower.deletedAt?'telecom.status.deleted':`telecom.status.${tower.status}` as MessageKey,undefined,'telecom-row-status');
+      if(inactiveOperator(tower))status.append(' · ',el('span','telecom.towers.operatorInactive'));
       button.append(dot,nameText,tech,status);
       button.onclick=()=>{if(whatIf){toggleOff(tower.id);return;}selectTower(tower.id,true);};
       item.append(button);list.append(item);
@@ -422,14 +482,16 @@ export function mountTowers(options:Options){
   }
 
   function renderCard(tower:Tower){
-    const card=el('section',undefined,undefined,'telecom-card');card.dataset.operator=tower.operator;
+    const card=el('section',undefined,undefined,'telecom-card');card.style.setProperty('--tower-operator',`var(${operatorColorToken(colorOf(tower))})`);
     const title=el('h3',undefined,undefined,'telecom-title');title.textContent=toLatinDigits(towerName(tower,getLanguage()));
     const close=el('button',undefined,undefined,'telecom-close');close.type='button';close.innerHTML=viewerIconMarkup('close');label(close,'telecom.map.close');close.onclick=()=>{selectedId=null;moving=false;confirmDelete=false;drawTowers();renderPanel();};
     const head=el('div',undefined,undefined,'telecom-card-head');head.append(title,close);card.append(head);
     const rows=el('dl',undefined,undefined,'telecom-facts');
     const row=(key:MessageKey,value:HTMLElement|string)=>{const line=document.createElement('div');const term=el('dt',key);const detail=document.createElement('dd');detail.append(value);line.append(term,detail);rows.append(line);};
     const ltr=(value:string)=>{const element=document.createElement('bdi');element.dir='ltr';element.textContent=value;return element;};
-    row('telecom.field.operator',el('span',OPERATOR_LABEL[tower.operator]));
+    const operatorLine=el('span');operatorLine.append(operatorText(tower.operatorId));
+    if(inactiveOperator(tower))operatorLine.append(' · ',el('span','telecom.towers.operatorInactive'));
+    row('telecom.field.operator',operatorLine);
     row('telecom.field.status',el('span',tower.deletedAt?'telecom.status.deleted':`telecom.status.${tower.status}` as MessageKey));
     for(const entry of TECHNOLOGIES.map(technology=>tower.technologies.find(item=>item.technology===technology)).filter((item):item is Tower['technologies'][number]=>Boolean(item)))
       row('telecom.field.technologies',ltr(`${entry.technology} · ${n(entry.eirpDbm,1)} ${t('telecom.unit.dbm')} · ${n(entry.bandMhz)} ${t('telecom.unit.mhz')}`)); // i18n-ignore
@@ -444,7 +506,7 @@ export function mountTowers(options:Options){
       const actions=el('div',undefined,undefined,'telecom-actions');
       const edit=el('button','telecom.map.edit');edit.type='button';edit.onclick=()=>{draft=draftOf(tower);moving=false;renderPanel();};
       const move=el('button',moving?'telecom.map.cancel':'telecom.map.move');move.type='button';move.onclick=()=>{moving=!moving;options.canvas.style.cursor=moving?'move':'';renderPanel();};
-      const statusLabel=customSelect('status','telecom.field.status',tower.status,[...STATUSES],status=>`telecom.status.${status}` as MessageKey,next=>void patchTower(tower,{status:next},'telecom.towers.statusChanged'));
+      const statusLabel=customSelect('status','telecom.field.status',tower.status,[...STATUSES],status=>el('span',`telecom.status.${status}` as MessageKey),next=>void patchTower(tower,{status:next},'telecom.towers.statusChanged'));
       actions.append(edit,move);
       if(canDelete){const remove=el('button',confirmDelete?'telecom.map.confirmDelete':'telecom.map.delete',undefined,confirmDelete?'telecom-danger':undefined);remove.type='button';remove.onclick=()=>{if(!confirmDelete){confirmDelete=true;renderPanel();return;}void removeOrRestore(tower);};actions.append(remove);
         if(confirmDelete){const cancel=el('button','telecom.map.cancel');cancel.type='button';cancel.onclick=()=>{confirmDelete=false;renderPanel();};actions.append(cancel);}}
@@ -464,14 +526,16 @@ export function mountTowers(options:Options){
       const caption=el('span',key);if(options.unit){const unit=el('small',options.unit);caption.append(' ',unit);}
       wrap.append(caption,input);return wrap;
     };
-    const select=<T extends string>(id:string,key:MessageKey,current:T,choices:T[],labelOf:(choice:T)=>MessageKey,onChange:(next:T)=>void)=>customSelect(id,key,current,choices,labelOf,onChange);
+    // The operator picker: active operators, plus the tower's own operator when it is inactive (so editing keeps it).
+    const operatorChoices=[...new Set([...pickable(operators).map(operator=>operator.id),...(value.operatorId&&operatorOf(value.operatorId)?[value.operatorId]:[])])];
     form.append(el('h3',value.id?'telecom.map.edit':'telecom.map.add',undefined,'telecom-title'));
     const grid=el('div',undefined,undefined,'telecom-grid');
     grid.append(
       field('name','telecom.field.nameEn',value.name,next=>{value.name=next;},{dir:'auto',wide:true}),
       field('nameAr','telecom.field.nameAr',value.nameAr,next=>{value.nameAr=next;},{dir:'auto',wide:true}),
-      select('operator','telecom.field.operator',value.operator,[...OPERATORS],choice=>OPERATOR_LABEL[choice],next=>{value.operator=next;}),
-      select('status','telecom.field.status',value.status,[...STATUSES],choice=>`telecom.status.${choice}` as MessageKey,next=>{value.status=next;}),
+      operatorChoices.length?customSelect('operator','telecom.field.operator',value.operatorId,operatorChoices,choice=>{const line=el('span');const dot=el('i',undefined,undefined,'network-swatch');dot.style.background=operatorColor(operatorOf(choice)?.color??'slate');dot.setAttribute('aria-hidden','true');line.append(dot,' ',operatorText(choice));return line;},next=>{value.operatorId=next;})
+        :el('p','telecom.map.noOperators',undefined,'analysis-status'),
+      customSelect('status','telecom.field.status',value.status,[...STATUSES],choice=>el('span',`telecom.status.${choice}` as MessageKey),next=>{value.status=next;}),
       field('height','telecom.field.height',value.height,next=>{value.height=next;},{unit:'telecom.unit.m'}),
       field('ground','telecom.field.groundElevation',value.ground,next=>{value.ground=next;},{unit:'telecom.unit.m'}),
       field('longitude','telecom.field.longitude',value.longitude,next=>{value.longitude=next;}),
@@ -552,7 +616,15 @@ export function mountTowers(options:Options){
     const {tower,point}=dragging;dragging=null;options.canvas.releasePointerCapture(event.pointerId);
     if(point){const [longitude,latitude]=lonLat(...point);moving=false;options.canvas.style.cursor='';void patchTower(tower,{longitude,latitude},'telecom.towers.moved');}
   };
+  let hoverFrame=0,hoverEvent:PointerEvent|null=null;
+  const hover=(event:PointerEvent)=>{
+    if(event.pointerType!=='mouse'||showLabels||!showTowers||dragging||event.buttons){if(tooltipFor)hideTooltip();return;}
+    hoverEvent=event;if(hoverFrame)return;
+    hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;const last=hoverEvent;if(!last)return;const tower=towerAt(rayFrom(last));if(tower)showTooltip(tower,last.clientX,last.clientY);else if(tooltipFor)hideTooltip();});
+  };
+  const leave=()=>{hoverEvent=null;if(tooltipFor)hideTooltip();};
   options.canvas.addEventListener('pointerdown',down,{capture:true});options.canvas.addEventListener('pointermove',move);options.canvas.addEventListener('pointerup',up);
+  options.canvas.addEventListener('pointermove',hover);options.canvas.addEventListener('pointerleave',leave);options.canvas.addEventListener('wheel',leave,{passive:true});
   const keys=(event:KeyboardEvent)=>{if(event.key!=='Escape'||(!placing&&!moving))return;placing=false;moving=false;options.canvas.style.cursor='';if(dragging){dragging=null;drawTowers();}renderPanel();};
   document.addEventListener('keydown',keys);
 
@@ -564,14 +636,15 @@ export function mountTowers(options:Options){
     card.append(el('h3','telecom.map.buildingLine',undefined,'info-section-title'));
     const line=el('p',undefined,undefined,'telecom-building-line');line.append(el('span','telecom.map.loading'));card.append(line);
     card.append(el('small','telecom.estimateNote'));
-    call<{levels:Record<OperatorChoice,Record<TechnologyChoice,LevelName>>}>(ids.id?`/telecom/coverage/buildings/${encodeURIComponent(ids.id)}`:`/telecom/coverage/building?externalId=${encodeURIComponent(ids.externalId)}`).then(result=>{
+    call<{operators:string[];levels:Record<OperatorChoice,Record<TechnologyChoice,LevelName>>}>(ids.id?`/telecom/coverage/buildings/${encodeURIComponent(ids.id)}`:`/telecom/coverage/building?externalId=${encodeURIComponent(ids.externalId)}`).then(result=>{
       line.replaceChildren();
-      OPERATORS.forEach((operator,index)=>{
+      if(!result.operators.length){line.append(el('span','telecom.map.noOperatorCoverage'));return;}
+      result.operators.forEach((operator,index)=>{
         if(index)line.append(' · ');
-        const name=el('strong',OPERATOR_LABEL[operator]);line.append(name,': ');
+        const name=el('strong');name.append(operatorText(operator));line.append(name,': ');
         (['4G','5G'] as Technology[]).forEach((technology,position)=>{
           if(position)line.append(', ');
-          const level=result.levels[operator][technology];
+          const level=result.levels[operator]?.[technology]??'none';
           if(level==='none')line.append(el('span','telecom.map.noTech',{technology}));
           else line.append(techText(technology),' ',el('span',LEVEL_LABEL[level]));
         });
@@ -580,9 +653,22 @@ export function mountTowers(options:Options){
     return card;
   }
 
+  /* ---------- "Show tower labels" in the Layers panel ---------- */
+  let layerToggle:HTMLLabelElement|null=null;
+  {
+    const fieldset=options.layersPanel?.querySelector('fieldset');
+    if(fieldset){
+      // Styled like the layer switches next to it (their module class is copied from the first one).
+      layerToggle=document.createElement('label');layerToggle.className=fieldset.querySelector('label')?.className??'';layerToggle.dataset.towerLabels='';
+      const input=document.createElement('input');input.type='checkbox';input.checked=showLabels;input.onchange=()=>setLabels(input.checked);labelSwitches.add(input);
+      const swatch=document.createElement('i');swatch.style.background='var(--telecom-mast)';
+      layerToggle.append(input,swatch,el('span','telecom.map.showLabels'));fieldset.append(layerToggle);
+    }
+  }
+
   /* ---------- theme and language ---------- */
   const stopTheme=onThemeChange(()=>{palette=colors();repaintMaterials();paintOverlay();drawTowers();renderPanel();});
-  const stopLanguage=subscribeLanguage(()=>renderPanel());
+  const stopLanguage=subscribeLanguage(()=>{tooltipFor=null;hideTooltip();renderPanel();});
 
   renderPanel();
   void loadTowers().catch(()=>{message={key:'telecom.map.error',error:true};renderPanel();});
@@ -601,6 +687,8 @@ export function mountTowers(options:Options){
     dispose(){
       abort.abort();stopTheme();stopLanguage();document.removeEventListener('keydown',keys);
       options.canvas.removeEventListener('pointerdown',down,{capture:true});options.canvas.removeEventListener('pointermove',move);options.canvas.removeEventListener('pointerup',up);
+      options.canvas.removeEventListener('pointermove',hover);options.canvas.removeEventListener('pointerleave',leave);options.canvas.removeEventListener('wheel',leave);if(hoverFrame)cancelAnimationFrame(hoverFrame);
+      layerToggle?.remove();tooltip.remove();
       clearDrops();for(const child of [...wedgeGroup.children])(child as THREE.Mesh).geometry.dispose();
       overlay?.geometry.dispose();overlay?.material.dispose();texture?.dispose();
       [lattice,latticeDashed,bodyGeometry,cap,panelGeometry,omniGeometry].forEach(geometry=>geometry.dispose());pickMaterial.dispose();materials.forEach(value=>value.dispose());

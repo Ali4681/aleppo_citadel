@@ -648,8 +648,8 @@
 .root :global(.voxel-map-tools #telecom-panel .telecom-body) { display: grid; gap: var(--space-2); align-content: start; }
 .root :global(.voxel-map-tools #telecom-panel .telecom-title) { margin: 0; font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui); color: var(--color-text); }
 .root :global(.voxel-map-tools #telecom-panel .telecom-coverage), .root :global(.voxel-map-tools #telecom-panel .telecom-card), .root :global(.voxel-map-tools #telecom-panel .telecom-form) { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
-.root :global(.voxel-map-tools #telecom-panel .telecom-card) { border-inline-start: 3px solid var(--telecom-mtn); }
-.root :global(.voxel-map-tools #telecom-panel .telecom-card[data-operator='SYRIATEL']) { border-inline-start-color: var(--telecom-syriatel); }
+/* --tower-operator is set from the operator's colour token on the card and the badge (src/lib/map/towers.ts). */
+.root :global(.voxel-map-tools #telecom-panel .telecom-card) { border-inline-start: 3px solid var(--tower-operator, var(--operator-slate)); }
 .root :global(.voxel-map-tools #telecom-panel .telecom-card-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .root :global(.voxel-map-tools #telecom-panel button.telecom-close) { display: inline-grid; place-items: center; inline-size: var(--control-h-sm); padding: 0; flex: none; }
 .root :global(.voxel-map-tools #telecom-panel button.telecom-close svg) { inline-size: 16px; block-size: 16px; }
@@ -704,11 +704,18 @@
 .root :global(.voxel-map-tools .tower-badges) { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .root :global(.voxel-map-tools .tower-badges[hidden]), .root :global(.voxel-map-tools .tower-badge[hidden]) { display: none; }
 .root :global(.voxel-map-tools .tower-badge) { /* physical: the script places it with a screen-space transform */ position: fixed; top: 0; left: 0; display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); font: var(--weight-medium) var(--text-12) / var(--leading-12) var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-pop); }
-.root :global(.voxel-map-tools .tower-badge .tower-dot) { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--telecom-mtn); }
-.root :global(.voxel-map-tools .tower-badge[data-operator='SYRIATEL'] .tower-dot) { background: var(--telecom-syriatel); }
+.root :global(.voxel-map-tools .tower-badge .tower-dot) { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--tower-operator, var(--operator-slate)); }
 .root :global(.voxel-map-tools .tower-badge[data-status='DOWN'] .tower-dot), .root :global(.voxel-map-tools .tower-badge[data-off] .tower-dot) { background: var(--telecom-mast); }
 .root :global(.voxel-map-tools .tower-badge small) { color: var(--color-text-muted); font-size: var(--text-12); }
 .root :global(.voxel-map-tools .tower-badge[data-selected]) { border-color: var(--color-accent); }
 .root :global(.voxel-map-tools .tower-badge[data-off]) { opacity: .7; text-decoration: line-through; }
+/* With tower labels off: one tooltip for the tower under the mouse (placed physically by the script, text follows the page direction). */
+.root :global(.voxel-map-tools .tower-tooltip) { position: fixed; top: 0; left: 0; z-index: 3; display: grid; gap: 2px; max-inline-size: 260px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-inline-start: 3px solid var(--tower-operator, var(--operator-slate)); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: var(--text-12) / var(--leading-12) var(--font-ui); text-align: start; box-shadow: var(--shadow-pop); pointer-events: none; }
+.root :global(.voxel-map-tools .tower-tooltip[hidden]) { display: none; }
+.root :global(.voxel-map-tools .tower-tooltip-name) { font-size: var(--text-13); font-weight: var(--weight-medium); }
+.root :global(.voxel-map-tools .tower-tooltip-operator) { display: inline-flex; align-items: center; gap: var(--space-1); }
+.root :global(.voxel-map-tools .tower-tooltip .tower-dot) { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--tower-operator, var(--operator-slate)); }
+.root :global(.voxel-map-tools .tower-tooltip-tech), .root :global(.voxel-map-tools .tower-tooltip-status) { color: var(--color-text-muted); }
+
 .root :global(.voxel-map-tools .telecom-building-line) { margin: 0; color: var(--color-text); font-size: var(--text-13); line-height: var(--leading-13); }
 .root :global(.voxel-map-tools .telecom-building small) { color: var(--color-text-muted); font-size: var(--text-12); }

@@ -1,10 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import type { TowerOperator } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { can, districtWhere, inScope, type Actor, type RequestActor } from '../access/access.js';
 import { locateDistrict } from './locate.js';
-import { OPERATORS } from './coverage.math.js';
 import { CoverageService, demandTowers } from './coverage.service.js';
 import type { CreateTowerDto, TowerQueryDto, UpdateTowerDto } from './telecom.dto.js';
 
@@ -13,7 +11,7 @@ type TowerRow = Prisma.TelecomTowerGetPayload<object>;
 /** A tower in the API's shape (numbers, not decimals). */
 export function presentTower(row: TowerRow) {
   return {
-    id: row.id, name: row.name, nameAr: row.nameAr, operator: row.operator, status: row.status,
+    id: row.id, name: row.name, nameAr: row.nameAr, operatorId: row.operatorId, status: row.status,
     longitude: Number(row.longitude), latitude: Number(row.latitude),
     groundElevationM: row.groundElevationM == null ? null : Number(row.groundElevationM), antennaHeightM: Number(row.antennaHeightM),
     technologies: row.technologies as { technology: string; eirpDbm: number; bandMhz: number }[],
@@ -24,7 +22,7 @@ export function presentTower(row: TowerRow) {
 }
 
 /**
- * Telecom towers of both operators (MTN and Syriatel). Reading needs towers.view and the telecommunications
+ * Telecom towers of every operator (telecom_operators, managed in the console). Reading needs towers.view and the telecommunications
  * network; adding, editing, moving and changing the status needs towers.edit; deleting and restoring also needs
  * records.delete. Every change is written to the change log (entity type "tower") and starts a coverage recompute.
  * Area scoping: a user limited to neighbourhoods only sees and changes towers in them.
@@ -47,18 +45,19 @@ export class TowersService {
     return locateDistrict(this.prisma as never, longitude, latitude);
   }
 
-  /** Towers matching the filters, with counts per operator (of the filtered list). */
+  /** Towers matching the filters, with counts per operator id (of the filtered list). */
   async list(query: TowerQueryDto, actor: Actor) {
     demandTowers(actor);
     const where: Prisma.TelecomTowerWhereInput = {
       ...districtWhere(actor),
       ...(query.includeDeleted && can(actor, 'records.delete') ? {} : { deletedAt: null }),
-      ...(query.operator?.length ? { operator: { in: query.operator } } : {}),
+      ...(query.operator?.length ? { operatorId: { in: query.operator } } : {}),
       ...(query.status?.length ? { status: { in: query.status } } : {}),
     };
-    const rows = (await this.prisma.telecomTower.findMany({ where, orderBy: [{ operator: 'asc' }, { name: 'asc' }] })).map(presentTower);
+    const rows = (await this.prisma.telecomTower.findMany({ where, orderBy: [{ operator: { sortOrder: 'asc' } }, { name: 'asc' }] })).map(presentTower);
     const data = query.technology?.length ? rows.filter((tower) => tower.technologies.some((entry) => query.technology!.includes(entry.technology as never))) : rows;
-    const counts = Object.fromEntries(OPERATORS.map((operator) => [operator, data.filter((tower) => tower.operator === operator).length])) as Record<TowerOperator, number>;
+    const counts: Record<string, number> = {};
+    for (const tower of data) counts[tower.operatorId] = (counts[tower.operatorId] ?? 0) + 1;
     return { data, counts, total: data.length };
   }
 
@@ -77,12 +76,19 @@ export class TowersService {
     if (dto.sectors && dto.sectors.length > 3) throw new BadRequestException({ message: 'A tower has at most three sectors.', code: 'TOWER_INVALID', field: 'sectors' });
   }
 
+  /** A tower may be added to, or moved to, an operator that exists, is not deleted and is ACTIVE. */
+  private async checkOperator(operatorId: string | undefined, current?: string) {
+    if (operatorId === undefined || operatorId === current) return;
+    const operator = await this.prisma.telecomOperator.findFirst({ where: { id: operatorId, deletedAt: null }, select: { status: true } });
+    if (!operator || operator.status !== 'ACTIVE') throw new BadRequestException({ message: 'Choose an active operator.', code: 'TOWER_INVALID', field: 'operatorId' });
+  }
+
   private data(dto: Partial<CreateTowerDto>) {
     const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
     return {
       ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
       ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr?.trim() || null } : {}),
-      ...(dto.operator !== undefined ? { operator: dto.operator } : {}),
+      ...(dto.operatorId !== undefined ? { operatorId: dto.operatorId } : {}),
       ...(dto.longitude !== undefined ? { longitude: round(dto.longitude, 8) } : {}),
       ...(dto.latitude !== undefined ? { latitude: round(dto.latitude, 8) } : {}),
       ...(dto.groundElevationM !== undefined ? { groundElevationM: dto.groundElevationM == null ? null : round(dto.groundElevationM, 2) } : {}),
@@ -106,9 +112,10 @@ export class TowersService {
   async create(dto: CreateTowerDto, actor: Actor, request: RequestActor) {
     this.demandEdit(actor);
     this.validate(dto);
+    await this.checkOperator(dto.operatorId);
     const district = await this.districtFor(dto, actor);
     const item = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.telecomTower.create({ data: { ...this.data(dto), name: dto.name.trim(), operator: dto.operator, longitude: dto.longitude, latitude: dto.latitude, antennaHeightM: dto.antennaHeightM, technologies: this.data(dto).technologies!, sectors: this.data(dto).sectors!, district, source: 'manual', createdById: actor.id, createdBy: actor.email, updatedById: actor.id, updatedBy: actor.email } });
+      const row = await tx.telecomTower.create({ data: { ...this.data(dto), name: dto.name.trim(), operatorId: dto.operatorId, longitude: dto.longitude, latitude: dto.latitude, antennaHeightM: dto.antennaHeightM, technologies: this.data(dto).technologies!, sectors: this.data(dto).sectors!, district, source: 'manual', createdById: actor.id, createdBy: actor.email, updatedById: actor.id, updatedBy: actor.email } });
       await this.audit(row.id, 'CREATE', undefined, presentTower(row), request, tx);
       return presentTower(row);
     });
@@ -122,6 +129,7 @@ export class TowersService {
     const item = await this.prisma.$transaction(async (tx) => {
       const before = await tx.telecomTower.findFirst({ where: { id, deletedAt: null, ...districtWhere(actor) } });
       if (!before) throw new NotFoundException('Tower not found.');
+      await this.checkOperator(dto.operatorId, before.operatorId);
       const district = await this.districtFor(dto, actor, { longitude: Number(before.longitude), latitude: Number(before.latitude), district: before.district });
       const row = await tx.telecomTower.update({ where: { id }, data: { ...this.data(dto), district, updatedById: actor.id, updatedBy: actor.email } });
       await this.audit(id, 'UPDATE', presentTower(before), presentTower(row), request, tx);
@@ -157,11 +165,11 @@ export class TowersService {
     return item;
   }
 
-  /** Dashboard: towers per operator and status (the actor's neighbourhoods). */
+  /** Dashboard: towers per operator id and status (the actor's neighbourhoods). */
   async summary(actor: Actor) {
-    const rows = await this.prisma.telecomTower.groupBy({ by: ['operator', 'status'], where: { deletedAt: null, ...districtWhere(actor) }, _count: { _all: true } });
-    return Object.fromEntries(OPERATORS.map((operator) => {
-      const mine = rows.filter((row) => row.operator === operator);
+    const rows = await this.prisma.telecomTower.groupBy({ by: ['operatorId', 'status'], where: { deletedAt: null, ...districtWhere(actor) }, _count: { _all: true } });
+    return Object.fromEntries([...new Set(rows.map((row) => row.operatorId))].map((operator) => {
+      const mine = rows.filter((row) => row.operatorId === operator);
       return [operator, { total: mine.reduce((sum, row) => sum + row._count._all, 0), byStatus: Object.fromEntries(mine.map((row) => [row.status, row._count._all])) }];
     }));
   }

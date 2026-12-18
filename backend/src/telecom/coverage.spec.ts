@@ -60,15 +60,17 @@ describe('coverage grid', () => {
   const extent = { west: 37.15, south: 36.19, east: 37.16, north: 36.2 };
   const settings = { ...DEFAULT_COVERAGE_SETTINGS, gridSizeM: 20 };
   const grid = makeGrid(extent, 20);
-  const tower = (id: string, operator: 'MTN' | 'SYRIATEL', longitude: number, status = 'ACTIVE'): TowerInput => ({
-    id, name: id, operator, status, longitude, latitude: 36.195, district: null, groundElevationM: null, antennaHeightM: 30,
+  // Operators are ids (rows of telecom_operators); A and B are two of them, C a third one with no tower.
+  const A = 'op-a', B = 'op-b', C = 'op-c', OPERATORS = [A, B, C];
+  const tower = (id: string, operatorId: string, longitude: number, status = 'ACTIVE'): TowerInput => ({
+    id, name: id, operatorId, status, longitude, latitude: 36.195, district: null, groundElevationM: null, antennaHeightM: 30,
     technologies: [{ technology: '4G', eirpDbm: 60, bandMhz: 1800 }], sectors: [],
   });
   const square = (lon: number, lat: number, half = 0.0002) => ({ type: 'Polygon', coordinates: [[[lon - half, lat - half], [lon + half, lat - half], [lon + half, lat + half], [lon - half, lat + half], [lon - half, lat - half]]] });
 
   it('signal falls with distance; a tall building between the tower and the cell costs the obstruction penalty', () => {
     const empty = heightRaster(grid, []);
-    const t = tower('t', 'MTN', 37.152);
+    const t = tower('t', A, 37.152);
     const open = propagate(grid, empty, t, settings).get('4G')!;
     const near = cellAt(grid, 37.153, 36.195), far = cellAt(grid, 37.158, 36.195);
     expect(open[near]).toBeGreaterThan(open[far]);
@@ -78,32 +80,39 @@ describe('coverage grid', () => {
     expect(open[far] - blocked[far]).toBe(4);
   });
 
-  it('best server per operator; DOWN and switched-off towers do not count', () => {
+  it('best server per operator id; DOWN and switched-off towers do not count', () => {
     const empty = heightRaster(grid, []);
-    const towers = [tower('m1', 'MTN', 37.151), tower('m2', 'MTN', 37.159), tower('s1', 'SYRIATEL', 37.155, 'DOWN')];
+    const towers = [tower('m1', A, 37.151), tower('m2', A, 37.159), tower('s1', B, 37.155, 'DOWN')];
     const perTower = new Map(towers.filter((t) => t.status === 'ACTIVE').map((t) => [t.id, propagate(grid, empty, t, settings)]));
-    const all = aggregate(grid, towers, perTower);
+    const all = aggregate(grid, towers, perTower, OPERATORS);
     const east = cellAt(grid, 37.1585, 36.195);
-    expect(all.get('MTN:4G')![east]).toBe(perTower.get('m2')!.get('4G')![east]);
-    expect(all.get('SYRIATEL:4G')!.every((value) => value === NO_SIGNAL)).toBe(true);
-    const without = aggregate(grid, towers, perTower, new Set(['m2']));
-    expect(without.get('MTN:4G')![east]).toBe(perTower.get('m1')!.get('4G')![east]);
-    // BOTH is the better operator, BEST the best technology; a cell nobody reaches has no coverage.
-    expect(levelAt(all, settings, east, 'BOTH', 'BEST')).toBe(levelAt(all, settings, east, 'MTN', '4G'));
-    expect(levelAt(all, settings, east, 'SYRIATEL', 'BEST')).toBe(0);
-    expect(levelAt(all, settings, -1, 'MTN', '4G')).toBe(0);
+    expect(all.get(`${A}:4G`)![east]).toBe(perTower.get('m2')!.get('4G')![east]);
+    expect(all.get(`${B}:4G`)!.every((value) => value === NO_SIGNAL)).toBe(true);
+    expect(all.get(`${C}:4G`)!.every((value) => value === NO_SIGNAL)).toBe(true);
+    const without = aggregate(grid, towers, perTower, OPERATORS, new Set(['m2']));
+    expect(without.get(`${A}:4G`)![east]).toBe(perTower.get('m1')!.get('4G')![east]);
+    // ALL is the strongest operator, BEST the best technology; a cell nobody reaches has no coverage.
+    expect(levelAt(all, settings, east, 'ALL', 'BEST', OPERATORS)).toBe(levelAt(all, settings, east, A, '4G', OPERATORS));
+    expect(levelAt(all, settings, east, B, 'BEST', OPERATORS)).toBe(0);
+    expect(levelAt(all, settings, -1, A, '4G', OPERATORS)).toBe(0);
+    // An operator that is not counted (inactive: no rasters) has no coverage, and ALL leaves it out.
+    expect(levelAt(all, settings, east, 'op-unknown', '4G', OPERATORS)).toBe(0);
+    const onlyB = aggregate(grid, towers, perTower, [B]);
+    expect(onlyB.has(`${A}:4G`)).toBe(false);
+    expect(levelAt(onlyB, settings, east, 'ALL', 'BEST', [B])).toBe(0);
 
     // Buildings: counts per level and the drops when m2 is switched off.
     const centres = [[37.1585, 36.195], [37.1515, 36.195]] as const;
     const buildings = { id: ['east', 'west'], index: new Map([['east', 0], ['west', 1]]), district: [null, null], cell: new Int32Array(centres.map(([lon, lat]) => cellAt(grid, lon, lat))) };
-    const state = { rasters: all, settings, buildings };
+    const state = { rasters: all, settings, buildings, operators: OPERATORS };
     const counts = countBuildings(state, all, () => true);
     const total = (c: { excellent: number; good: number; weak: number; none: number }) => c.excellent + c.good + c.weak + c.none;
-    expect(total(counts.MTN['4G'])).toBe(2);
-    expect(counts.SYRIATEL['4G'].none).toBe(2);
+    expect(total(counts[A]['4G'])).toBe(2);
+    expect(counts[B]['4G'].none).toBe(2);
+    expect(Object.keys(counts).sort()).toEqual(['ALL', A, B, C].sort());
     const drops = countDrops(state, all, without, () => true);
-    expect(drops.MTN['4G'].dropped).toBeGreaterThanOrEqual(1);
-    expect(drops.SYRIATEL['4G'].dropped).toBe(0);
+    expect(drops[A]['4G'].dropped).toBeGreaterThanOrEqual(1);
+    expect(drops[B]['4G'].dropped).toBe(0);
   });
 
   it('takes the centroid of the largest ring', () => {
