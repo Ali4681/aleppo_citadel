@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit",
     "voxel:build": "processing/.venv/Scripts/python processing/run.py",
     "data:overlays": "processing/.venv/Scripts/python processing/build_reference_overlays.py",
-    "i18n:check": "node scripts/i18n-gate.mjs --registry src/i18n/locales.json --packs src/i18n/messages/{locale}.json && node scripts/check-i18n-source.mjs",
+    "i18n:check": "node scripts/i18n-gate.mjs --registry src/i18n/locales.json --packs src/i18n/messages/{locale}.json --dnt src/i18n/dnt.txt && node scripts/check-i18n-source.mjs",
     "test:localization": "tsx scripts/test-localization.ts",
     "check:digits": "node scripts/check-digits.mjs",
     "check": "npm run i18n:check && npm run check:digits",

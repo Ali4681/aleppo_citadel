@@ -21,6 +21,7 @@ import {
 } from "./networks";
 import type { NetworkEdge, NetworkKind, NetworkNode } from "./networks";
 import { mapSession } from "./map-session";
+import { mountTowers } from "./towers";
 import { referenceElevation, referenceMatrix } from "./reference-frame";
 import { readCafePlacement } from "./cafe-placement";
 import type { ReferenceManifest } from "./reference-frame";
@@ -98,6 +99,16 @@ const LEGEND: [MessageKey, string, string][] = [
 /** Search aliases for the Great Mosque, whose source record has no usable name tag. Matching data, not display text. */
 const GREAT_MOSQUE_ALIASES =
   "الجامع الكبير جامع حلب الكبير الجامع الأموي great mosque umayyad mosque"; // i18n-ignore
+const isGreatMosque = (tags: Tags) =>
+  tags.wikidata === "Q1481968" || tags.full_id === "r71855";
+/** Pre-war photo shown on the Great Mosque's card; CC BY 4.0, so the credit and licence links must stay with it. */
+const GREAT_MOSQUE_PHOTO = {
+  src: "/grand-mosque/photo-panorama.jpg",
+  author: "Vyacheslav Argenberg", // i18n-ignore
+  source:
+    "https://commons.wikimedia.org/wiki/File:Great_Mosque_of_Aleppo,_Panoramic_view,_Aleppo,_Syria.jpg",
+  license: "https://creativecommons.org/licenses/by/4.0/",
+};
 
 type Entity = {
   feature: Feature;
@@ -376,8 +387,11 @@ export async function mountReferenceTools(options: Options) {
   {
     const summary = find("legend").querySelector("summary")!;
     summary.removeAttribute("data-i18n");
-    summary.innerHTML = `${viewerIconMarkup("legend")}<span data-i18n="console.map.legendChip"></span><i class="legend-chip-bar" aria-hidden="true"></i>`;
-    const chipBar = summary.querySelector<HTMLElement>(".legend-chip-bar")!;
+    // The damage gradient on the chip only for people who see damage (src/lib/access.ts canSeeBuildings).
+    summary.innerHTML = `${viewerIconMarkup("legend")}<span data-i18n="console.map.legendChip"></span>${session.can("buildings.view") ? '<i class="legend-chip-bar" aria-hidden="true"></i>' : ""}`;
+    const chipBar =
+      summary.querySelector<HTMLElement>(".legend-chip-bar") ??
+      document.createElement("i");
     const paintChip = () => {
       chipBar.style.background = damageGradientCss(
         directionOf(getLanguage()) === "ltr" ? "left" : "right",
@@ -407,7 +421,8 @@ export async function mountReferenceTools(options: Options) {
     openHud.setAttribute("aria-expanded", "true");
   };
   const legendItems = find("legend-items");
-  {
+  // The damage scale only for people who may see building records (a utility company never sees damage).
+  if (session.can("buildings.view")) {
     const scale = el("div", undefined, undefined, "legend-damage");
     scale.setAttribute("role", "group");
     const heading = el("strong", "map.legend.damageTitle");
@@ -441,6 +456,8 @@ export async function mountReferenceTools(options: Options) {
     listeners.push(subscribeLanguage(paintBar));
   }
   for (const [name, token, shape] of LEGEND) {
+    if (token === "--damage-historic" && !session.can("buildings.view"))
+      continue;
     const item = el("span", undefined, undefined, "legend-item");
     const swatch = el("span", undefined, undefined, "legend-swatch " + shape);
     swatch.style.setProperty("--swatch", `var(${token})`);
@@ -992,7 +1009,11 @@ export async function mountReferenceTools(options: Options) {
     edit.innerHTML = viewerIconMarkup("edit");
     edit.append(el("span", "map.info.edit"));
     edit.style.display =
-      entity.tags.building && window.parent !== window ? "block" : "none";
+      entity.tags.building &&
+      window.parent !== window &&
+      session.can("buildings.view")
+        ? "block"
+        : "none";
     edit.onclick = () => {
       const externalId = externalIdOf(entity);
       window.parent.postMessage(
@@ -1123,9 +1144,54 @@ export async function mountReferenceTools(options: Options) {
           externalId: externalIdOf(entity),
         })
       : null;
+    if (isGreatMosque(entity.tags)) {
+      const figure = el("figure", undefined, undefined, "info-photo");
+      const img = document.createElement("img");
+      img.src = GREAT_MOSQUE_PHOTO.src;
+      img.width = 1200;
+      img.height = 675;
+      img.loading = "lazy";
+      img.decoding = "async";
+      attr(img, "alt", "map.info.mosquePhoto.alt");
+      // Translated strings sit in their own spans: a language switch rewrites a bound element's whole text.
+      const caption = el("figcaption");
+      caption.append(el("span", "map.info.mosquePhoto.caption"));
+      const credit = el("small");
+      const author = document.createElement("a");
+      author.href = GREAT_MOSQUE_PHOTO.source;
+      author.target = "_blank";
+      author.rel = "noreferrer";
+      author.textContent = GREAT_MOSQUE_PHOTO.author;
+      const license = document.createElement("a");
+      license.href = GREAT_MOSQUE_PHOTO.license;
+      license.target = "_blank";
+      license.rel = "noreferrer";
+      license.dir = "ltr";
+      license.textContent = "CC BY 4.0"; // i18n-ignore
+      credit.append(
+        el("span", "map.info.mosquePhoto.credit"),
+        " ",
+        author,
+        " · ",
+        license,
+        " · ",
+        el("span", "map.info.mosquePhoto.cropped"),
+      );
+      caption.append(credit);
+      figure.append(img, caption);
+      target.append(figure);
+    }
+    const coverageCard =
+      entity.tags.building && towers
+        ? towers.buildingCard({
+            id: String(entity.feature.properties?.cityAssetId || ""),
+            externalId: externalIdOf(entity),
+          })
+        : null;
     target.append(
       ...(damageBlock ? [damageBlock] : []),
       ...(outageCard ? [outageCard] : []),
+      ...(coverageCard ? [coverageCard] : []),
       actions,
     );
     if (entity.tags["editor:note"]) {
@@ -1168,8 +1234,7 @@ export async function mountReferenceTools(options: Options) {
     const matches = entities.filter(
       (e) =>
         matchesFeatureQuery(e.tags, query, String(e.feature.id)) ||
-        ((e.tags.wikidata === "Q1481968" || e.tags.full_id === "r71855") &&
-          GREAT_MOSQUE_ALIASES.includes(query)),
+        (isGreatMosque(e.tags) && GREAT_MOSQUE_ALIASES.includes(query)),
     );
     results.append(
       el("p", "map.header.resultsSummary", {
@@ -1528,27 +1593,11 @@ export async function mountReferenceTools(options: Options) {
       });
     requestDraw();
   };
-  const analysis =
-    analysisSegments.length && session.can("networks.view")
-      ? mountNetworkAnalysis({
-          ui,
-          group: legacy,
-          session,
-          models: managedNetworkModels,
-          camera,
-          canvas,
-          segments: analysisSegments,
-          nodes: analysisNodes,
-          sampleData: sampleNetworks,
-          embedded: Boolean(options.onSelect),
-          requestDraw,
-          setFaded,
-          focus: (x, height, y, distance) =>
-            options.focus(
-              world(x, y, height).toArray() as [number, number, number],
-              distance,
-            ),
-          footprints: (list) => {
+  /**
+   * These buildings' footprints (by city asset ID or external ID): a tint over the undamaged ones and a rim around the
+   * roof edge of the damaged ones (the network analysis and the tower what-if outline buildings with them).
+   */
+  const footprints = (list: { id: string; externalId: string | null }[]) => {
             // Undamaged buildings: a violet extrusion over the footprint. Damaged ones keep their damage colour and get a
             // violet band instead: flat along the roof edge (seen from above) with a short skirt down the walls (seen from the side).
             const parts: THREE.BufferGeometry[] = [],
@@ -1646,10 +1695,55 @@ export async function mountReferenceTools(options: Options) {
                 )
               : null;
             return { tint, rim };
-          },
+  };
+  const analysis =
+    analysisSegments.length && session.can("networks.view")
+      ? mountNetworkAnalysis({
+          ui,
+          group: legacy,
+          session,
+          models: managedNetworkModels,
+          camera,
+          canvas,
+          segments: analysisSegments,
+          nodes: analysisNodes,
+          sampleData: sampleNetworks,
+          embedded: Boolean(options.onSelect),
+          requestDraw,
+          setFaded,
+          focus: (x, height, y, distance) =>
+            options.focus(
+              world(x, y, height).toArray() as [number, number, number],
+              distance,
+            ),
+          footprints,
           onAffectedChange: () => {
             if (selected && info.style.display !== "none") select(selected);
           },
+        })
+      : null;
+  // Telecom towers and the coverage estimate: only for people who may see them (src/lib/access.ts), not in the field app.
+  const towers =
+    session.access.canSeeTowers && !options.onSelect
+      ? mountTowers({
+          ui,
+          group: legacy,
+          session,
+          canvas,
+          camera,
+          project: (longitude, latitude) => {
+            const point = project([longitude, latitude]);
+            return [point.x, point.y];
+          },
+          unproject: (x, y) => [x / meta.kx + meta.lon0, y / meta.ky + meta.lat0],
+          groundAt: (x, y) => elevation(x, y),
+          requestDraw,
+          focus: (x, height, y, distance) =>
+            options.focus(
+              world(x, y, height).toArray() as [number, number, number],
+              distance,
+            ),
+          footprints,
         })
       : null;
   // The Networks panel's X-ray switch and the analysis panel's stay in step; its type chips show or hide source marks too.
@@ -1666,8 +1760,12 @@ export async function mountReferenceTools(options: Options) {
   }
   const utilities = {
     cutaway: false,
-    handlePick: (ray: THREE.Raycaster) => analysis?.handlePick(ray) ?? false,
-    dispose: () => analysis?.dispose(),
+    handlePick: (ray: THREE.Raycaster) =>
+      (towers?.handlePick(ray) ?? false) || (analysis?.handlePick(ray) ?? false),
+    dispose: () => {
+      towers?.dispose();
+      analysis?.dispose();
+    },
   };
   const cleanupInterface = createMapInterface(ui, root);
   const cleanupWorkspace = mountViewerInterface(ui, root);
@@ -1728,12 +1826,17 @@ export async function mountReferenceTools(options: Options) {
       text(status, "map.hud.altitude", { value: altitude });
     }
     if (selected) selection.position.y = selected.ground + 0.3;
+    towers?.placeBadges();
   }
   update();
   requestDraw();
   // Deep link (DESIGN.md §12): ?focus=<external ID, e.g. way/123> selects that building and flies to it ("View on map" in the console).
   const focusId = new URLSearchParams(window.location.search).get("focus");
-  if (focusId) {
+  // Console links: ?focus=analysis opens the network analysis; towers, tower:new and tower:<id> the telecom panel.
+  if (focusId === "analysis" && analysis) analysis.panel.open = true;
+  else if (focusId === "towers" || focusId?.startsWith("tower:"))
+    towers?.focusParam(focusId);
+  else if (focusId) {
     const target = entities.find(
       (e) =>
         String(e.feature.id) === focusId ||

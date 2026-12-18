@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext, ForbiddenException, SetMetadata } from '@nestjs/common';
 import type { Request } from 'express';
-import type { Permission } from './catalog.js';
+import { utilityTypesOf, type Permission, type UtilityTypeKey } from './catalog.js';
 
 /** The signed-in person, loaded from the database on every request (permissions apply as soon as a role changes). */
 export type Actor = {
@@ -13,6 +13,8 @@ export type Actor = {
   districts: string[];
   mustChangePassword: boolean;
   landing: string;
+  /** The utility networks the actor may see (from the utilities.all / utility.* permissions); sent with /auth/me. */
+  utilityTypes?: UtilityTypeKey[];
 };
 
 export type AuthRequest = Request & { user: Actor };
@@ -51,6 +53,24 @@ export const inScope = (actor: Actor, district: string | null | undefined) => {
   const scope = areaScope(actor);
   return !scope || (district != null && scope.includes(district.trim()));
 };
+
+/** The utility types the actor may see: every type with utilities.all, otherwise those of their utility.* permissions. */
+export const utilityScope = (actor: Pick<Actor, 'permissions'>): UtilityTypeKey[] => utilityTypesOf(actor.permissions);
+export const canSeeUtility = (actor: Pick<Actor, 'permissions'>, type: string | null | undefined) => Boolean(type) && (utilityScope(actor) as string[]).includes(type!);
+
+/** 403 for a utility type outside the actor's networks (the type is named in the request, so nothing is hidden by refusing). */
+export function demandUtility(actor: Actor, type: string) {
+  if (!canSeeUtility(actor, type)) throw new ForbiddenException({ message: 'Your role does not cover this utility network.', code: 'UTILITY_FORBIDDEN', utilityType: type });
+}
+
+/** The requested types limited to the actor's networks (all of them when none are requested). */
+export const visibleUtilityTypes = <T extends string>(actor: Pick<Actor, 'permissions'>, requested?: readonly T[]): T[] => {
+  const scope = utilityScope(actor) as string[];
+  return (requested ?? (scope as T[])).filter((type) => scope.includes(type));
+};
+
+/** Telecom towers and coverage: towers.view and the telecommunications network. */
+export const canSeeTowers = (actor: Pick<Actor, 'permissions'>) => can(actor, 'towers.view') && canSeeUtility(actor, 'TELECOMMUNICATIONS');
 
 /** The actor's role keys, comma-separated, as stored with change-log and security-log entries. */
 export const roleKeys = (actor: Actor | null | undefined) => (actor?.roles ?? []).map((role) => role.key).join(',');

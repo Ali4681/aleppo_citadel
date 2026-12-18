@@ -15,7 +15,7 @@ const actor: Actor = { id: 'report', email: 'report@localhost', name: 'report', 
 try {
   const outage = new OutageService(prisma);
   let started = performance.now();
-  const config = await outage.config();
+  const config = await outage.config(actor);
   console.log(`Graph load (first call, cached afterwards): ${Math.round(performance.now() - started)} ms. Links computed ${config.linksComputedAt?.toISOString() ?? 'never'}.`);
   for (const network of config.networks) {
     console.log(`\n${network.utilityType}${network.sampleData ? ' (simulated data)' : ''}: ${network.nodes} nodes, ${network.segments} segments, ${network.buildingsLinked} buildings linked`);

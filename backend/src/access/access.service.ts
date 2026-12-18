@@ -1,7 +1,8 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Actor } from './access.js';
-import { PERMISSIONS, PERMISSION_KEYS, SYSTEM_ADMIN, SYSTEM_ROLES, type Permission } from './catalog.js';
+import { PERMISSION_KEYS, utilityTypesOf, type Permission } from './catalog.js';
+import { syncAccessCatalog } from './sync.js';
 
 const LANDING_ORDER = ['dashboard', 'review', 'buildings', 'costs', 'heritage', 'map'];
 
@@ -12,26 +13,15 @@ export class AccessService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Adds permissions that are new in the catalog, creates any missing system role with its defaults, and gives
-   * system_admin every permission. Permissions an administrator removed from other roles are not put back.
+   * Keeps the permission tables in step with catalog.ts (src/access/sync.ts): new permissions, missing system roles
+   * (the utility companies included), system_admin with every permission, and the one-time ACCESS_GRANTS.
+   * Permissions an administrator removed from other roles are not put back.
    */
   async onModuleInit() {
     if (process.env.SKIP_ACCESS_SYNC === '1') return;
-    await this.prisma.$transaction(async (tx) => {
-      for (const [index, permission] of PERMISSIONS.entries()) {
-        await tx.permission.upsert({ where: { key: permission.key }, create: { key: permission.key, area: permission.area, nameEn: permission.en, nameAr: permission.ar, sortOrder: index }, update: { area: permission.area, nameEn: permission.en, nameAr: permission.ar, sortOrder: index } });
-      }
-      await tx.permission.deleteMany({ where: { key: { notIn: PERMISSION_KEYS } } });
-      for (const role of SYSTEM_ROLES) {
-        const existing = await tx.role.findUnique({ where: { key: role.key } });
-        if (!existing) {
-          await tx.role.create({ data: { key: role.key, nameAr: role.nameAr, nameEn: role.nameEn, descriptionAr: role.descriptionAr, descriptionEn: role.descriptionEn, isSystem: true, landing: role.landing, permissions: { create: role.permissions.map((permissionKey) => ({ permissionKey })) } } });
-          this.logger.log(`Created the system role ${role.key}.`);
-        } else if (role.key === SYSTEM_ADMIN) {
-          await tx.rolePermission.createMany({ data: PERMISSION_KEYS.map((permissionKey) => ({ roleId: existing.id, permissionKey })), skipDuplicates: true });
-        }
-      }
-    });
+    const result = await syncAccessCatalog(this.prisma);
+    for (const key of result.rolesAdded) this.logger.log(`Created the system role ${key}.`);
+    for (const grant of result.grantsApplied) this.logger.log(`Applied the one-time grant ${grant}.`);
   }
 
   /** The actor for a user id, or null when the account does not exist or is suspended. */
@@ -56,6 +46,7 @@ export class AccessService implements OnModuleInit {
       districts: user.areas.map((area) => area.neighborhood.name),
       mustChangePassword: user.mustChangePassword,
       landing,
+      utilityTypes: utilityTypesOf(permissions),
     };
   }
 }

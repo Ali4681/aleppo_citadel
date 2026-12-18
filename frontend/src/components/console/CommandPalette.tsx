@@ -6,9 +6,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import styles from './shell.module.css';
 import { DamageChip, Icon, Kbd, cx, useFocusTrap } from './ui';
-import type { Can, Request } from './session';
-import { inSidebar } from './AdminConsole';
-import type { NavId } from './Shell';
+import type { Access, Request } from './session';
+import type { NavId } from '@/lib/access';
 import type { ViewerIconName } from '@/lib/map/viewer-icons';
 import { useI18n } from '@/i18n/react';
 import { setLanguage } from '@/i18n/state';
@@ -21,15 +20,15 @@ type Option = { id: string; group: 'pages' | 'buildings' | 'actions'; label: str
 
 const PAGES: { id: NavId; label: MessageKey; icon: ViewerIconName }[] = [
   { id: 'buildings', label: 'admin.section.buildings', icon: 'building' }, { id: 'map', label: 'console.nav.map3d', icon: 'map' },
-  { id: 'roads', label: 'console.nav.roads', icon: 'road' }, { id: 'networks', label: 'console.nav.networks', icon: 'network' },
+  { id: 'roads', label: 'console.nav.roads', icon: 'road' }, { id: 'networks', label: 'console.nav.networks', icon: 'network' }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower' },
   { id: 'review', label: 'access.nav.review', icon: 'check' }, { id: 'submissions', label: 'access.nav.submissions', icon: 'edit' }, { id: 'reports', label: 'access.nav.reports', icon: 'download' },
   { id: 'audit', label: 'admin.section.audit', icon: 'history' }, { id: 'users', label: 'admin.section.users', icon: 'users' }, { id: 'roles', label: 'access.nav.roles', icon: 'lock' },
   { id: 'security', label: 'access.nav.security', icon: 'alert' }, { id: 'settings', label: 'access.nav.settings', icon: 'settings' },
 ];
 
-export default function CommandPalette({ open, onClose, request, onNavigate, onOpenBuilding, onToggleSidebar, onSignOut, can, returnFocus }: {
+export default function CommandPalette({ open, onClose, request, onNavigate, onOpenBuilding, onToggleSidebar, onSignOut, access, returnFocus }: {
   open: boolean; onClose: () => void; request: Request; onNavigate: (id: NavId) => void; onOpenBuilding: (building: PaletteBuilding) => void;
-  onToggleSidebar: () => void; onSignOut: () => void; can: Can; returnFocus: RefObject<HTMLElement | null>;
+  onToggleSidebar: () => void; onSignOut: () => void; access: Access; returnFocus: RefObject<HTMLElement | null>;
 }) {
   const { t, language } = useI18n();
   const [query, setQuery] = useState('');
@@ -51,20 +50,21 @@ export default function CommandPalette({ open, onClose, request, onNavigate, onO
   useEffect(() => {
     if (!open) return;
     const term = toLatinDigits(query).trim();
-    if (term.length < 2) { setBuildings([]); setSearching(false); return; }
+    // Only roles that read the building register search it.
+    if (term.length < 2 || !access.canSeeBuildings) { setBuildings([]); setSearching(false); return; }
     setSearching(true);
     const timer = window.setTimeout(() => {
       request<{ data: PaletteBuilding[] }>(`/assets/buildings?page=1&limit=8&search=${encodeURIComponent(term)}`)
         .then((result) => setBuildings(result.data)).catch(() => setBuildings([])).finally(() => setSearching(false));
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [open, query, request]);
+  }, [access.canSeeBuildings, open, query, request]);
 
   const options = useMemo<Option[]>(() => {
     const term = query.trim().toLowerCase();
     const match = (text: string) => !term || text.toLowerCase().includes(term);
     const close = (run: () => void) => () => { onClose(); run(); };
-    const pages: Option[] = PAGES.filter((page) => inSidebar(can, page.id)).map((page) => ({ id: `page-${page.id}`, group: 'pages' as const, label: t(page.label), icon: page.icon, run: close(() => onNavigate(page.id)) })).filter((option) => match(option.label));
+    const pages: Option[] = PAGES.filter((page) => access.inSidebar(page.id)).map((page) => ({ id: `page-${page.id}`, group: 'pages' as const, label: t(page.label), icon: page.icon, run: close(() => onNavigate(page.id)) })).filter((option) => match(option.label));
     const found: Option[] = buildings.map((building) => {
       const name = (language === 'en' ? building.name || building.nameAr : building.nameAr || building.name) || t('map.info.unnamedBuilding');
       return { id: `building-${building.id}`, group: 'buildings' as const, label: toLatinDigits(name), hint: building.externalId || building.id, icon: 'building' as const, building, run: close(() => onOpenBuilding(building)) };
@@ -76,7 +76,7 @@ export default function CommandPalette({ open, onClose, request, onNavigate, onO
       { id: 'action-signout', group: 'actions' as const, label: t('admin.nav.logout'), icon: 'logout' as const, run: close(onSignOut) },
     ].filter((option) => match(option.label));
     return [...pages, ...found, ...actions];
-  }, [can, buildings, language, onClose, onNavigate, onOpenBuilding, onSignOut, onToggleSidebar, query, t]);
+  }, [access, buildings, language, onClose, onNavigate, onOpenBuilding, onSignOut, onToggleSidebar, query, t]);
 
   useEffect(() => { setActive((index) => Math.min(index, Math.max(0, options.length - 1))); }, [options.length]);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' }); }, [active]);

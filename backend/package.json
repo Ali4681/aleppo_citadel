@@ -11,10 +11,10 @@
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "predev": "npm run db:setup",
+    "predev": "tsx scripts/dev-setup.ts",
     "dev": "nest start --watch",
     "dev:fast": "nest start --watch",
-    "db:setup": "prisma migrate deploy && tsx scripts/import-existing-map.ts && tsx prisma/seed-networks.ts",
+    "db:setup": "tsx scripts/dev-setup.ts",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
@@ -36,7 +36,10 @@
     "db:link-networks": "tsx prisma/link-networks.ts",
     "db:import-neighbourhoods": "tsx prisma/import-neighbourhoods.ts",
     "db:assign-districts": "tsx prisma/assign-districts.ts",
-    "db:outage-report": "tsx prisma/outage-report.ts"
+    "db:outage-report": "tsx prisma/outage-report.ts",
+    "db:seed-access": "tsx prisma/seed-access.ts",
+    "db:seed-settings": "tsx prisma/seed-settings.ts",
+    "db:seed-towers": "tsx prisma/seed-towers.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

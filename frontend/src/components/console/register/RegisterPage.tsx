@@ -60,7 +60,7 @@ function useWide() {
   return wide;
 }
 
-export default function RegisterPage({ config, request, can, selection, select, notify, assess, openMap, headerExtra }: PageProps & { config: RegisterConfig; headerExtra?: ReactNode }) {
+export default function RegisterPage({ config, request, can, access, selection, select, notify, assess, openMap, headerExtra }: PageProps & { config: RegisterConfig; headerExtra?: ReactNode }) {
   const { t, language } = useI18n();
   const { kind } = config;
   const wide = useWide();
@@ -309,12 +309,12 @@ export default function RegisterPage({ config, request, can, selection, select, 
       onClose={() => choose(null)}
       onSaved={(saved, message) => { notify(message); setResult((old) => old && { ...old, data: old.data.map((row) => (row.id === saved.id ? { ...row, ...(saved as Asset) } : row)) }); }}
       onRemoved={(removed, message) => { notify(message); choose(null); setResult((old) => old && { ...old, data: old.data.filter((row) => row.id !== removed.id) }); void load(); }} />}
-    {current && kind !== 'buildings' && <RecordPanel key={`${current.record.id}-${current.edit}`} kind={kind} record={current.record} request={request} can={can} docked={docked} startInEdit={current.edit} onAssess={assess}
+    {current && kind !== 'buildings' && <RecordPanel key={`${current.record.id}-${current.edit}`} kind={kind} record={current.record} request={request} can={can} utilityTypes={access.utilityTypes} docked={docked} startInEdit={current.edit} onAssess={assess}
       onClose={() => choose(null)}
       onSaved={(saved, message) => { notify(message); setResult((old) => old && { ...old, data: old.data.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)) }); }}
       onRemoved={(removed, message) => { notify(message); choose(null); setResult((old) => old && { ...old, data: old.data.filter((row) => row.id !== removed.id) }); void load(); }} />}
 
-    <CreateRecordSheet kind={kind} open={creating && canCreate} request={request} onClose={() => openCreate(false)}
+    <CreateRecordSheet kind={kind} open={creating && canCreate} request={request} utilityTypes={access.utilityTypes} onClose={() => openCreate(false)}
       onCreated={(record, message) => { openCreate(false); notify(message); choose({ record, edit: false }); void load(); }} />
 
     <ConfirmDialog open={pending !== null} busy={busy}

@@ -1,0 +1,8 @@
+# Do-not-translate terms for the i18n gate (scripts/i18n-gate.mjs --dnt): brand names, model names and unit
+# symbols that read the same in Arabic and English. One per line.
+MTN
+COST-231 Hata
+3GPP TR 38.901
+UMa
+dBm
+dB

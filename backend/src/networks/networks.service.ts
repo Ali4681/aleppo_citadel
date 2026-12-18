@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UtilityType } from '../generated/prisma/enums.js';
-import { areaScope, type Actor } from '../access/access.js';
+import { areaScope, visibleUtilityTypes, type Actor } from '../access/access.js';
 import { parseBbox, scoped } from '../assets/assets.service.js';
 import { SOURCE_KINDS } from './outage/outage.config.js';
 
@@ -28,8 +28,10 @@ export class NetworksService {
 
   async geojson(actor: Actor, options: { bbox?: string; types?: UtilityType[]; limit?: number }) {
     const box = options.bbox ? parseBbox(options.bbox) : null;
+    // Only the networks of the actor's utility scope (a utility company sees its own network only).
+    const types = visibleUtilityTypes(actor, options.types ?? UTILITY_TYPES);
     const overlaps = box ? { maxLongitude: { gte: box[0] }, minLongitude: { lte: box[2] }, maxLatitude: { gte: box[1] }, minLatitude: { lte: box[3] } } : {};
-    const network = { is: { deletedAt: null, utilityType: { in: options.types ?? UTILITY_TYPES } } };
+    const network = { is: { deletedAt: null, utilityType: { in: types } } };
     const take = options.limit ?? 50_000;
     const include = { network: { select: { id: true, name: true, nameAr: true, utilityType: true, source: true } } } as const;
     const limited = areaScope(actor) !== null;
@@ -37,7 +39,7 @@ export class NetworksService {
     // map say so instead of "no networks". Not counted for an actor who sees every area: they get those rows.
     const unassigned = { ...overlaps, deletedAt: null, network, district: null };
     const [networks, nodes, segments, marks, unassignedNodes, unassignedSegments] = await Promise.all([
-      this.prisma.utilityNetwork.findMany({ where: { deletedAt: null, utilityType: { in: options.types ?? UTILITY_TYPES } }, select: { id: true, name: true, nameAr: true, utilityType: true, operator: true, status: true, source: true, description: true }, orderBy: { utilityType: 'asc' } }),
+      this.prisma.utilityNetwork.findMany({ where: { deletedAt: null, utilityType: { in: types } }, select: { id: true, name: true, nameAr: true, utilityType: true, operator: true, status: true, source: true, description: true }, orderBy: { utilityType: 'asc' } }),
       this.prisma.networkNode.findMany({ where: scoped({ ...overlaps, deletedAt: null, network }, actor), include, orderBy: { id: 'asc' }, take }),
       this.prisma.networkSegment.findMany({ where: scoped({ ...overlaps, deletedAt: null, network }, actor), include, orderBy: { id: 'asc' }, take }),
       this.prisma.networkSourceMark.findMany({ select: { nodeId: true } }),

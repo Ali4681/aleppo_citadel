@@ -4,8 +4,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 
 const person = (permissions: string[]): Actor => ({ id: 'u', email: 'u@aleppo.local', name: 'U', roles: [], permissions: permissions as Actor['permissions'], allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard' });
-const EDITOR = person(['dashboard.view', 'notes.view']);
-const ADMIN = person(['dashboard.view', 'audit.view', 'notes.view', 'export', 'assessments.approve']);
+const EDITOR = person(['dashboard.view', 'notes.view', 'buildings.view', 'roads.view', 'networks.view', 'utilities.all']);
+const ADMIN = person(['dashboard.view', 'audit.view', 'notes.view', 'export', 'assessments.approve', 'buildings.view', 'roads.view', 'networks.view', 'utilities.all']);
 
 /**
  * GET /assets/dashboard and GET /assets/export/buildings.csv: how the service assembles what PostgreSQL counted.
@@ -50,7 +50,7 @@ describe('AssetsService.dashboard', () => {
     const { assets } = service(dashboardAnswers);
     const result = await assets.dashboard(EDITOR);
     expect(result.buildings).toMatchObject({ total: 10, assessed: 4, unassessed: 6, damaged: 3, severe: 2, destroyed: 1, averageDamage: 52.5, coverage: { district: 2, use: 5, cost: 1 } });
-    expect(result.buildings.distribution).toEqual({ none: 1, light: 0, moderate: 1, heavy: 0, severe: 1, destroyed: 1 });
+    expect(result.buildings!.distribution).toEqual({ none: 1, light: 0, moderate: 1, heavy: 0, severe: 1, destroyed: 1 });
     expect(result.byDistrict[0].key).toBe('باب النيرب');
     expect(result.roads).toEqual({ total: 5, attention: 1 });
     expect(result.networks).toMatchObject({ total: 2, nodes: 0, segments: 0, byType: [{ utilityType: 'WATER', segments: 4754, simulated: true }] });
@@ -90,7 +90,7 @@ describe('AssetsService.dashboard', () => {
     const result = await assets.dashboard(EDITOR);
     expect(result.footprint).toBeNull();
     expect(result.mostDamaged).toEqual([]);
-    expect(result.buildings.distribution).toEqual({ none: 0, light: 0, moderate: 0, heavy: 0, severe: 0, destroyed: 0 });
+    expect(result.buildings!.distribution).toEqual({ none: 0, light: 0, moderate: 0, heavy: 0, severe: 0, destroyed: 0 });
   });
 });
 

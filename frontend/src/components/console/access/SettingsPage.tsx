@@ -16,6 +16,7 @@ import { Select } from '../Select';
 import { ConfirmDialog } from '../../admin/Dialog';
 import EstimateSettings from '../estimate/EstimateSettings';
 import AiGateSettings from '../ai/AiGateSettings';
+import TelecomSettings from '../telecom/TelecomSettings';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatNumber } from '@/i18n/format';
@@ -36,7 +37,7 @@ function Section({ id, title, description, aside, children }: { id: string; titl
   </section>;
 }
 
-export default function SettingsPage({ request, notify }: PageProps) {
+export default function SettingsPage({ request, notify, access }: PageProps) {
   const { t, language } = useI18n();
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -134,6 +135,7 @@ export default function SettingsPage({ request, notify }: PageProps) {
 
     <EstimateSettings request={request} notify={notify} />
     <AiGateSettings request={request} notify={notify} />
+    {access.canSeeTowers && <TelecomSettings request={request} notify={notify} />}
 
     <Section id="settings-areas" title={t('access.settings.neighborhoods')} description={t('access.settings.neighborhoodsHelp')}
       aside={areas && <p className={styles.count}>{t('access.settings.areasCount', { count: areas.length })}</p>}>

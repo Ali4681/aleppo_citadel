@@ -1,9 +1,5 @@
-/* Hallmark · Access pages (no access, roles, security log, settings, review) · tokens from src/app/tokens.css */
+/* Hallmark · Access pages (roles, security log, settings, review) · tokens from src/app/tokens.css */
 
-.noAccess { display: grid; justify-items: start; gap: var(--space-3); max-inline-size: 560px; margin: var(--space-8) auto; padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
-.noAccess h1 { font: var(--weight-medium) var(--text-20) / var(--leading-20) var(--font-ui); }
-.noAccess p { margin: 0; color: var(--color-text-muted); font-size: var(--text-14); line-height: var(--leading-14); }
-.noAccessMark { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); background: var(--color-surface-2, var(--color-bg)); color: var(--color-text-muted); }
 
 /* Permission checklist, grouped by area */
 .areas { display: grid; gap: var(--space-4); }

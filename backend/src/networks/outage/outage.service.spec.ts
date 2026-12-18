@@ -6,7 +6,7 @@ const line = (a: number, b: number) => ({ type: 'LineString', coordinates: [[a, 
 const network = { utilityType: 'WATER', source: 'simulated' };
 const node = (id: string, x: number, extra: Record<string, unknown> = {}) => ({ id, externalId: id, nodeKind: 'JUNCTION', status: 'ACTIVE', condition: 'UNKNOWN', district: null, geometry: point(x), source: 'simulated', network, ...extra });
 const segment = (id: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({ id, externalId: id, fromNodeId: from, toNodeId: to, status: 'ACTIVE', condition: 'UNKNOWN', district: null, lengthMeters: 100, geometry: line(0, 1), source: 'simulated', network, ...extra });
-const actor = { id: 'a', email: 'a@x', name: 'a', roles: [], permissions: [], allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard' } as unknown as Actor;
+const actor = { id: 'a', email: 'a@x', name: 'a', roles: [], permissions: ['networks.view', 'utilities.all'], allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard' } as unknown as Actor;
 
 describe('OutageService', () => {
   // tank — a — b ×(maintenance) c — d   and   a — p (PLANNED) — e,  island x — y without a source.

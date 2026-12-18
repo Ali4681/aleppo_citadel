@@ -18,7 +18,7 @@ import { formatNumber } from '@/i18n/format';
 type PermissionRow = { key: string; area: string; nameEn: string; nameAr: string };
 type Role = { id: string; key: string; nameAr: string; nameEn: string; descriptionAr: string | null; descriptionEn: string | null; isSystem: boolean; landing: string; permissions: string[]; userCount: number };
 type Form = { key: string; nameAr: string; nameEn: string; descriptionAr: string; descriptionEn: string; landing: string; permissions: string[] };
-const AREA_LABEL: Record<string, MessageKey> = { overview: 'access.area.overview', data: 'access.area.data', fields: 'access.area.fields', workflow: 'access.area.workflow', reports: 'access.area.reports', admin: 'access.area.admin' };
+const AREA_LABEL: Record<string, MessageKey> = { overview: 'access.area.overview', data: 'access.area.data', fields: 'access.area.fields', workflow: 'access.area.workflow', reports: 'access.area.reports', admin: 'access.area.admin', utilities: 'access.area.utilities' };
 const LANDINGS = ['dashboard', 'buildings', 'review', 'costs', 'heritage', 'map'] as const;
 const LANDING_LABEL: Record<(typeof LANDINGS)[number], MessageKey> = { dashboard: 'console.nav.dashboard', buildings: 'admin.section.buildings', review: 'access.nav.review', costs: 'access.nav.costs', heritage: 'access.nav.heritage', map: 'console.nav.map3d' };
 const ADMIN = 'system_admin';

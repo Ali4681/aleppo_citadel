@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import styles from './shell.module.css';
 import { Badge, Count, Icon, IconButton, Shortcut, cx, useDismiss, useFocusTrap, type Tone } from './ui';
 import { useStoredState } from './storage';
-import { displayName, initials, roleNames, type Can, type ConsoleUser, type Request } from './session';
-import { inSidebar } from './AdminConsole';
+import { displayName, initials, roleNames, type Access, type Can, type ConsoleUser, type Request } from './session';
+import type { NavId } from '@/lib/access';
 import CommandPalette, { type PaletteBuilding } from './CommandPalette';
 import PreferenceControls from '@/ui/PreferenceControls';
 import type { ViewerIconName } from '@/lib/map/viewer-icons';
@@ -17,17 +17,17 @@ import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
 import { formatDateTime, formatNumber } from '@/i18n/format';
 
-export type NavId = 'dashboard' | 'map' | 'buildings' | 'roads' | 'networks' | 'review' | 'submissions' | 'costs' | 'heritage' | 'reports' | 'audit' | 'users' | 'roles' | 'security' | 'settings' | 'profile';
+export type { NavId };
 export type Crumb = { label: string; onClick?: () => void };
 type NavItem = { id: NavId; label: MessageKey; icon: ViewerIconName; count?: number; href?: string; attention?: boolean };
 type NavGroup = { id: 'overview' | 'map' | 'data' | 'work' | 'reports' | 'admin' | 'account'; label: MessageKey; items: NavItem[] };
-type Counts = { buildings?: number; roads?: number; networks?: number; review?: number; submissions?: number };
+type Counts = { buildings?: number; roads?: number; networks?: number; towers?: number; review?: number; submissions?: number };
 type AuditEntry = { id: string; action: string; entityType: string; createdAt: string; actor?: string | null; actorName?: string | null; building?: { name?: string | null; nameAr?: string | null; externalId?: string | null } | null; road?: { name?: string | null; nameAr?: string | null } | null };
 
 const WIDE = '(min-width: 1280px)';
 const SIDEBAR_KEY = 'console.sidebar';
 const SEEN_KEY = 'console.changes.seen';
-const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments' };
+const entityLabel: Record<string, MessageKey> = { building: 'admin.section.buildings', road: 'admin.section.roads', network: 'admin.section.networks', networkNode: 'admin.section.network-nodes', networkSegment: 'admin.section.network-segments', tower: 'telecom.towers.one', coverage_settings: 'telecom.settings.title' };
 const actionTone = (action: string): Tone => (action === 'DELETE' ? 'danger' : action === 'CREATE' ? 'success' : action === 'RESTORE' ? 'info' : 'neutral');
 
 function useMedia(query: string) {
@@ -111,8 +111,8 @@ function RecentChanges({ request, onOpenLog }: { request: Request; onOpenLog: ()
   </div>;
 }
 
-export default function ConsoleShell({ user, request, can, active, onNavigate, counts, crumbs, onChangePassword, onSignOut, onOpenBuilding, children }: {
-  user: ConsoleUser | null; request: Request; can: Can; active: NavId; onNavigate: (id: NavId) => void; counts: Counts; crumbs: Crumb[];
+export default function ConsoleShell({ user, request, can, access, active, onNavigate, counts, crumbs, onChangePassword, onSignOut, onOpenBuilding, children }: {
+  user: ConsoleUser | null; request: Request; can: Can; access: Access; active: NavId; onNavigate: (id: NavId) => void; counts: Counts; crumbs: Crumb[];
   onChangePassword: () => void; onSignOut: () => void; onOpenBuilding: (building: PaletteBuilding) => void; children: ReactNode;
 }) {
   const { t, language } = useI18n();
@@ -201,7 +201,7 @@ export default function ConsoleShell({ user, request, can, active, onNavigate, c
   const groups: NavGroup[] = [
     { id: 'overview', label: 'console.nav.groupOverview', items: [{ id: 'dashboard', label: 'console.nav.dashboard', icon: 'overview' }] },
     { id: 'map', label: 'console.nav.groupMap', items: [{ id: 'map', label: 'console.nav.map3d', icon: 'map' }] },
-    { id: 'data', label: 'console.nav.groupData', items: [{ id: 'buildings', label: 'admin.section.buildings', icon: 'building', count: counts.buildings }, { id: 'roads', label: 'console.nav.roads', icon: 'road', count: counts.roads }, { id: 'networks', label: 'console.nav.networks', icon: 'network', count: counts.networks }] },
+    { id: 'data', label: 'console.nav.groupData', items: [{ id: 'buildings', label: 'admin.section.buildings', icon: 'building', count: counts.buildings }, { id: 'roads', label: 'console.nav.roads', icon: 'road', count: counts.roads }, { id: 'networks', label: 'console.nav.networks', icon: 'network', count: counts.networks }, { id: 'towers', label: 'telecom.nav.towers', icon: 'tower', count: counts.towers }] },
     { id: 'work', label: 'access.nav.groupWork', items: [
       { id: 'review', label: 'access.nav.review', icon: 'check', count: counts.review, attention: Boolean(counts.review) },
       { id: 'submissions', label: 'access.nav.submissions', icon: 'edit', count: counts.submissions || undefined, attention: Boolean(counts.submissions) },
@@ -294,7 +294,7 @@ export default function ConsoleShell({ user, request, can, active, onNavigate, c
       </button>}
       <nav className={styles.sideNav} aria-label={t('admin.nav.sections')}>
         {groups.map((group) => {
-          const items = group.items.filter((item) => inSidebar(can, item.id));
+          const items = group.items.filter((item) => access.inSidebar(item.id));
           if (!items.length) return null;
           const open = groupsOpen[group.id] !== false;
           return <div key={group.id} className={styles.group} data-open={open ? 'true' : 'false'}>
@@ -329,6 +329,6 @@ export default function ConsoleShell({ user, request, can, active, onNavigate, c
     </main>
 
     <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} request={request} onNavigate={go} onOpenBuilding={onOpenBuilding}
-      onToggleSidebar={toggleSidebar} onSignOut={onSignOut} can={can} returnFocus={searchTrigger} />
+      onToggleSidebar={toggleSidebar} onSignOut={onSignOut} access={access} returnFocus={searchTrigger} />
   </div>;
 }

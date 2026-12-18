@@ -31,6 +31,11 @@
 .kpis { --kpi-cols: 7; display: grid; grid-template-columns: repeat(var(--kpi-cols), minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .kpis[data-count='8'] { --kpi-cols: 4; }
 .kpis[data-count='9'], .kpis[data-count='10'] { --kpi-cols: 5; }
+/* Fewer cards (a utility company sees its own network only): one row of equal cards; 11–12 (telecom for directors) in two rows of 6. */
+.kpis[data-count='1'], .kpis[data-count='2'], .kpis[data-count='3'] { --kpi-cols: 3; }
+.kpis[data-count='4'] { --kpi-cols: 4; }
+.kpis[data-count='5'] { --kpi-cols: 5; }
+.kpis[data-count='6'], .kpis[data-count='11'], .kpis[data-count='12'] { --kpi-cols: 6; }
 .kpis > li { min-inline-size: 0; container-type: inline-size; }
 .kpi {
   display: grid; align-content: start; gap: var(--space-1); inline-size: 100%; block-size: 100%; min-block-size: 116px; padding: var(--space-4); margin: 0;
@@ -61,6 +66,7 @@ button.kpi:focus-visible { outline: 2px solid var(--color-focus); outline-offset
 .rowA { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-5); align-items: stretch; }
 .rowB { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-5); align-items: stretch; }
 .rowC { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-5); align-items: start; }
+.rowC[data-cards='1'] { grid-template-columns: minmax(0, 1fr); }
 .card { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
 .wide {}
 .cardHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 48px; padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--color-border); }
@@ -168,6 +174,29 @@ button.barRow:focus-visible { outline: 2px solid var(--color-focus); outline-off
 .barValue { display: grid; justify-items: end; font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-mono); font-variant-numeric: tabular-nums; }
 .barValue small { color: var(--color-text-muted); font: var(--weight-regular) var(--text-12) / var(--leading-12) var(--font-ui); white-space: nowrap; }
 .barNote { margin-block-start: var(--space-1); color: var(--color-text-muted); font-size: var(--text-12); }
+/* ───────── A utility company's network, and telecom coverage ───────── */
+.networkGrid { display: grid; gap: var(--space-5); }
+.networkFigures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-4); }
+.networkFigures > div { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-sunken); }
+.networkFigures dt { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.networkFigures dd { margin: 0; font: var(--weight-medium) var(--text-20) / var(--leading-20) var(--font-mono); font-variant-numeric: tabular-nums; }
+.networkLists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.networkLists h3 { font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }
+.networkLists > div > p { margin: var(--space-2) 0 0; }
+.plainList { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.plainList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--color-border); }
+.plainList li:last-child { border-block-end: 0; }
+.plainList li > span { display: grid; min-inline-size: 0; }
+.plainList strong { overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.plainList small { color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.tableScroll { overflow-x: auto; }
+.coverageTable { inline-size: 100%; border-collapse: collapse; font-size: var(--text-13); }
+.coverageTable th, .coverageTable td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--color-border); text-align: end; white-space: nowrap; }
+.coverageTable th:first-child { text-align: start; }
+.coverageTable thead th { color: var(--color-text-muted); font-weight: var(--weight-medium); }
+.coverageTable tbody th { font-weight: var(--weight-medium); }
+.coverageTable td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.coverageTable tbody tr:last-child > * { border-block-end: 0; }
 .footnote { margin: 0; color: var(--color-text-muted); font-size: var(--text-12); }
 
 @keyframes pop { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
@@ -178,6 +207,8 @@ button.barRow:focus-visible { outline: 2px solid var(--color-focus); outline-off
   .kpis[data-count='9'] { --kpi-cols: 3; }
   .kpis[data-count='10'] { --kpi-cols: 5; }
   .rowA, .rowB, .rowC { grid-template-columns: minmax(0, 1fr); }
+  .networkFigures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .networkLists { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 620px) {
   .kpis, .kpis[data-count] { --kpi-cols: 2; }

@@ -4,6 +4,8 @@
  * (the proxy already refuses the page and its files without one). ?pending=1 asks for submitted assessments too;
  * the API honours it only for approvers.
  */
+import { accessOf } from '../access';
+
 const TOKEN_KEY = 'aleppo-assets-token';
 const USER_KEY = 'aleppo-assets-user';
 const API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1').replace(/\/$/, '');
@@ -39,8 +41,11 @@ export function mapSession() {
     if (response.status === 401) signIn();
     return response;
   };
+  const access = accessOf(permissions);
   return {
     token, includePending,
+    /** The same helper as the console (src/lib/access.ts): layers, panels and actions follow it. */
+    access,
     can: (permission: string) => permissions.includes(permission),
     fetch: call,
     /** Saves an authenticated export (GeoJSON) as a file. */

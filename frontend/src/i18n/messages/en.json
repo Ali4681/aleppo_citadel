@@ -98,7 +98,13 @@
       "localeNote": "Names and categories follow the interface language; the original source tags stay unchanged.",
       "cafeCorrection": "Display position corrected from your description: in front of the stair foot, to its right when facing the citadel. This is not a surveyed coordinate.",
       "landmark": "Landmark",
-      "unnamedBuilding": "Unnamed building"
+      "unnamedBuilding": "Unnamed building",
+      "mosquePhoto": {
+        "alt": "The Great Umayyad Mosque of Aleppo and its minaret before the war, seen from above",
+        "caption": "The Great Mosque before the war, with its minaret still standing (destroyed in 2013).",
+        "credit": "Photo:",
+        "cropped": "cropped"
+      }
     },
     "canvas": {
       "label": "Aleppo 3D scene — drag to orbit and double-click to approach",
@@ -1353,7 +1359,8 @@
         "topTitle": "No damaged buildings recorded",
         "district": "No building has a district recorded."
       },
-      "footnote": "Figures are counted in the database when the page loads, {date}."
+      "footnote": "Figures are counted in the database when the page loads, {date}.",
+      "descriptionUtility": "Your network now: what is out of service, the buildings it leaves without service, and the critical segments."
     },
     "roads": {
       "quick": {
@@ -1474,13 +1481,8 @@
       "fields": "Field-level edits",
       "workflow": "Assessment workflow",
       "reports": "Reports and logs",
-      "admin": "Administration"
-    },
-    "noAccess": {
-      "title": "You don’t have access to this page",
-      "body": "Your role does not include “{section}”.",
-      "help": "If you need it for your work, ask a system administrator to change your role.",
-      "home": "Go to your start page"
+      "admin": "Administration",
+      "utilities": "Utility networks"
     },
     "error": {
       "forbidden": "Your role does not allow this. Ask a system administrator if you need it.",
@@ -1974,6 +1976,24 @@
       "STORMWATER": "Stormwater",
       "ELECTRICITY": "Electricity",
       "TELECOMMUNICATIONS": "Telecom"
+    },
+    "company": {
+      "title": "Your network now",
+      "segmentsOut": "Segments out of service",
+      "nodesOut": "Nodes out of service",
+      "buildingsWithout": "Buildings without service",
+      "kmWithout": "Without service",
+      "km": "{value} km",
+      "affected": "Buildings affected by your network",
+      "affectedEmpty": "No building is without service on your network.",
+      "critical": "Critical segments",
+      "criticalNote": "Segments that alone would cut buildings off",
+      "more": "More not shown: {count}",
+      "criticalEmpty": "No single segment would cut buildings off.",
+      "criticalCuts": "Buildings it would cut off: {count}",
+      "openAnalysis": "Open the analysis on the map",
+      "nodesOutNote": "Nodes out of service: {count}",
+      "kmTotal": "Of {value} km in the network"
     }
   },
   "aiGate": {
@@ -2006,6 +2026,180 @@
       "too_small": "Photo too small",
       "blank": "Blank photo",
       "too_dark": "Too dark to see"
+    }
+  },
+  "telecom": {
+    "nav": {
+      "towers": "Telecom towers"
+    },
+    "estimateNote": "Coverage is an estimate from a propagation model, not field measurement.",
+    "operator": {
+      "both": "Both operators",
+      "MTN": "MTN",
+      "SYRIATEL": "Syriatel"
+    },
+    "technology": {
+      "best": "Best available"
+    },
+    "level": {
+      "excellent": "Excellent",
+      "good": "Good",
+      "weak": "Weak",
+      "none": "No coverage"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "DOWN": "Down",
+      "MAINTENANCE": "Maintenance",
+      "PLANNED": "Planned",
+      "deleted": "Deleted"
+    },
+    "unit": {
+      "m": "m",
+      "dbm": "dBm",
+      "mhz": "MHz",
+      "deg": "°",
+      "db": "dB"
+    },
+    "field": {
+      "name": "Tower",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "operator": "Operator",
+      "technologies": "Technologies",
+      "status": "Status",
+      "height": "Antenna height",
+      "groundElevation": "Ground elevation",
+      "longitude": "Longitude",
+      "latitude": "Latitude",
+      "eirp": "EIRP",
+      "band": "Band",
+      "sectors": "Sectors",
+      "azimuth": "Azimuth",
+      "beamwidth": "Beamwidth",
+      "notes": "Notes",
+      "source": "Source",
+      "district": "Neighbourhood"
+    },
+    "filter": {
+      "operator": "Operator",
+      "technology": "Technology",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "deleted": "Show deleted towers"
+    },
+    "towers": {
+      "one": "Telecom tower",
+      "description": "MTN and Syriatel masts, their technologies and status. Add, move and edit towers on the 3D map.",
+      "openMap": "Open on the map",
+      "add": "Add tower",
+      "shown": "Towers shown",
+      "shownNote": "Matching the filters",
+      "active": {
+        "one": "{count} active",
+        "other": "{count} active"
+      },
+      "sample": "Sample data (simulated)",
+      "manual": "Entered manually",
+      "changeStatus": "Change the status of {name}",
+      "statusChanged": "The status of {name} was changed.",
+      "deleted": "{name} was deleted.",
+      "restored": "{name} was restored.",
+      "created": "{name} was added.",
+      "saved": "{name} was saved.",
+      "moved": "{name} was moved.",
+      "showOnMap": "Show {name} on the map",
+      "restore": "Restore {name}",
+      "delete": "Delete {name}",
+      "emptyTitle": "No towers match these filters",
+      "emptyBody": "Change the operator, technology or status filter to see more towers.",
+      "sampleNote": "Simulated tower for demonstration; not a real site."
+    },
+    "coverage": {
+      "buildingsTitle": "Buildings by coverage level",
+      "computing": "The coverage is being recalculated. The map shows the last result until it is ready."
+    },
+    "dashboard": {
+      "title": "Telecom",
+      "towers": "Towers",
+      "towersNote": "{active} active, {down} down, {maintenance} in maintenance",
+      "coverage": "Buildings with good or excellent {technology} coverage",
+      "coverageNote": "Both operators, best server",
+      "towersMTN": "MTN towers",
+      "towersSYRIATEL": "Syriatel towers",
+      "coverage4GMTN": "MTN 4G coverage",
+      "coverage4GSYRIATEL": "Syriatel 4G coverage",
+      "coverageKpiNote": "Buildings at good or excellent: {count} · estimate",
+      "coverageTable": "Telecom coverage of buildings",
+      "operator": "Operator",
+      "coverageTableNote": "Share of buildings at good or excellent per operator and technology; both operators takes the best server."
+    },
+    "settings": {
+      "title": "Telecom coverage",
+      "description": "The propagation model and the level thresholds of the coverage estimate. Saving recalculates the coverage in the background.",
+      "grid": "Grid cell size",
+      "receiver": "Phone height",
+      "range": "Maximum range",
+      "cityCorrection": "COST-231 city correction (Cm)",
+      "obstruction": "Loss per building in the way",
+      "obstructionMax": "Most loss from buildings",
+      "frontToBack": "Sector front-to-back ratio",
+      "thresholds": "Level thresholds",
+      "thresholdsHelp": "Lower bounds in dBm. Excellent must be above good, and good above weak.",
+      "model": "Model",
+      "metric": "Measured as",
+      "excellentFrom": "Excellent from",
+      "goodFrom": "Good from",
+      "weakFrom": "Weak from",
+      "modelHata": "COST-231 Hata (urban)",
+      "modelUma": "3GPP TR 38.901 Urban Macro",
+      "saved": "The coverage settings were saved. The coverage is being recalculated.",
+      "save": "Save coverage settings",
+      "reset": "Use the defaults",
+      "orderError": "Excellent must be above good, and good above weak."
+    },
+    "map": {
+      "layer": "Telecom",
+      "towers": "Towers",
+      "coverage": "Coverage estimate",
+      "opacity": "Opacity",
+      "legend": "Coverage levels",
+      "showTowers": "Show towers",
+      "showCoverage": "Show coverage",
+      "add": "Add tower",
+      "addHint": "Click on the map where the tower stands.",
+      "cancel": "Cancel",
+      "placeHere": "Place the tower here",
+      "edit": "Edit",
+      "save": "Save",
+      "move": "Move",
+      "moveHint": "Drag the tower, or click a new place on the map. You can also type the coordinates in the form.",
+      "delete": "Delete",
+      "restore": "Restore",
+      "close": "Close",
+      "addSector": "Add sector",
+      "removeSector": "Remove sector",
+      "omni": "No sectors: an omnidirectional antenna.",
+      "counts": "MTN {mtn} · Syriatel {syriatel}",
+      "whatIf": "What if towers go off",
+      "whatIfHelp": "Pick towers on the map or in the list to switch them off. Nothing is saved.",
+      "whatIfOff": "Switch off",
+      "whatIfOn": "Switch on",
+      "reset": "Reset",
+      "drops": "{count} buildings drop a level",
+      "dropsLine": "{operator} {technology}: {dropped} buildings drop a level, {lost} lose coverage",
+      "noDrops": "No building drops a level.",
+      "towersOff": {
+        "one": "One tower switched off",
+        "other": "{count} towers switched off"
+      },
+      "buildingLine": "Coverage (estimate)",
+      "noTech": "no {technology}",
+      "loading": "Loading the coverage…",
+      "error": "The coverage could not be loaded.",
+      "invalid": "Check the highlighted fields.",
+      "needTechnology": "Choose at least one technology.",
+      "confirmDelete": "Confirm: delete the tower"
     }
   }
 }

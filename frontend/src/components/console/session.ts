@@ -9,15 +9,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/i18n/react';
 import { apiErrorMessage } from '../admin/errors';
 
-/** The permission keys the API checks (backend src/access/catalog.ts). */
-export type Permission =
-  | 'dashboard.view' | 'map.view' | 'buildings.view' | 'buildings.edit' | 'roads.view' | 'roads.edit' | 'networks.view' | 'networks.edit'
-  | 'notes.view' | 'records.delete' | 'areas.all' | 'costs.edit' | 'heritage.edit' | 'assessments.submit' | 'assessments.approve'
-  | 'export' | 'export.costs' | 'audit.view' | 'audit.view_own' | 'users.manage' | 'roles.manage' | 'security.view' | 'settings.manage';
+import { accessOf, type Access, type Permission, type UtilityType } from '@/lib/access';
+
+export type { Access, Permission };
 export type RoleSummary = { id?: string; key: string; nameAr: string; nameEn: string; landing?: string };
 export type ConsoleUser = {
   id: string; name: string; email: string;
   roles?: RoleSummary[]; permissions?: Permission[]; allAreas?: boolean; districts?: string[]; mustChangePassword?: boolean; landing?: string;
+  /** The utility networks the person works with (from the API; the console derives the same from the permissions). */
+  utilityTypes?: UtilityType[];
 };
 export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 export type Can = (permission: Permission) => boolean;
@@ -43,7 +43,9 @@ export function initials(user: Pick<ConsoleUser, 'name' | 'email'> | null): stri
 /** The role names, in the interface language ("Field engineer", "مهندس كشف ميداني"). */
 export const roleNames = (roles: RoleSummary[] | undefined, language: string) => (roles ?? []).map((role) => (language === 'en' ? role.nameEn : role.nameAr) || role.key).join(language === 'en' ? ', ' : '، ');
 
-export const permissionsOf = (user: ConsoleUser | null): Can => (permission) => Boolean(user?.permissions?.includes(permission));
+/** What the signed-in person may see and use (src/lib/access.ts). */
+export const accessFor = (user: ConsoleUser | null): Access => accessOf(user?.permissions);
+export const permissionsOf = (user: ConsoleUser | null): Can => accessFor(user).can;
 
 /** Hands the token to the Next server (httpOnly cookie for the map and its files), or clears it. */
 async function syncServerSession(token: string) {

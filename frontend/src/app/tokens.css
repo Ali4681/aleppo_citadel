@@ -225,6 +225,17 @@
   --network-cut-off: #646a75;
   --network-no-service: #7c3aed;
   --network-hover: #ffda68;
+  /* Telecom towers and the coverage ESTIMATE (src/lib/map/towers.ts). Operator tops are blue and orange; never red
+     (damage) or violet (no service). Coverage levels: dark green, light green, amber, gray. */
+  --telecom-mtn: #2563eb;
+  --telecom-syriatel: #d9700f;
+  --telecom-mast: #8a8f98;
+  --coverage-excellent: #1f6f3d;
+  --coverage-good: #6fbf5e;
+  --coverage-weak: #e0a526;
+  --coverage-none: #8b9099;
+  /* Buildings whose coverage level drops in a tower what-if (outlined on the map). */
+  --coverage-drop: #b45309;
   --voxel-buildings: #d6c5a5;
   --voxel-roads: #7fc7d3;
   --voxel-green: #568a6b;
@@ -237,3 +248,14 @@
   --start-x: 1;
 }
 [dir='ltr'] { --start-x: -1; }
+/* Telecom dark values: after the scene block and more specific than it, so they win in the dark theme. */
+:root[data-theme='dark'] {
+  --telecom-mtn: #6b9cf5;
+  --telecom-syriatel: #f29a4a;
+  --telecom-mast: #a3a8b1;
+  --coverage-excellent: #2f9a58;
+  --coverage-good: #9ad58a;
+  --coverage-weak: #f0b94a;
+  --coverage-none: #6b7079;
+  --coverage-drop: #f59e0b;
+}

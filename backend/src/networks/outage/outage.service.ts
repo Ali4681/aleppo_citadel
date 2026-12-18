@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UtilityType } from '../../generated/prisma/enums.js';
-import { inScope, roleKeys, type Actor } from '../../access/access.js';
+import { canSeeUtility, demandUtility, inScope, roleKeys, type Actor } from '../../access/access.js';
 import { computeLinks } from './links.js';
 import { bridges, buildGraph, causes, reach, type Broken, type Graph, type Reach } from './graph.js';
 import { FLOWS_TO_SOURCE, LINK_MAX_DISTANCE_M, NOT_BUILT_STATUSES, OUT_OF_SERVICE_CONDITIONS, OUT_OF_SERVICE_STATUSES, SOURCE_KINDS } from './outage.config.js';
@@ -151,9 +151,11 @@ export class OutageService {
     return { id: rows.map((row) => row.id), index: new Map(rows.map((row, position) => [row.id, position])), externalId: rows.map((row) => row.externalId), district: rows.map((row) => row.district), geometry: rows.map((row) => row.geometry) };
   }
 
-  private async network(type: string) {
-    const { networks, buildings } = await this.load();
+  private async network(type: string, actor: Actor) {
     if (!TYPES.includes(type as UtilityType)) throw new BadRequestException(`Unknown utility type: ${type}. Use ${TYPES.join(', ')}.`);
+    // A utility company only analyses its own network.
+    demandUtility(actor, type);
+    const { networks, buildings } = await this.load();
     const network = networks.get(type as UtilityType);
     if (!network) throw new NotFoundException({ message: `There is no ${type} network data.`, code: 'NO_NETWORK' });
     return { network, buildings };
@@ -184,7 +186,7 @@ export class OutageService {
 
   private async compute(type: string, actor: Actor, breaks: Breaks | null) {
     const started = performance.now();
-    const { network, buildings } = await this.network(type);
+    const { network, buildings } = await this.network(type, actor);
     const whatIf = Boolean(breaks && ((breaks.segmentIds?.length ?? 0) + (breaks.nodeIds?.length ?? 0) > 0 || breaks.includeCurrent === false));
     const broken = whatIf ? this.breaksFor(network, breaks) : network.current;
     const result = whatIf ? reach(network.graph, network.isSource, broken) : network.now;
@@ -245,6 +247,7 @@ export class OutageService {
     const without = new Set<string>(), notCovered = new Set<string>();
     const rows = [];
     for (const type of networks.keys()) {
+      if (!canSeeUtility(actor, type)) continue;
       const result = await this.compute(type, actor, null);
       for (const building of result.affectedBuildings) without.add(building.id);
       for (const id of result.notCoveredBuildingIds) notCovered.add(id);
@@ -256,7 +259,7 @@ export class OutageService {
   /** Bridges ranked by the buildings (in the actor's neighbourhoods) each would cut off alone. */
   async critical(type: string, actor: Actor, limit = 20) {
     const started = performance.now();
-    const { network, buildings } = await this.network(type);
+    const { network, buildings } = await this.network(type, actor);
     const weight = new Float64Array(network.graph.n);
     for (const link of buildings.links.get(network.type) ?? []) {
       if (!inScope(actor, buildings.district[link.building])) continue;
@@ -284,6 +287,7 @@ export class OutageService {
     if (position === undefined || !inScope(actor, buildings.district[position])) throw new NotFoundException('Building not found.');
     const services = [];
     for (const network of networks.values()) {
+      if (!canSeeUtility(actor, network.type)) continue;
       const link = (buildings.links.get(network.type) ?? []).find((item) => item.building === position);
       const v = link ? network.nodeIndex.get(link.nodeId) : undefined;
       if (!link || v === undefined) { services.push({ utilityType: network.type, status: 'notLinked' as const, sampleData: network.sampleData, sourceMode: network.now.mode }); continue; }
@@ -298,12 +302,33 @@ export class OutageService {
     return { buildingId, externalId: buildings.externalId[position], services, linksComputedAt: buildings.computedAt };
   }
 
+  /**
+   * Buildings that lose service on the actor's networks now (or with the given what-if breaks): only what a utility
+   * company may see of a building (name, location, use, service status), never damage, costs or heritage.
+   */
+  async affected(type: string, actor: Actor, breaks: Breaks | null = null, limit = 500) {
+    const result = await this.compute(type, actor, breaks);
+    const ids = result.affectedBuildings.slice(0, limit).map((item) => item.id);
+    const rows = await this.prisma.building.findMany({ where: { id: { in: ids } }, select: { id: true, externalId: true, name: true, nameAr: true, use: true, district: true, minLongitude: true, maxLongitude: true, minLatitude: true, maxLatitude: true } });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return {
+      utilityType: result.utilityType, mode: result.mode, sampleData: result.sampleData, total: result.affectedBuildings.length,
+      buildings: result.affectedBuildings.slice(0, limit).flatMap((item) => {
+        const row = byId.get(item.id);
+        return row ? [{
+          id: row.id, externalId: row.externalId, name: row.name, nameAr: row.nameAr, use: row.use, district: row.district, status: 'cutOff' as const,
+          centroid: [(Number(row.minLongitude) + Number(row.maxLongitude)) / 2, (Number(row.minLatitude) + Number(row.maxLatitude)) / 2] as Point,
+        }] : [];
+      }),
+    };
+  }
+
   /** What is configured and found per network: source kinds, sources, out-of-service values, links. */
-  async config() {
+  async config(actor: Actor) {
     const { networks, buildings } = await this.load();
     return {
       outOfServiceStatuses: OUT_OF_SERVICE_STATUSES, notBuiltStatuses: NOT_BUILT_STATUSES, outOfServiceConditions: OUT_OF_SERVICE_CONDITIONS, linkMaxDistanceM: LINK_MAX_DISTANCE_M, linksComputedAt: buildings.computedAt,
-      networks: [...networks.values()].map((network) => ({
+      networks: [...networks.values()].filter((network) => canSeeUtility(actor, network.type)).map((network) => ({
         utilityType: network.type, sourceKinds: SOURCE_KINDS[network.type], flowsToSource: FLOWS_TO_SOURCE[network.type], sampleData: network.sampleData,
         nodes: network.graph.n, segments: network.graph.m, sources: network.isSource.reduce((sum, value) => sum + value, 0), markedSources: network.marked.reduce((sum, value) => sum + value, 0),
         sourceMode: network.now.mode, buildingsLinked: buildings.links.get(network.type)?.length ?? 0,
@@ -314,8 +339,8 @@ export class OutageService {
 
   /** An administrator marks (or unmarks) a node as a service source; written to the change log. */
   async markSource(nodeId: string, source: boolean, actor: Actor, context: { ipAddress?: string; userAgent?: string }) {
-    const node = await this.prisma.networkNode.findFirst({ where: { id: nodeId, deletedAt: null }, select: { id: true, district: true, sourceMark: { select: { nodeId: true } } } });
-    if (!node || !inScope(actor, node.district)) throw new NotFoundException('Network node not found.');
+    const node = await this.prisma.networkNode.findFirst({ where: { id: nodeId, deletedAt: null }, select: { id: true, district: true, sourceMark: { select: { nodeId: true } }, network: { select: { utilityType: true } } } });
+    if (!node || !inScope(actor, node.district) || !canSeeUtility(actor, node.network.utilityType)) throw new NotFoundException('Network node not found.');
     const before = Boolean(node.sourceMark);
     if (before !== source) {
       await this.prisma.$transaction(async (tx) => {

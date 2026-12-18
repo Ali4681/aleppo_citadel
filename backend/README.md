@@ -22,12 +22,29 @@ are its only clients.
 copy .env.example .env          # then edit it, see the table below
 docker compose up -d postgres   # or use a PostgreSQL you already have
 npm install                     # also runs prisma generate
-npm run dev                     # migrations + map import + sample networks, then the API with reload on :8000
+npm run dev                     # migrations + seeds (only what is missing), then the API with reload on :8000
 ```
 
-`npm run dev` runs `db:setup` before starting (npm's `predev` hook): pending migrations, the map import (skipped once
-done) and the sample networks (only what is missing). Test accounts are **not** part of it, because that seed resets
-their passwords and roles each time.
+`npm run dev` runs `db:setup` (`scripts/dev-setup.ts`) before starting, through npm's `predev` hook, so it does not
+run again on watch restarts. It prints one line per step and never blocks the server: a failing step is reported and
+the next one runs, and the whole setup gives up after 120 s. In order:
+
+| Step | What it adds | Alone |
+| --- | --- | --- |
+| migrations | `prisma migrate deploy`, only when a migration folder is not applied yet | `npm run db:deploy` |
+| access | permissions and built-in roles from `src/access/catalog.ts` (also synced at API start); one-time grants | `npm run db:seed-access` |
+| settings | default settings (the coverage model, below) | `npm run db:seed-settings` |
+| map | the buildings and roads import, once | `npm run db:import-map` |
+| networks | missing sample networks, sources and ties | `npm run db:seed-networks` |
+| towers | 16 sample telecom towers, then the coverage cache | `npm run db:seed-towers` |
+| test-users | one test account per role (needs `TEST_USERS_PASSWORD` in the shell; skipped without it) | `npm run db:seed-test-users` |
+
+Every seed is **add-only and idempotent**: records have stable IDs, and each one added is recorded in `seed_markers`
+(seed + record id). A record that is already marked is never created again, so a sample tower or test account that
+someone edited keeps its edits, and one someone deleted stays deleted. When nothing is missing the whole setup takes
+about a second. Sample records say so: towers are named "(sample data)" / "(بيانات تجريبية)" with `source = simulated`.
+`db:seed-test-users -- --reset` restores the test accounts' passwords and roles (the old behaviour), `-- --remove`
+deletes them.
 
 The first administrator is created at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` when the database has no
 active system administrator. To get one test account per role:
@@ -58,7 +75,7 @@ Then start the console in `../frontend` with `NEXT_PUBLIC_API_URL=http://localho
 | --- | --- |
 | `npm run dev` | Runs `db:setup` first, then starts the API with reload. `npm run build` + `npm run start:prod` for production |
 | `npm run dev:fast` | Starts the API with reload, without `db:setup` (about 25 s faster when the database is already set up) |
-| `npm run db:setup` | Apply migrations, import the map, add missing sample networks. Every step is safe to rerun and keeps edits made in the console |
+| `npm run db:setup` | Everything `npm run dev` runs first (see the table above). Every step is safe to rerun and keeps edits made in the console |
 | `npm test` | Unit tests (Vitest). `npm run test:e2e` checks every route's access policy |
 | `npm run lint`, `npm run format` | oxlint and Prettier |
 | `npm run db:migrate -- --name <change>` | Create a migration after editing `prisma/schema.prisma` |
@@ -66,7 +83,10 @@ Then start the console in `../frontend` with `NEXT_PUBLIC_API_URL=http://localho
 | `npm run db:studio` | Prisma Studio |
 | `npm run db:import-map` | Import buildings and roads from the existing GeoJSON (safe to rerun) |
 | `npm run db:seed-networks` | Sample networks (`-- --reset`, `-- --check`, `-- --sources-only`) |
-| `npm run db:seed-test-users` | One test account per role (needs `TEST_USERS_PASSWORD`) |
+| `npm run db:seed-test-users` | One test account per role, add-only (needs `TEST_USERS_PASSWORD`; `-- --reset`, `-- --remove`) |
+| `npm run db:seed-access` | Permissions, built-in roles and one-time grants |
+| `npm run db:seed-settings` | Default settings that are missing |
+| `npm run db:seed-towers` | Sample telecom towers that were never added, then the coverage cache |
 | `npm run db:link-networks` | Rebuild building ↔ network links (`-- --max-distance 50`) |
 | `npm run db:import-neighbourhoods -- --file <geojson>` | Store neighbourhood boundaries |
 | `npm run db:assign-districts` | Set the district of network nodes and segments from the boundaries |
@@ -105,8 +125,8 @@ every request in and checks **permissions**, never role names; a route without a
 `test/app.e2e-spec.ts` checks every route.
 
 Permissions are data (tables `permissions`, `roles`, `role_permissions`, `user_roles`, `user_areas`,
-`neighborhoods`). The catalog and the seven built-in roles live in `src/access/catalog.ts` and are synced at startup;
-new roles are created in the console.
+`neighborhoods`). The catalog and the eleven built-in roles live in `src/access/catalog.ts` and are synced at startup
+(`src/access/sync.ts`); new roles are created in the console.
 
 | Role | Can |
 | --- | --- |
@@ -117,6 +137,20 @@ new roles are created in the console.
 | `cost_estimator` | view all, edit only `repairCost` and `costCurrency`, export cost reports |
 | `heritage_specialist` | view all, edit only `heritageProtected`, `constructionYear`, `material`, `heritageNotes` |
 | `read_only_official` | dashboard, map and lists; internal notes hidden |
+| `water_company` | dashboard, map, change log (own), the water network: view, edit, outage, what-if, critical segments |
+| `electricity_company` | the same for the electricity network |
+| `wastewater_company` | the same for the wastewater and stormwater networks |
+| `telecom_company` | the same for the telecommunications network, plus every MTN and Syriatel tower (`towers.view`, `towers.edit`) and the coverage |
+
+- **Utility scope**: `utility.water`, `utility.electricity`, `utility.wastewater` (also stormwater) and
+  `utility.telecom` limit a person to those networks; `utilities.all` sees every network (granted once to the roles
+  that had `networks.view` before). Without either, no network is visible (fail closed). `src/access/access.ts`
+  (`utilityScope`, `demandUtility`) applies it to every network, node, segment, outage, what-if, critical-segment,
+  GeoJSON, dashboard, tower and coverage endpoint; another network type answers 403 `UTILITY_FORBIDDEN`. Area scoping
+  still applies on top. Tests: `src/access/utility-scope.spec.ts`.
+- **Utility companies and buildings**: the company roles have no `buildings.view`. They see a building only as
+  "affected by my network" (`GET /networks/outage/affected`: name, location, use, service status), never damage, costs,
+  heritage, users or other networks; the dashboard sends `buildings: null` to them.
 
 - **Field permissions** are enforced in the API: a body with a field the role may not change is refused with 403 and
   the field names.
@@ -176,6 +210,35 @@ ranked by the buildings each alone would cut off. Sources are found by node kind
 `settings.manage` can also mark any node as a source from the map (table `network_sources`). Building links (nearest built node
 of each network within 50 m of the footprint) are computed by the server from the buildings and nodes, so a new or moved
 building or node counts at once, with no restart; `npm run db:link-networks` only writes a stored copy for reports and SQL.
+
+## Telecom towers and coverage
+
+Towers (`telecom_towers`, `src/telecom/`): operator MTN or Syriatel, position, ground elevation, antenna height,
+technologies 2G–5G each with EIRP (dBm) and band (MHz), 0–3 sectors (azimuth, beamwidth; none = omnidirectional),
+status ACTIVE / DOWN / MAINTENANCE / PLANNED. Create, edit, move, status, delete and restore go to the change log
+(`entityType = tower`). Only ACTIVE towers serve.
+
+The coverage is an **estimate from a propagation model, not field measurement** (`coverage.math.ts`,
+`coverage.engine.ts`). A grid of 15 m cells (10–50 m in settings) around the towers; per cell and operator/technology
+the best server's received level:
+
+`received = EIRP + sector gain − path loss − obstruction − reference offset`
+
+| Tech | Path loss | Measured as | Excellent | Good | Weak | None |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2G | COST-231 Hata, urban (Cm = 3 dB) | RxLev | ≥ −70 | ≥ −85 | ≥ −100 | < −100 dBm |
+| 3G | COST-231 Hata, urban | RSCP (CPICH ≈ 10 % of power, −10 dB) | ≥ −75 | ≥ −90 | ≥ −105 | < −105 dBm |
+| 4G | COST-231 Hata, urban | RSRP (per resource element, −30.8 dB) | ≥ −80 | ≥ −95 | ≥ −110 | < −110 dBm |
+| 5G | 3GPP TR 38.901 UMa (LOS when the ray is clear, else NLOS) | SS-RSRP (−35.2 dB) | ≥ −80 | ≥ −95 | ≥ −110 | < −110 dBm |
+
+Sector gain follows 3GPP TR 36.814 (A(θ) = −min(12 (θ/θ3dB)², 25 dB)); every building whose voxel height crosses
+the ray costs 4 dB, at most 20 dB. The thresholds and parameters are in Settings → Telecom coverage (stored as the
+`coverage` setting, audited). The result is cached per tower in memory and in `coverage_cache` (keyed by a hash of
+the towers, settings and buildings), recomputed in the background after any change; requests are answered from the
+last result meanwhile. Buildings get the level at their centroid cell. Endpoints: `GET /telecom/towers`,
+`/telecom/coverage` (Int8 rasters), `/telecom/coverage/buildings` (counts per level), `/telecom/coverage/buildings/:id`,
+`POST /telecom/coverage/what-if` (towers switched off, nothing saved: rasters, counts, drops and the buildings that drop
+a level), `GET/PATCH /telecom/coverage/settings`. All need `towers.view` and the telecom utility.
 
 ## Data model
 

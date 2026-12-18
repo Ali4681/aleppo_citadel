@@ -1,9 +1,10 @@
 'use client';
 /**
  * /admin/assets: the asset console (DESIGN.md §9 to §12). The shell, the session, URL-driven sections and the map frame
- * live here; each page registers itself in PAGES. A section opens only with its permission (SECTION_ACCESS): the
- * sidebar lists only those, and a direct URL to any other shows the no-access page. After sign-in each role lands
- * on its own page (dashboard, buildings, review queue, cost or heritage work list). The API enforces all of it again.
+ * live here; each page registers itself in PAGES. What a person may open comes from one helper (src/lib/access.ts):
+ * the sidebar lists only those sections, and a direct URL to any other quietly goes to the person's home section (no
+ * message). After sign-in each role lands on its own page (dashboard, buildings, review queue, cost or heritage work
+ * list). The API enforces all of it again (403).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import styles from './shell.module.css';
@@ -12,7 +13,9 @@ import BuildingPanel from './buildings/BuildingPanel';
 import type { Selection } from './register/RegisterPage';
 import { BuildingsRegister, NetworksPage, RoadsRegister } from './register/registers';
 import { recordTitle, type Building } from './buildings/fields';
-import { API_BASE, permissionsOf, useConsoleSession, type Can, type ConsoleUser, type Permission, type Request } from './session';
+import { API_BASE, accessFor, useConsoleSession, type Access, type Can, type ConsoleUser, type Request } from './session';
+import { SECTIONS } from '@/lib/access';
+import TowersPage from './telecom/TowersPage';
 import DashboardPage from './dashboard/DashboardPage';
 import SignIn from './login/SignIn';
 import PasswordUpdate from './login/PasswordUpdate';
@@ -26,7 +29,6 @@ import SubmissionsPage from './assessments/SubmissionsPage';
 import AssessmentSheet, { type AssessmentTarget } from './assessments/AssessmentSheet';
 import { CostsPage, HeritagePage } from './worklists/Worklists';
 import ReportsPage from './reports/ReportsPage';
-import NoAccess from './access/NoAccess';
 import ProfilePage from './profile/ProfilePage';
 import { Banner, Icon } from './ui';
 import type { PaletteBuilding } from './CommandPalette';
@@ -39,6 +41,8 @@ export type PageProps = {
   admin: boolean;
   /** The signed-in user's permissions; the UI hides what they cannot do, the API refuses it again. */
   can: Can;
+  /** Utility scope, towers and sections (src/lib/access.ts). */
+  access: Access;
   /** Go to a section; params become the page's own query string (filters, sort, page). */
   navigate: (id: NavId, params?: Record<string, string>) => void;
   notify: (message: string) => void;
@@ -55,43 +59,30 @@ export type PageProps = {
   refreshCounts: () => void;
 };
 type Summary = { buildings: number; roads: number; networks: number };
+type TowerCounts = { total: number };
 type Counts = { pending: number; mine: Record<'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED', number> };
 
 /** The registered pages (the map is the framed 3D viewer below). */
 const PAGES: Partial<Record<NavId, ComponentType<PageProps>>> = {
-  dashboard: DashboardPage, buildings: BuildingsRegister, roads: RoadsRegister, networks: NetworksPage, review: ReviewPage, submissions: SubmissionsPage,
+  dashboard: DashboardPage, buildings: BuildingsRegister, roads: RoadsRegister, networks: NetworksPage, towers: TowersPage, review: ReviewPage, submissions: SubmissionsPage,
   costs: CostsPage, heritage: HeritagePage, reports: ReportsPage, audit: ChangeLogPage, users: UsersPage, roles: RolesPage, security: SecurityLogPage, settings: SettingsPage, profile: ProfilePage,
 };
 
 export const SECTION_LABEL: Record<NavId, MessageKey> = {
-  dashboard: 'console.nav.dashboard', map: 'console.nav.map3d', buildings: 'admin.section.buildings', roads: 'console.nav.roads', networks: 'console.nav.networks',
+  dashboard: 'console.nav.dashboard', map: 'console.nav.map3d', buildings: 'admin.section.buildings', roads: 'console.nav.roads', networks: 'console.nav.networks', towers: 'telecom.nav.towers',
   review: 'access.nav.review', submissions: 'access.nav.submissions', costs: 'access.nav.costs', heritage: 'access.nav.heritage', reports: 'access.nav.reports',
   audit: 'admin.section.audit', users: 'admin.section.users', roles: 'access.nav.roles', security: 'access.nav.security', settings: 'access.nav.settings', profile: 'console.profile.title',
 };
 
-/** Who may open each section: any one of the listed permissions (profile: everyone). */
-export const SECTION_ACCESS: Record<NavId, Permission[]> = {
-  dashboard: ['dashboard.view'], map: ['map.view'], buildings: ['buildings.view'], roads: ['roads.view'], networks: ['networks.view'],
-  review: ['assessments.approve'], submissions: ['assessments.submit'], costs: ['costs.edit'], heritage: ['heritage.edit'], reports: ['export', 'export.costs'],
-  audit: ['audit.view', 'audit.view_own'], users: ['users.manage'], roles: ['roles.manage'], security: ['security.view'], settings: ['settings.manage'], profile: [],
-};
-export const canOpen = (can: Can, id: NavId) => !SECTION_ACCESS[id].length || SECTION_ACCESS[id].some((permission) => can(permission));
-/**
- * Work lists made for one job: "My submissions" for people who send changes for review, cost and heritage lists for
- * people who may change only those fields. Someone who edits every field (an administrator) works in the registers.
- */
-export const inSidebar = (can: Can, id: NavId) => canOpen(can, id) && !((id === 'submissions' || id === 'costs' || id === 'heritage') && can('buildings.edit'));
-
-const SECTIONS = Object.keys(SECTION_LABEL) as NavId[];
-const LANDINGS: Record<string, NavId> = { dashboard: 'dashboard', buildings: 'buildings', review: 'review', costs: 'costs', heritage: 'heritage', map: 'map' };
 const readSection = (): NavId | null => { const value = new URLSearchParams(window.location.search).get('section') as NavId | null; return value && SECTIONS.includes(value) ? value : null; };
 
 export default function AdminConsole() {
   const { t, language } = useI18n();
   const { token, user, ready, ended, request, signIn, signOut, refresh } = useConsoleSession();
   useDocumentTitle(ready && !token ? 'meta.loginTitle' : 'meta.adminTitle');
-  const can = useMemo(() => permissionsOf(user), [user]);
-  const landing: NavId = LANDINGS[user?.landing ?? ''] ?? 'dashboard';
+  const access = useMemo(() => accessFor(user), [user]);
+  const can = access.can;
+  const landing: NavId = access.home(user?.landing);
   const [requested, setRequested] = useState<NavId | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -114,6 +105,16 @@ export default function AdminConsole() {
   }, []);
   const passwordBlocked = Boolean(user?.mustChangePassword);
   useEffect(() => { if (!token || passwordBlocked) return; request<Summary>('/assets/summary').then(setSummary).catch(() => setSummary(null)); }, [request, token, passwordBlocked]);
+  const [towers, setTowers] = useState<TowerCounts | null>(null);
+  useEffect(() => { if (!token || passwordBlocked || !access.canSeeTowers) { setTowers(null); return; } request<TowerCounts>('/telecom/towers').then(setTowers).catch(() => setTowers(null)); }, [access.canSeeTowers, request, token, passwordBlocked]);
+  // A section the person cannot open (a typed or shared URL): go to their home section, without a message.
+  const forbidden = Boolean(user?.permissions && requested && !access.canOpen(requested));
+  useEffect(() => {
+    if (!forbidden) return;
+    const query = new URLSearchParams(window.location.search); query.set('section', landing); query.delete('focus');
+    window.history.replaceState(null, '', `${window.location.pathname}?${query}`);
+    setRequested(landing);
+  }, [forbidden, landing]);
   const refreshCounts = useCallback(() => {
     if (!token || passwordBlocked || !(can('assessments.approve') || can('assessments.submit'))) { setCounts(null); return; }
     request<Counts>('/assessments/counts').then(setCounts).catch(() => setCounts(null));
@@ -168,18 +169,18 @@ export default function AdminConsole() {
   if (passwordBlocked) return <PasswordUpdate user={user} request={request} onChanged={(nextUser, nextToken) => { signIn(nextToken, nextUser); void refresh(); }} onSignOut={() => signOut()} />;
   if (!user?.permissions) return null; // the first /auth/me answer is still on its way
 
-  const allowed = canOpen(can, section);
+  const allowed = access.canOpen(section);
   const Page = allowed ? PAGES[section] : null;
-  const props: PageProps = { request, user, admin, can, navigate, notify: setNotice, selection, select: setSelection, openMap, download, updateSession, assess, refreshCounts };
+  const props: PageProps = { request, user, admin, can, access, navigate, notify: setNotice, selection, select: setSelection, openMap, download, updateSession, assess, refreshCounts };
   const crumbs: Crumb[] = [{ label: t('console.crumbs.root'), onClick: () => navigate(landing) }];
   crumbs.push({ label: t(SECTION_LABEL[section]), onClick: selection ? () => setSelection(null) : undefined });
   if (selection && (section === 'buildings' || section === 'map')) crumbs.push({ label: recordTitle(selection.building, language, t('map.info.unnamedBuilding')) });
 
   return <>
-    <ConsoleShell user={user} request={request} can={can} active={section} onNavigate={(id) => navigate(id)}
-      counts={{ buildings: summary?.buildings, roads: summary?.roads, networks: summary?.networks, review: counts?.pending, submissions: counts?.mine.REJECTED }}
+    <ConsoleShell user={user} request={request} can={can} access={access} active={allowed ? section : landing} onNavigate={(id) => navigate(id)}
+      counts={{ buildings: summary?.buildings, roads: summary?.roads, networks: summary?.networks, towers: towers?.total, review: counts?.pending, submissions: counts?.mine.REJECTED }}
       crumbs={crumbs} onChangePassword={openSecurity} onSignOut={() => signOut()} onOpenBuilding={openBuilding}>
-      {!allowed ? <NoAccess section={t(SECTION_LABEL[section])} onHome={() => navigate(landing)} />
+      {!allowed ? null
         : section === 'map' ? <div className={styles.mapSection}>
           <iframe ref={frame} src={mapFocus ? `/aleppo-3d?focus=${encodeURIComponent(mapFocus)}` : '/aleppo-3d'} title={t('admin.mapFrame')} allowFullScreen />
           {mapError && <div className={styles.mapError}><Banner tone="danger" onDismiss={() => setMapError('')}>{mapError}</Banner></div>}

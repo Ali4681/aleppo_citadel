@@ -57,8 +57,8 @@ export function recordPayload(kind: EditableKind, values: Record<string, string>
   return payload;
 }
 
-export default function RecordPanel({ kind, record: initial, request, can, docked, startInEdit, onAssess, onClose, onSaved, onRemoved }: {
-  kind: Exclude<EditableKind, 'buildings'>; record: Asset; request: Request; can: Can; docked: boolean; startInEdit?: boolean; onAssess?: (target: AssessmentTarget) => void;
+export default function RecordPanel({ kind, record: initial, request, can, utilityTypes, docked, startInEdit, onAssess, onClose, onSaved, onRemoved }: {
+  kind: Exclude<EditableKind, 'buildings'>; record: Asset; request: Request; can: Can; /** The network types the person may work on (the type select lists only these). */ utilityTypes: readonly string[]; docked: boolean; startInEdit?: boolean; onAssess?: (target: AssessmentTarget) => void;
   onClose: () => void; onSaved: (record: Asset, message: string) => void; onRemoved: (record: Asset, message: string) => void;
 }) {
   const { t, language } = useI18n();
@@ -164,7 +164,7 @@ export default function RecordPanel({ kind, record: initial, request, can, docke
     if (field.type === 'select') {
       const options = field.key === 'networkId' ? networks.map((network) => networkOption(t, language, network))
         : field.key === 'fromNodeId' || field.key === 'toNodeId' ? nodes.filter((node) => !values.networkId || node.networkId === values.networkId).map((node) => ({ value: String(node.id), label: recordTitle(t, language, 'network-nodes', node) }))
-        : (field.options ?? []).map((option): SelectOption => ({ value: option, label: optionLabel(t, option) }));
+        : (field.options ?? []).filter((option) => field.key !== 'utilityType' || utilityTypes.includes(option)).map((option): SelectOption => ({ value: option, label: optionLabel(t, option) }));
       input = <Select {...base} onChange={(event) => setValue(field.key, event.target.value)} required={field.required} placeholder={BOOLEAN_FIELDS.includes(field.key) ? undefined : t('admin.form.choose')} options={options} />;
     } else if (field.type === 'textarea') input = <textarea {...common} rows={3} maxLength={4000} onChange={(event) => setValue(field.key, event.target.value)} />;
     else if (field.type === 'date') input = <DatePicker {...base} required={field.required} max={PAST_DATE_FIELDS.has(field.key) ? todayIsoDay() : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;

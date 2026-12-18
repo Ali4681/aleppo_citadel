@@ -17,6 +17,7 @@ import {SKY,VOXEL,VOXEL_SCENE} from '@/lib/map/scene-palette';
 import {getTheme,subscribeTheme} from '@/theme/theme';
 import {utm37ToWgs84,wgs84ToUtm37} from '@/lib/map/utm37';
 import type {DrawState,LonLat,RoadDraw} from '@/lib/map/road-draw';
+import { Select } from './console/Select';
 
 /** Status and data errors are kept as message keys, so they re-render when the language changes. */
 type Notice={key:MessageKey;params?:MessageParams};
@@ -92,6 +93,7 @@ export default function VoxelCity({citadelSource,embed}:{citadelSource:'legacy'|
   const [preset, setPreset] = useState(embedded?'5':'2');
   const [manifest, setManifest] = useState<Manifest>();
   const [landmarks, setLandmarks] = useState<Landmark[]>([]);
+  const [landmark, setLandmark] = useState('');
   const [status, setStatus] = useState<Notice|null>({key:'scene.status.preparing'});
   const [error, setError] = useState('');
   const [dataError,setDataError]=useState<Notice|null>(null);
@@ -604,9 +606,14 @@ export default function VoxelCity({citadelSource,embed}:{citadelSource:'legacy'|
       
       <h2 className={styles.panelTitle}>{t('scene.panel.title')} <span>{t('scene.panel.titleSub')}</span></h2>
       <p>{t('scene.panel.intro')}</p>
-      <label className={styles.select}>{t('scene.resolution.label')} <select data-resolution-select value={preset} onChange={e=>setPreset(e.target.value)}>
-        <option value="1">{t('scene.resolution.fine')}</option><option value="2">{t('scene.resolution.standard')}</option><option value="5">{t('scene.resolution.light')}</option>
-      </select></label>
+      <div className={styles.select}>
+        <span>{t('scene.resolution.label')}</span>
+        <Select aria-label={t('scene.resolution.label')} value={preset} onChange={event=>setPreset(event.target.value)} options={[
+          { value:'1', label:t('scene.resolution.fine') },
+          { value:'2', label:t('scene.resolution.standard') },
+          { value:'5', label:t('scene.resolution.light') },
+        ]} />
+      </div>
       {manifest && <dl className={styles.stats}>
         <div><dt>{t('scene.stats.buildings')}</dt><dd data-stat="buildings" data-value={manifest.processed_buildings}>{n(manifest.processed_buildings)}</dd></div>
         <div><dt>{t('scene.stats.voxels')}</dt><dd data-stat="voxels" data-value={manifest.voxels}>{n(manifest.voxels)}</dd></div>
@@ -619,9 +626,10 @@ export default function VoxelCity({citadelSource,embed}:{citadelSource:'legacy'|
           {t(layerLabel[key])}
         </label>)}
       </fieldset>
-      {landmarks.length>0 && <label className={styles.select}>{t('scene.landmark.find')}<select data-landmark-select defaultValue="" onChange={e=>{if(e.target.value) focus.current(landmarks[Number(e.target.value)].position);}}>
-        <option value="">{t('scene.landmark.choose')}</option>{landmarks.map((p,i)=><option key={i} value={i}>{featureName(p.properties,language)}</option>)}
-      </select></label>}
+      {landmarks.length>0 && <div className={styles.select}>
+        <span>{t('scene.landmark.find')}</span>
+        <Select aria-label={t('scene.landmark.find')} value={landmark} placeholder={t('scene.landmark.choose')} onChange={event=>{setLandmark(event.target.value);if(event.target.value) focus.current(landmarks[Number(event.target.value)].position);}} options={landmarks.map((p,i)=>({value:String(i),label:featureName(p.properties,language)}))} />
+      </div>}
       <button data-action="reset" onClick={()=>focus.current()}>{t('scene.resetView')}</button>
       <section className={styles.citadel} data-citadel-model data-source-kind={citadel?.source_kind} data-citadel-variant={citadelVariant} aria-busy={citadelBusy} aria-label={t('scene.citadel.model')}>
         {!localScan&&<><label>{t('scene.citadel.clearance',{value:clearance})}

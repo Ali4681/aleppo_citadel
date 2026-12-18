@@ -43,9 +43,11 @@ function createGeometry(kind: EditableKind, input: Record<GeometryKey, string>, 
   return { type: 'Polygon', coordinates: [[[x - dx / 2, y - dy / 2], [x + dx / 2, y - dy / 2], [x + dx / 2, y + dy / 2], [x - dx / 2, y + dy / 2], [x - dx / 2, y - dy / 2]]] };
 }
 
-function initialValues(kind: EditableKind) {
+/** utilityTypes: the network types the person may create (a utility company: its own only). */
+function initialValues(kind: EditableKind, utilityTypes: readonly string[]) {
   const values: Record<string, string> = {};
   for (const field of FIELDS[kind]) values[field.key] = CREATE_DEFAULTS[field.key] ?? (BOOLEAN_FIELDS.includes(field.key) ? 'false' : field.options?.length && field.required ? field.options[0] : '');
+  if ('utilityType' in values && !utilityTypes.includes(values.utilityType)) values.utilityType = utilityTypes[0] ?? '';
   return values;
 }
 const emptyGeometry = (): Record<GeometryKey, string> => ({ longitude: '', latitude: '', width: '', depth: '', startLongitude: '', startLatitude: '', endLongitude: '', endLatitude: '' });
@@ -59,10 +61,10 @@ function linePoints(geometry: Record<GeometryKey, string>, middle: Vertex[]): Lo
 }
 const inArea = ([longitude, latitude]: LonLat) => Number.isFinite(longitude) && Number.isFinite(latitude) && longitude >= 20 && longitude <= 60 && latitude >= 10 && latitude <= 50;
 
-export default function CreateRecordSheet({ kind, open, request, onClose, onCreated }: { kind: EditableKind; open: boolean; request: Request; onClose: () => void; onCreated: (record: Asset, message: string) => void }) {
+export default function CreateRecordSheet({ kind, open, request, utilityTypes, onClose, onCreated }: { kind: EditableKind; open: boolean; request: Request; utilityTypes: readonly string[]; onClose: () => void; onCreated: (record: Asset, message: string) => void }) {
   const { t, language } = useI18n();
   const copy = kindCopy(kind);
-  const [values, setValues] = useState<Record<string, string>>(() => initialValues(kind));
+  const [values, setValues] = useState<Record<string, string>>(() => initialValues(kind, utilityTypes));
   const [geometry, setGeometry] = useState<Record<GeometryKey, string>>(emptyGeometry);
   const [errors, setErrors] = useState<Record<string, Problem>>({});
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export default function CreateRecordSheet({ kind, open, request, onClose, onCrea
 
   useEffect(() => {
     if (!open) return;
-    setValues(initialValues(kind)); setGeometry(emptyGeometry()); setMiddle([]); setErrors({}); setError(''); setPicking(false);
+    setValues(initialValues(kind, utilityTypes)); setGeometry(emptyGeometry()); setMiddle([]); setErrors({}); setError(''); setPicking(false);
     setOpenSections(Object.fromEntries(sections.map((section) => [section.id, true])));
     if (kind === 'network-nodes' || kind === 'network-segments') {
       request<{ data: Asset[] }>('/assets/networks?page=1&limit=100').then((result) => setNetworks(result.data)).catch(() => {});
@@ -203,7 +205,7 @@ export default function CreateRecordSheet({ kind, open, request, onClose, onCrea
     if (field.type === 'select') {
       const options = field.key === 'networkId' ? networks.map((network) => networkOption(t, language, network))
         : field.key === 'fromNodeId' || field.key === 'toNodeId' ? nodes.filter((node) => !values.networkId || node.networkId === values.networkId).map((node) => ({ value: String(node.id), label: recordTitle(t, language, 'network-nodes', node) }))
-        : (field.options ?? []).map((option): SelectOption => ({ value: option, label: optionLabel(t, option) }));
+        : (field.options ?? []).filter((option) => field.key !== 'utilityType' || utilityTypes.includes(option)).map((option): SelectOption => ({ value: option, label: optionLabel(t, option) }));
       input = <Select {...base} onChange={(event) => setValue(field.key, event.target.value)} required={field.required} placeholder={BOOLEAN_FIELDS.includes(field.key) ? undefined : t('admin.form.choose')} options={options} />;
     } else if (field.type === 'textarea') input = <textarea {...common} rows={3} maxLength={4000} onChange={(event) => setValue(field.key, event.target.value)} />;
     else if (field.type === 'date') input = <DatePicker {...base} required={field.required} max={PAST_DATE_FIELDS.has(field.key) ? todayIsoDay() : undefined} onChange={(event) => setValue(field.key, event.target.value)} />;

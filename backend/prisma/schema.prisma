@@ -633,3 +633,80 @@ model NetworkSourceMark {
 
   @@map("network_sources")
 }
+
+enum TowerOperator {
+  MTN
+  SYRIATEL
+}
+
+enum TowerStatus {
+  ACTIVE
+  DOWN
+  MAINTENANCE
+  PLANNED
+}
+
+/**
+ * A mobile network mast of MTN or Syriatel. Only ACTIVE towers count in the coverage estimate (src/telecom). Every
+ * change goes to the change log (AuditEvent, entityType "tower"); removals are soft deletes.
+ */
+model TelecomTower {
+  id               String        @id @default(uuid()) @db.Uuid
+  name             String
+  nameAr           String?
+  operator         TowerOperator
+  longitude        Decimal       @db.Decimal(11, 8)
+  latitude         Decimal       @db.Decimal(10, 8)
+  /// Ground elevation at the foot of the mast above the surrounding streets (m), when known.
+  groundElevationM Decimal?      @db.Decimal(8, 2)
+  /// Antenna height above the ground (m).
+  antennaHeightM   Decimal       @db.Decimal(6, 2)
+  /// [{ technology: "2G" | "3G" | "4G" | "5G", eirpDbm, bandMhz }], one entry per technology.
+  technologies     Json          @db.JsonB
+  /// [{ azimuthDeg, beamwidthDeg }], 1–3 sectors; an empty list is an omnidirectional antenna.
+  sectors          Json          @db.JsonB
+  status           TowerStatus   @default(ACTIVE)
+  district         String?
+  notes            String?       @db.Text
+  /// "simulated" for the sample towers written by prisma/seed-towers.ts, "manual" for towers added in the console.
+  source           String        @default("manual")
+  createdById      String?       @db.Uuid
+  createdBy        String?
+  updatedById      String?       @db.Uuid
+  updatedBy        String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  @@index([operator, status])
+  @@index([district])
+  @@index([deletedAt])
+  @@map("telecom_towers")
+}
+
+/**
+ * Received-power grids of the coverage estimate, kept so a restart (or the startup seed) does not recompute them:
+ * one row per tower and technology ("tower:<id>:<tech>", Int8 dBm per cell) plus the grid itself ("grid").
+ * `version` says which tower values, settings and buildings the grid was computed from; a stale row is recomputed.
+ */
+model CoverageCache {
+  key        String   @id
+  version    String
+  data       Bytes
+  computedAt DateTime @default(now())
+
+  @@map("coverage_cache")
+}
+
+/**
+ * One row per record a seed wrote (seed name + record id). A seed adds a record only when it has no marker yet, so a
+ * record someone deleted on purpose is never brought back, and a run with nothing missing is one query.
+ */
+model SeedMarker {
+  seed      String
+  recordId  String
+  createdAt DateTime @default(now())
+
+  @@id([seed, recordId])
+  @@map("seed_markers")
+}

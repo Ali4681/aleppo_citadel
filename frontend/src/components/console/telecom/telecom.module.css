@@ -1,0 +1,29 @@
+/* Telecom towers and coverage (console). Tokens from src/app/tokens.css: --telecom-* and --coverage-*. */
+.dot { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 50%; margin-inline-end: var(--space-2); vertical-align: middle; box-shadow: 0 0 0 1px var(--color-border); }
+.operator { display: inline-flex; align-items: center; white-space: nowrap; }
+.tech { font-family: var(--font-mono); font-size: var(--text-13); white-space: nowrap; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--edge-highlight); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cardHead h2 { margin: 0; font: var(--weight-medium) var(--text-16) / var(--leading-16) var(--font-ui); }
+.choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); border-block-end: 1px solid var(--color-border); }
+.segmented { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-raised); }
+.segmented button { min-block-size: var(--control-h-sm, 32px); padding: 0 var(--space-3); border: 0; background: transparent; color: var(--color-text-muted); font: var(--weight-medium) var(--text-13) / 1 var(--font-ui); cursor: pointer; }
+.segmented button + button { border-inline-start: 1px solid var(--color-border); }
+.segmented button:hover { color: var(--color-text); }
+.segmented button[aria-pressed='true'] { background: var(--color-surface); color: var(--color-text); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.segmented button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.statusFilter { inline-size: 200px; }
+.statusSelect { inline-size: 170px; }
+.check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-13); color: var(--color-text-muted); }
+.deletedRow { opacity: 0.6; }
+.bar { display: flex; block-size: 14px; border-radius: var(--radius-sm); overflow: hidden; background: var(--color-raised); }
+.bar span { min-inline-size: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: 0; list-style: none; font-size: var(--text-13); }
+.legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.swatch { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 3px; box-shadow: 0 0 0 1px var(--color-border); }
+
+/* Settings → Telecom coverage */
+.note { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--text-12); line-height: var(--leading-12); }
+.thresholdRow { display: grid; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: var(--space-3) 0 0; border: 0; border-block-start: 1px solid var(--color-border); }
+.thresholdRow legend { padding: 0; font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui); }

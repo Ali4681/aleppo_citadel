@@ -13,15 +13,18 @@ import { DAMAGE_LABEL, DAMAGE_LEVELS, damageColor, damageShade, type DamageTone 
 import { useI18n } from '@/i18n/react';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
 import { Money } from '../Money';
+import { CompanyNetworks, TelecomCoverage, type OutageRow } from './UtilityPanels';
+import type { CountTable, Operator, TowerList } from '@/lib/telecom';
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, isolate, toLatinDigits } from '@/i18n/format';
 
 type Group = { key: string; total: number; assessed: number; damaged: number; averageDamage: number | null };
 type Change = { id: string; action: string; entityType: string; createdAt: string; actor: string | null; actorName: string | null; building?: { name?: string | null; nameAr?: string | null; externalId?: string | null } | null; road?: { name?: string | null; nameAr?: string | null } | null };
 type Top = { id: string; name: string | null; nameAr: string | null; externalId: string | null; district: string | null; use: string; damagePercent: number; repairCost: number | null; costCurrency: string | null; updatedAt: string };
 export type Dashboard = {
-  buildings: { total: number; assessed: number; unassessed: number; damaged: number; severe: number; destroyed: number; heritage: number; averageDamage: number | null; distribution: Record<DamageTone, number>; coverage: { district: number; use: number; cost: number }; costs: { currency: string; total: number; buildings: number }[] };
+  /** null when the person may not see buildings (the utility companies); roads and networks likewise. */
+  buildings: null | { total: number; assessed: number; unassessed: number; damaged: number; severe: number; destroyed: number; heritage: number; averageDamage: number | null; distribution: Record<DamageTone, number>; coverage: { district: number; use: number; cost: number }; costs: { currency: string; total: number; buildings: number }[] };
   byDistrict: Group[]; byUse: Group[];
-  roads: { total: number; attention: number }; networks: { total: number; nodes: number; segments: number; byType?: { utilityType: string; networks: number; nodes: number; segments: number; simulated: boolean }[] };
+  roads: { total: number; attention: number } | null; networks: null | { total: number; nodes: number; segments: number; byType?: { utilityType: string; networks: number; nodes: number; segments: number; simulated: boolean }[] };
   mostDamaged: Top[]; recentChanges: Change[] | null;
   footprint: Footprint | null; damagedPoints: { id: string; longitude: number; latitude: number; damagePercent: number }[];
   lastChangeAt: string | null;
@@ -75,7 +78,7 @@ function ExportMenu({ download, full }: { download: PageProps['download']; full:
   </div>;
 }
 
-export default function DashboardPage({ request, navigate, openMap, select, download, can }: PageProps) {
+export default function DashboardPage({ request, navigate, openMap, select, download, can, access }: PageProps) {
   const { t, language } = useI18n();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
@@ -88,7 +91,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
   }, [includePending, request, t]);
   useEffect(() => { load(); }, [load]);
   // Buildings without service per network now (GET /networks/outage), for people who can see the networks.
-  type Outage = { networks: { utilityType: string; sampleData: boolean; counts: { buildingsWithoutService: number } }[]; buildingsWithoutService: number; buildingsNotCovered?: number; sampleData: boolean };
+  type Outage = { networks: OutageRow[]; buildingsWithoutService: number; buildingsNotCovered?: number; sampleData: boolean };
   const [outage, setOutage] = useState<Outage | null>(null);
   const seesNetworks = can('networks.view');
   useEffect(() => {
@@ -97,6 +100,17 @@ export default function DashboardPage({ request, navigate, openMap, select, down
     request<Outage>('/networks/outage').then((value) => { if (!cancelled) setOutage(value); }).catch(() => { if (!cancelled) setOutage(null); });
     return () => { cancelled = true; };
   }, [request, seesNetworks, data]);
+  // Telecom: towers per operator and status, and the coverage estimate per operator and technology.
+  const seesTowers = access.canSeeTowers;
+  const [towers, setTowers] = useState<TowerList | null>(null);
+  const [coverage, setCoverage] = useState<CountTable | null>(null);
+  useEffect(() => {
+    if (!seesTowers) return;
+    let cancelled = false;
+    request<TowerList>('/telecom/towers').then((value) => { if (!cancelled) setTowers(value); }).catch(() => { if (!cancelled) setTowers(null); });
+    request<{ counts: CountTable }>('/telecom/coverage/buildings').then((value) => { if (!cancelled) setCoverage(value.counts); }).catch(() => { if (!cancelled) setCoverage(null); });
+    return () => { cancelled = true; };
+  }, [request, seesTowers, data]);
 
   const n = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
   const range = (tone: DamageTone) => { const level = DAMAGE_LEVELS.find((item) => item.tone === tone)!; return level.min === level.max ? t('damage.range.single', { min: level.min }) : t('damage.range.span', { min: level.min, max: level.max }); };
@@ -104,24 +118,48 @@ export default function DashboardPage({ request, navigate, openMap, select, down
   const name = (record: { name?: string | null; nameAr?: string | null }) => toLatinDigits(String((language === 'en' ? record.name || record.nameAr : record.nameAr || record.name) || ''));
 
   const kpis = useMemo(() => {
-    if (!data || !b) return null;
+    if (!data) return null;
+    const towerKpis = towers ? (['MTN', 'SYRIATEL'] as Operator[]).map((operator) => {
+      const list = towers.data.filter((tower) => tower.operator === operator), count = (status: string) => list.filter((tower) => tower.status === status).length;
+      return { id: `towers-${operator}`, label: `telecom.dashboard.towers${operator}` as MessageKey, value: n(list.length), note: t('telecom.dashboard.towersNote', { active: count('ACTIVE'), down: count('DOWN'), maintenance: count('MAINTENANCE') }), go: () => navigate('towers') };
+    }) : [];
+    const coverageKpis = coverage ? (['MTN', 'SYRIATEL'] as Operator[]).map((operator) => {
+      const level = coverage[operator]['4G'], total = level.excellent + level.good + level.weak + level.none;
+      return { id: `coverage-${operator}`, label: `telecom.dashboard.coverage4G${operator}` as MessageKey, value: total ? percentText(share(level.excellent + level.good, total)) : null, note: t('telecom.dashboard.coverageKpiNote', { count: level.excellent + level.good }), go: () => navigate('towers') };
+    }) : [];
+    const outageKpi = outage && outage.networks.length ? [{
+      id: 'outage', label: 'outage.kpi.label' as MessageKey, value: n(outage.buildingsWithoutService),
+      note: [...outage.networks.map((row) => `${t(`outage.type.${row.utilityType}` as MessageKey)} ${n(row.counts.buildingsWithoutService)}`), ...(outage.buildingsNotCovered ? [t('outage.kpi.notCovered', { count: n(outage.buildingsNotCovered) })] : []), t(outage.sampleData ? 'outage.kpi.note' : 'outage.kpi.noteReal')].join(' · '),
+      go: () => openMap(),
+    }] : [];
+    // A utility company sees its own network's state as KPIs (one network: its figures; several: the summary KPI).
+    const companyKpis = !b && outage && outage.networks.length === 1 ? (() => {
+      const row = outage.networks[0];
+      return [
+        { id: 'without', label: 'outage.company.buildingsWithout' as MessageKey, value: n(row.counts.buildingsWithoutService), note: t(`outage.type.${row.utilityType}` as MessageKey), go: () => openMap('analysis') },
+        { id: 'segmentsOut', label: 'outage.company.segmentsOut' as MessageKey, value: n(row.counts.brokenSegments), note: t('outage.company.nodesOutNote', { count: n(row.counts.brokenNodes) }), go: () => openMap('analysis') },
+        { id: 'kmOut', label: 'outage.company.kmWithout' as MessageKey, value: t('outage.company.km', { value: formatNumber(row.counts.kmWithoutService, { maximumFractionDigits: 1 }) }), note: t('outage.company.kmTotal', { value: formatNumber(row.counts.kmTotal, { maximumFractionDigits: 1 }) }), go: () => openMap('analysis') },
+      ];
+    })() : outageKpi;
+    if (!b) return [
+      ...companyKpis,
+      ...(data.networks ? [{ id: 'networks', label: 'console.dashboard.kpi.networks' as MessageKey, value: n(data.networks.total), note: t('console.dashboard.kpi.networksNote', { nodes: data.networks.nodes, segments: data.networks.segments }), go: () => navigate('networks') }] : []),
+      ...towerKpis, ...coverageKpis,
+    ] as { id: string; label: MessageKey; value: string | null; exact?: string; note: string; go: () => void }[];
     return [
       { id: 'total', label: 'console.dashboard.kpi.total', value: n(b.total), note: t('console.dashboard.kpi.totalNote', { heritage: b.heritage }), go: () => navigate('buildings') },
       { id: 'damaged', label: 'console.dashboard.kpi.damaged', value: n(b.damaged), note: t('console.dashboard.kpi.damagedNote', { severe: b.severe, percent: isolate(formatPercent(75)) }), go: () => navigate('buildings', { quick: 'damaged', sort: 'damagePercent' }) },
       { id: 'average', label: 'console.dashboard.kpi.average', value: b.averageDamage == null ? null : formatPercent(b.averageDamage), note: t('console.dashboard.kpi.averageNote', { assessed: b.assessed }), go: () => navigate('buildings', { quick: 'damaged', sort: 'damagePercent' }) },
       { id: 'destroyed', label: 'console.dashboard.kpi.destroyed', value: n(b.destroyed), note: t('console.dashboard.kpi.destroyedNote', { percent: isolate(formatPercent(100)) }), go: () => navigate('buildings', { quick: 'destroyed' }) },
       { id: 'unassessed', label: 'console.dashboard.kpi.unassessed', value: n(b.unassessed), note: t('console.dashboard.kpi.unassessedNote', { percent: isolate(percentText(share(b.unassessed, b.total))) }), go: () => navigate('buildings', { quick: 'unassessed' }) },
-      { id: 'roads', label: 'console.dashboard.kpi.roads', value: n(data.roads.total), note: t('console.dashboard.kpi.roadsNote', { count: data.roads.attention }), go: () => navigate('roads') },
-      { id: 'networks', label: 'console.dashboard.kpi.networks', value: n(data.networks.total), note: t('console.dashboard.kpi.networksNote', { nodes: data.networks.nodes, segments: data.networks.segments }), go: () => navigate('networks') },
-      ...(outage && outage.networks.length ? [{
-        id: 'outage', label: 'outage.kpi.label' as MessageKey, value: n(outage.buildingsWithoutService),
-        note: [...outage.networks.map((row) => `${t(`outage.type.${row.utilityType}` as MessageKey)} ${n(row.counts.buildingsWithoutService)}`), ...(outage.buildingsNotCovered ? [t('outage.kpi.notCovered', { count: n(outage.buildingsNotCovered) })] : []), t(outage.sampleData ? 'outage.kpi.note' : 'outage.kpi.noteReal')].join(' · '),
-        go: () => openMap(),
-      }] : []),
+      ...(data.roads ? [{ id: 'roads', label: 'console.dashboard.kpi.roads' as MessageKey, value: n(data.roads.total), note: t('console.dashboard.kpi.roadsNote', { count: data.roads.attention }), go: () => navigate('roads') }] : []),
+      ...(data.networks ? [{ id: 'networks', label: 'console.dashboard.kpi.networks' as MessageKey, value: n(data.networks.total), note: t('console.dashboard.kpi.networksNote', { nodes: data.networks.nodes, segments: data.networks.segments }), go: () => navigate('networks') }] : []),
+      ...outageKpi,
       ...(approver ? [{ id: 'pending', label: 'access.dashboard.pending', value: n(data.pendingReview ?? 0), note: t('access.dashboard.pendingNote'), go: () => navigate('review') }] : []),
       ...b.costs.slice(0, 1).map((cost) => ({ id: 'cost', label: 'access.dashboard.repairCost', value: formatMoney(cost.total, cost.currency, { compact: true }), exact: formatMoney(cost.total, cost.currency), note: t('access.costs.buildings', { count: cost.buildings }), go: () => navigate(can('costs.edit') ? 'costs' : 'buildings', can('costs.edit') ? {} : { sort: 'repairCost' }) })),
+      ...towerKpis,
     ] as { id: string; label: MessageKey; value: string | null; exact?: string; note: string; go: () => void }[];
-  }, [approver, b, can, data, navigate, outage, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [approver, b, can, coverage, data, navigate, outage, t, towers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const assessedShare = b ? share(b.assessed, b.total) : 0;
   const levels = b ? TONES.map((tone) => ({ tone, count: b.distribution[tone] ?? 0 })) : [];
@@ -142,7 +180,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
     <header className={styles.header}>
       <div className={styles.heading}>
         <h1>{t('console.nav.dashboard')}</h1>
-        <p>{t('console.dashboard.description')}</p>
+        <p>{t(access.canSeeBuildings ? 'console.dashboard.description' : 'console.dashboard.descriptionUtility')}</p>
         {data?.scope?.limited && <p className={styles.meta}><Icon name="pin" />{t('access.dashboard.scope', { areas: data.scope.districts.join(language === 'en' ? ', ' : '، ') || t('access.users.noAreas') })}</p>}
         {data?.includesPending && <p className={styles.meta}><Badge tone="warning">{t('access.dashboard.withPending')}</Badge></p>}
         {data?.lastChangeAt && <p className={styles.meta}>{t('console.dashboard.lastChange')} <time dateTime={data.lastChangeAt}>{formatDateTime(data.lastChangeAt)}</time></p>}
@@ -170,6 +208,10 @@ export default function DashboardPage({ request, navigate, openMap, select, down
       </li>)}
     </ul>
 
+    {data && !b && seesNetworks && <CompanyNetworks rows={outage?.networks ?? null} request={request} openMap={openMap} />}
+    {seesTowers && <TelecomCoverage counts={coverage} />}
+
+    {(!data || b) && <>
     <div className={styles.rowA}>
       <Card id="dash-progress" title={t('console.dashboard.progress.title')} action={b && b.unassessed > 0 ? <button type="button" className={styles.link} onClick={() => navigate('buildings', { quick: 'unassessed' })}>{t('console.dashboard.progress.action')}</button> : undefined}>
         {!b ? <div className={styles.skeletonStack}><Skeleton width={120} height={36} /><Skeleton height={10} /><Skeleton width="70%" /></div> : b.total === 0 ? <p className={ui.muted}>{t('console.dashboard.empty.register')}</p> : <div className={styles.progress}>
@@ -243,7 +285,9 @@ export default function DashboardPage({ request, navigate, openMap, select, down
       </section>
     </div>
 
-    <div className={styles.rowC}>
+    </>}
+
+    <div className={styles.rowC} data-cards={!data || b ? undefined : 1 + (data.networks ? 1 : 0)}>
       <Card id="dash-changes" title={t('console.dashboard.changes.title')} action={can('audit.view') || can('audit.view_own') ? <button type="button" className={styles.link} onClick={() => navigate('audit')}>{t('console.recent.openLog')}</button> : undefined}>
         {!data ? <div className={styles.skeletonStack}>{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} height={18} />)}</div> : data.recentChanges === null ? <p className={ui.muted}>{t('console.dashboard.changes.adminOnly')}</p>
           : data.recentChanges.length === 0 ? <p className={ui.muted}>{t('console.recent.empty')}</p>
@@ -258,7 +302,7 @@ export default function DashboardPage({ request, navigate, openMap, select, down
           })}</ol>}
       </Card>
 
-      <Card id="dash-breakdown" title={t('console.dashboard.breakdown.title')} className={styles.wide}>
+      {(!data || b) && <Card id="dash-breakdown" title={t('console.dashboard.breakdown.title')} className={styles.wide}>
         {!data || !b ? <div className={styles.skeletonStack}>{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} height={16} />)}</div> : <div className={styles.breakdown}>
           <div>
             <h3>{t('console.dashboard.breakdown.district')}</h3>
@@ -271,17 +315,17 @@ export default function DashboardPage({ request, navigate, openMap, select, down
             {data.byUse.length ? groupList(data.byUse, 0, (key) => dataLabel('admin.enum', key)) : <p className={ui.muted}>{t('console.dashboard.empty.register')}</p>}
           </div>
         </div>}
-      </Card>
+      </Card>}
 
-      <Card id="dash-networks" title={t('access.dashboard.networks')} action={data?.networks.byType?.some((row) => row.simulated) ? <Badge tone="warning">{t('access.sample.badge')}</Badge> : undefined}>
+      {(!data || data.networks) && <Card id="dash-networks" title={t('access.dashboard.networks')} action={data?.networks?.byType?.some((row) => row.simulated) ? <Badge tone="warning">{t('access.sample.badge')}</Badge> : undefined}>
         {!data ? <div className={styles.skeletonStack}>{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} height={16} />)}</div>
-          : !data.networks.byType?.length ? <p className={ui.muted}>{t('console.dashboard.empty.register')}</p>
+          : !data.networks?.byType?.length ? <p className={ui.muted}>{t('console.dashboard.empty.register')}</p>
           : <ol className={styles.bars}>{data.networks.byType.map((row) => <li key={row.utilityType}><button type="button" className={styles.barRow} onClick={() => navigate('networks')}>
             <span className={styles.barLabel}>{dataLabel('admin.enum', row.utilityType)}</span>
-            <span className={styles.barTrack} aria-hidden="true"><span style={{ inlineSize: `${Math.max(2, share(row.segments, Math.max(1, ...data.networks.byType!.map((item) => item.segments))))}%` }} /></span>
+            <span className={styles.barTrack} aria-hidden="true"><span style={{ inlineSize: `${Math.max(2, share(row.segments, Math.max(1, ...data.networks!.byType!.map((item) => item.segments))))}%` }} /></span>
             <span className={styles.barValue}><bdi>{n(row.segments)}</bdi><small>{t('access.dashboard.networkParts', { nodes: row.nodes })}</small></span>
           </button></li>)}{data.networks.byType.some((row) => row.simulated) && <li className={styles.barNote}>{t('access.sample.note')}</li>}</ol>}
-      </Card>
+      </Card>}
     </div>
     {data && <p className={styles.footnote}>{t('console.dashboard.footnote', { date: formatDate(new Date()) })}</p>}
   </div>;

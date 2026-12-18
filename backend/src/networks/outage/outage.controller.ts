@@ -19,7 +19,7 @@ export class OutageController {
   summary(@CurrentActor() actor: Actor) { return this.outage.summary(actor); }
 
   @Get('config') @Requires('networks.view') @ApiOperation({ summary: 'Source node kinds and sources per network, out-of-service values, building links' })
-  config() { return this.outage.config(); }
+  config(@CurrentActor() actor: Actor) { return this.outage.config(actor); }
 
   @Get('current') @Requires('networks.view') @ApiOperation({ summary: 'One network now: broken and cut-off parts, flow direction, affected buildings with the cause' })
   current(@Query() query: OutageQueryDto, @CurrentActor() actor: Actor) { return this.outage.analyse(query.type, actor); }
@@ -29,6 +29,12 @@ export class OutageController {
 
   @Get('critical') @Requires('networks.view') @ApiOperation({ summary: 'Bridge segments (Tarjan) ranked by the buildings each alone would cut off' })
   critical(@Query() query: CriticalQueryDto, @CurrentActor() actor: Actor) { return this.outage.critical(query.type, actor, query.limit); }
+
+  @Get('affected') @Requires('networks.view') @ApiOperation({ summary: 'Buildings without service on one network now: name, location, use and status only (no damage, costs or heritage)' })
+  affected(@Query() query: OutageQueryDto, @CurrentActor() actor: Actor) { return this.outage.affected(query.type, actor); }
+
+  @Post('what-if/affected') @HttpCode(200) @Requires('networks.view') @ApiOperation({ summary: 'The buildings a what-if would leave without service: name, location, use and status only; nothing is saved' })
+  whatIfAffected(@Body() dto: WhatIfDto, @CurrentActor() actor: Actor) { return this.outage.affected(dto.type, actor, { segmentIds: dto.segmentIds, nodeIds: dto.nodeIds, includeCurrent: dto.includeCurrent }); }
 
   @Get('buildings/:id') @Requires('networks.view') @ApiOperation({ summary: 'A building\'s service per network now: available, cut off (with the cause) or not linked' })
   building(@Param('id', new ParseUUIDPipe()) id: string, @CurrentActor() actor: Actor) { return this.outage.building(id, actor); }

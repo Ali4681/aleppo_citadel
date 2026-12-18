@@ -5,7 +5,7 @@ import { NetworksService } from './networks.service.js';
 import { generateNetworks, NETWORKS, NETWORK_KINDS, type FeatureCollection, type MapMeta } from '../../prisma/network-generator.js';
 import { buildRows, digest, SAMPLE_SOURCE } from '../../prisma/seed-networks.js';
 
-const person = (extra: Partial<Actor> = {}): Actor => ({ id: 'u', email: 'u@aleppo.local', name: 'U', roles: [], permissions: ['networks.view'], allAreas: true, districts: [], mustChangePassword: false, landing: 'map', ...extra });
+const person = (extra: Partial<Actor> = {}): Actor => ({ id: 'u', email: 'u@aleppo.local', name: 'U', roles: [], permissions: ['networks.view', 'utilities.all'], allAreas: true, districts: [], mustChangePassword: false, landing: 'map', ...extra });
 
 describe('GET /networks/geojson', () => {
   const calls: { model: string; where: unknown }[] = [];
