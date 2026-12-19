@@ -45,8 +45,14 @@ const MIN_BUDGET = 700;
 const SKIP_MS = 220;
 
 type Tone = keyof typeof mark.colors;
-const clamp = (value: number) => { 'worklet'; return Math.min(1, Math.max(0, value)); };
-const easeOut = (value: number) => { 'worklet'; return 1 - (1 - value) ** 3; };
+const clamp = (value: number) => {
+  'worklet';
+  return Math.min(1, Math.max(0, value));
+};
+const easeOut = (value: number) => {
+  'worklet';
+  return 1 - (1 - value) ** 3;
+};
 
 export function AnimatedSplash({ onShown, onDone }: { /** First frame on screen: hide the native splash now. */ onShown: () => void; onDone: () => void }) {
   const { colors, t, rtl } = useSettings();
@@ -62,14 +68,25 @@ export function AnimatedSplash({ onShown, onDone }: { /** First frame on screen:
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const ended = useRef(false);
 
-  const finish = () => { if (!ended.current) { ended.current = true; onDone(); } };
+  const finish = () => {
+    if (!ended.current) {
+      ended.current = true;
+      onDone();
+    }
+  };
 
   useEffect(() => {
-    if (!play) { onShown(); finish(); return; }
+    if (!play) {
+      onShown();
+      finish();
+      return;
+    }
     clock.value = withTiming(T.end, { duration: budget, easing: Easing.linear });
     const scale = budget / T.end;
     timers.current = [setTimeout(() => setBlocking(false), T.exit * scale), setTimeout(finish, budget)];
-    return () => { timers.current.forEach(clearTimeout); };
+    return () => {
+      timers.current.forEach(clearTimeout);
+    };
     // One run per mount: the overlay is shown once per cold start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -83,9 +100,7 @@ export function AnimatedSplash({ onShown, onDone }: { /** First frame on screen:
   };
 
   const coverStyle = useAnimatedStyle(() => ({ opacity: Math.min(skip.value, 1 - clamp((clock.value - T.exit) / (T.end - T.exit))) }));
-  const markStyle = useAnimatedStyle(() => reduced
-    ? { opacity: clamp(clock.value / 600) }
-    : { transform: [{ scale: 1 + 0.035 * (clock.value / T.end) }] });
+  const markStyle = useAnimatedStyle(() => (reduced ? { opacity: clamp(clock.value / 600) } : { transform: [{ scale: 1 + 0.035 * (clock.value / T.end) }] }));
   const nameStyle = useAnimatedStyle(() => {
     const p = easeOut(clamp((clock.value - (reduced ? 300 : T.name)) / T.words));
     return { opacity: p, transform: [{ translateY: reduced ? 0 : (1 - p) * 8 }] };
@@ -99,23 +114,47 @@ export function AnimatedSplash({ onShown, onDone }: { /** First frame on screen:
   const lineStyle = useAnimatedStyle(() => ({ width: `${easeOut(clamp((clock.value - T.hold) / (T.exit - T.hold))) * 100}%` }));
 
   if (!play) return null;
-  return <Animated.View style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' }, coverStyle]}
-    pointerEvents={blocking ? 'auto' : 'none'} onLayout={onShown}>
-    <Pressable style={[StyleSheet.absoluteFill, styles.center]} onPress={skipNow}
-      accessibilityRole="button" accessibilityLabel={t('splash.name')} accessibilityHint={t('splash.skipHint')}>
-      {/* Centred like the native image (scripts/brand-assets draws it 1 % of the image above centre). */}
-      <Animated.View style={[{ width: MARK_WIDTH, height: MARK_HEIGHT, marginTop: -4 }, markStyle]}>
-        {mark.blocks.map(([col, row, tone]) => <Block key={`${col}-${row}`} col={col as number} row={row as number} color={mark.colors[tone as Tone]} clock={clock} still={reduced} />)}
-      </Animated.View>
-      <View style={[styles.words, { top: '50%', marginTop: MARK_HEIGHT / 2 + space.s6 }]}>
-        <Animated.View style={nameStyle}><Txt variant="title" align="center">{t('splash.name')}</Txt></Animated.View>
-        <Animated.View style={subStyle}><Txt variant="bodySm" muted align="center">{t('splash.subtitle')}</Txt></Animated.View>
-        <Animated.View style={[styles.lineTrack, { backgroundColor: colors.sunken }, trackStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Animated.View style={[styles.line, { backgroundColor: colors.accent }, lineStyle]} />
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' }, coverStyle]}
+      pointerEvents={blocking ? 'auto' : 'none'}
+      onLayout={onShown}
+    >
+      <Pressable
+        style={[StyleSheet.absoluteFill, styles.center]}
+        onPress={skipNow}
+        accessibilityRole="button"
+        accessibilityLabel={t('splash.name')}
+        accessibilityHint={t('splash.skipHint')}
+      >
+        {/* Centred like the native image (scripts/brand-assets draws it 1 % of the image above centre). */}
+        <Animated.View style={[{ width: MARK_WIDTH, height: MARK_HEIGHT, marginTop: -4 }, markStyle]}>
+          {mark.blocks.map(([col, row, tone]) => (
+            <Block key={`${col}-${row}`} col={col as number} row={row as number} color={mark.colors[tone as Tone]} clock={clock} still={reduced} />
+          ))}
         </Animated.View>
-      </View>
-    </Pressable>
-  </Animated.View>;
+        <View style={[styles.words, { top: '50%', marginTop: MARK_HEIGHT / 2 + space.s6 }]}>
+          <Animated.View style={nameStyle}>
+            <Txt variant="title" align="center">
+              {t('splash.name')}
+            </Txt>
+          </Animated.View>
+          <Animated.View style={subStyle}>
+            <Txt variant="bodySm" muted align="center">
+              {t('splash.subtitle')}
+            </Txt>
+          </Animated.View>
+          <Animated.View
+            style={[styles.lineTrack, { backgroundColor: colors.sunken }, trackStyle]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Animated.View style={[styles.line, { backgroundColor: colors.accent }, lineStyle]} />
+          </Animated.View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 /** One voxel. Its own progress comes from the shared clock: lower rows first. The mark is never mirrored. */
@@ -126,10 +165,22 @@ function Block({ col, row, color, clock, still }: { col: number; row: number; co
     const eased = easeOut(p);
     return { opacity: clamp(p * 1.6), transform: [{ translateY: (1 - eased) * UNIT * 1.2 }, { scale: 0.5 + 0.5 * eased }] };
   });
-  return <Animated.View style={[styles.block, {
-    left: col * (1 + mark.gap) * UNIT, top: (mark.rows - 1 - row) * (1 + mark.gap) * UNIT,
-    width: UNIT, height: UNIT, borderRadius: mark.radius * UNIT, backgroundColor: color,
-  }, style]} />;
+  return (
+    <Animated.View
+      style={[
+        styles.block,
+        {
+          left: col * (1 + mark.gap) * UNIT,
+          top: (mark.rows - 1 - row) * (1 + mark.gap) * UNIT,
+          width: UNIT,
+          height: UNIT,
+          borderRadius: mark.radius * UNIT,
+          backgroundColor: color,
+        },
+        style,
+      ]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -144,10 +195,22 @@ const styles = StyleSheet.create({
 /** The mark, still, `width` wide (sign-in header). */
 export function BrandMark({ width }: { width: number }) {
   const unit = width / UNITS_W;
-  return <View style={{ width, height: unit * UNITS_H }} accessible={false}>
-    {mark.blocks.map(([col, row, tone]) => <View key={`${col}-${row}`} style={{
-      position: 'absolute', left: (col as number) * (1 + mark.gap) * unit, top: (mark.rows - 1 - (row as number)) * (1 + mark.gap) * unit,
-      width: unit, height: unit, borderRadius: mark.radius * unit, backgroundColor: mark.colors[tone as Tone],
-    }} />)}
-  </View>;
+  return (
+    <View style={{ width, height: unit * UNITS_H }} accessible={false}>
+      {mark.blocks.map(([col, row, tone]) => (
+        <View
+          key={`${col}-${row}`}
+          style={{
+            position: 'absolute',
+            left: (col as number) * (1 + mark.gap) * unit,
+            top: (mark.rows - 1 - (row as number)) * (1 + mark.gap) * unit,
+            width: unit,
+            height: unit,
+            borderRadius: mark.radius * unit,
+            backgroundColor: mark.colors[tone as Tone],
+          }}
+        />
+      ))}
+    </View>
+  );
 }

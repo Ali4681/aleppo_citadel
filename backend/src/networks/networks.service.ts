@@ -20,7 +20,10 @@ export class NetworksService {
 
   parseTypes(raw?: string): UtilityType[] {
     if (!raw) return UTILITY_TYPES;
-    const types = raw.split(',').map((value) => value.trim().toUpperCase()).filter(Boolean);
+    const types = raw
+      .split(',')
+      .map((value) => value.trim().toUpperCase())
+      .filter(Boolean);
     const unknown = types.filter((value) => !UTILITY_TYPES.includes(value as UtilityType));
     if (unknown.length) throw new BadRequestException(`Unknown utility type: ${unknown.join(', ')}. Use ${UTILITY_TYPES.join(', ')}.`);
     return types as UtilityType[];
@@ -39,7 +42,11 @@ export class NetworksService {
     // map say so instead of "no networks". Not counted for an actor who sees every area: they get those rows.
     const unassigned = { ...overlaps, deletedAt: null, network, district: null };
     const [networks, nodes, segments, marks, unassignedNodes, unassignedSegments] = await Promise.all([
-      this.prisma.utilityNetwork.findMany({ where: { deletedAt: null, utilityType: { in: types } }, select: { id: true, name: true, nameAr: true, utilityType: true, operator: true, status: true, source: true, description: true }, orderBy: { utilityType: 'asc' } }),
+      this.prisma.utilityNetwork.findMany({
+        where: { deletedAt: null, utilityType: { in: types } },
+        select: { id: true, name: true, nameAr: true, utilityType: true, operator: true, status: true, source: true, description: true },
+        orderBy: { utilityType: 'asc' },
+      }),
       this.prisma.networkNode.findMany({ where: scoped({ ...overlaps, deletedAt: null, network }, actor), include, orderBy: { id: 'asc' }, take }),
       this.prisma.networkSegment.findMany({ where: scoped({ ...overlaps, deletedAt: null, network }, actor), include, orderBy: { id: 'asc' }, take }),
       this.prisma.networkSourceMark.findMany({ select: { nodeId: true } }),
@@ -48,7 +55,8 @@ export class NetworksService {
     ]);
     const marked = new Set(marks.map((mark) => mark.nodeId));
     /** Feeds its network: a configured source kind (outage.config.ts) or marked by an administrator. */
-    const isSource = (node: { id: string; nodeKind: string; network: { utilityType: UtilityType } }) => marked.has(node.id) || (SOURCE_KINDS[node.network.utilityType] as readonly string[]).includes(node.nodeKind);
+    const isSource = (node: { id: string; nodeKind: string; network: { utilityType: UtilityType } }) =>
+      marked.has(node.id) || (SOURCE_KINDS[node.network.utilityType] as readonly string[]).includes(node.nodeKind);
     const used = new Set([...nodes.map((node) => node.networkId), ...segments.map((segment) => segment.networkId)]);
     const sample = (own: string | null, parent: string | null) => (own ?? parent) === 'simulated';
     return {
@@ -59,21 +67,60 @@ export class NetworksService {
       unassignedHidden: unassignedNodes + unassignedSegments,
       features: [
         ...nodes.map((item) => ({
-          type: 'Feature', id: item.id, geometry: item.geometry,
+          type: 'Feature',
+          id: item.id,
+          geometry: item.geometry,
           properties: {
-            kind: 'network-node', assetId: item.id, externalId: item.externalId, networkId: item.networkId, networkName: item.network.name, networkNameAr: item.network.nameAr,
-            utilityType: item.network.utilityType, nodeKind: item.nodeKind, isSource: isSource(item), name: item.name, status: item.status, condition: item.condition, district: item.district,
-            elevationM: num(item.elevationM), source: item.source ?? item.network.source, sampleData: sample(item.source, item.network.source), attributes: item.properties ?? null,
+            kind: 'network-node',
+            assetId: item.id,
+            externalId: item.externalId,
+            networkId: item.networkId,
+            networkName: item.network.name,
+            networkNameAr: item.network.nameAr,
+            utilityType: item.network.utilityType,
+            nodeKind: item.nodeKind,
+            isSource: isSource(item),
+            name: item.name,
+            status: item.status,
+            condition: item.condition,
+            district: item.district,
+            elevationM: num(item.elevationM),
+            source: item.source ?? item.network.source,
+            sampleData: sample(item.source, item.network.source),
+            attributes: item.properties ?? null,
           },
         })),
         ...segments.map((item) => ({
-          type: 'Feature', id: item.id, geometry: item.geometry,
+          type: 'Feature',
+          id: item.id,
+          geometry: item.geometry,
           properties: {
-            kind: 'network-segment', assetId: item.id, externalId: item.externalId, networkId: item.networkId, networkName: item.network.name, networkNameAr: item.network.nameAr,
-            utilityType: item.network.utilityType, assetKind: item.assetKind, name: item.name, status: item.status, condition: item.condition, district: item.district,
-            fromNodeId: item.fromNodeId, toNodeId: item.toNodeId, material: item.material, diameterMm: num(item.diameterMm), lengthMeters: num(item.lengthMeters),
-            depthMeters: num(item.depthMeters), slopePercent: num(item.slopePercent), pressureBar: num(item.pressureBar), voltageKv: num(item.voltageKv), phases: item.phases,
-            fiberCount: item.fiberCount, source: item.source ?? item.network.source, sampleData: sample(item.source, item.network.source), attributes: item.properties ?? null,
+            kind: 'network-segment',
+            assetId: item.id,
+            externalId: item.externalId,
+            networkId: item.networkId,
+            networkName: item.network.name,
+            networkNameAr: item.network.nameAr,
+            utilityType: item.network.utilityType,
+            assetKind: item.assetKind,
+            name: item.name,
+            status: item.status,
+            condition: item.condition,
+            district: item.district,
+            fromNodeId: item.fromNodeId,
+            toNodeId: item.toNodeId,
+            material: item.material,
+            diameterMm: num(item.diameterMm),
+            lengthMeters: num(item.lengthMeters),
+            depthMeters: num(item.depthMeters),
+            slopePercent: num(item.slopePercent),
+            pressureBar: num(item.pressureBar),
+            voltageKv: num(item.voltageKv),
+            phases: item.phases,
+            fiberCount: item.fiberCount,
+            source: item.source ?? item.network.source,
+            sampleData: sample(item.source, item.network.source),
+            attributes: item.properties ?? null,
           },
         })),
       ],

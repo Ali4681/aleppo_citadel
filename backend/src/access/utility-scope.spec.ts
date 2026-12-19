@@ -10,7 +10,18 @@ import { CoverageService } from '../telecom/coverage.service.js';
 import { syncAccessCatalog } from './sync.js';
 
 const role = (key: string) => SYSTEM_ROLES.find((item) => item.key === key)!;
-const actorOf = (permissions: Permission[], extra: Partial<Actor> = {}): Actor => ({ id: 'u', email: 'u@x', name: 'U', roles: [], permissions, allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard', ...extra });
+const actorOf = (permissions: Permission[], extra: Partial<Actor> = {}): Actor => ({
+  id: 'u',
+  email: 'u@x',
+  name: 'U',
+  roles: [],
+  permissions,
+  allAreas: true,
+  districts: [],
+  mustChangePassword: false,
+  landing: 'dashboard',
+  ...extra,
+});
 const company = (key: string, extra: Partial<Actor> = {}) => actorOf(role(key).permissions, extra);
 
 describe('utility scope (from permission keys, fail closed)', () => {
@@ -50,9 +61,26 @@ describe('utility scope on the endpoints', () => {
   it('GET /networks/geojson only returns the company network', async () => {
     const wheres: unknown[] = [];
     const prisma = {
-      utilityNetwork: { findMany: async ({ where }: { where: unknown }) => { wheres.push(where); return []; } },
-      networkNode: { findMany: async ({ where }: { where: unknown }) => { wheres.push(where); return []; }, count: async () => 0 },
-      networkSegment: { findMany: async ({ where }: { where: unknown }) => { wheres.push(where); return []; }, count: async () => 0 },
+      utilityNetwork: {
+        findMany: async ({ where }: { where: unknown }) => {
+          wheres.push(where);
+          return [];
+        },
+      },
+      networkNode: {
+        findMany: async ({ where }: { where: unknown }) => {
+          wheres.push(where);
+          return [];
+        },
+        count: async () => 0,
+      },
+      networkSegment: {
+        findMany: async ({ where }: { where: unknown }) => {
+          wheres.push(where);
+          return [];
+        },
+        count: async () => 0,
+      },
       networkSourceMark: { findMany: async () => [] },
     };
     await new NetworksService(prisma as never).geojson(company('electricity_company'), { bbox: '37.14,36.18,37.2,36.22' });
@@ -61,7 +89,17 @@ describe('utility scope on the endpoints', () => {
 
   it('outage analysis, what-if and critical refuse another network; the summary lists only the own one', async () => {
     const point = (x: number) => ({ type: 'Point', coordinates: [x, 0] });
-    const node = (id: string, type: string, x: number, kind = 'JUNCTION') => ({ id, externalId: id, nodeKind: kind, status: 'ACTIVE', condition: 'UNKNOWN', district: null, geometry: point(x), source: 'simulated', network: { utilityType: type, source: 'simulated' } });
+    const node = (id: string, type: string, x: number, kind = 'JUNCTION') => ({
+      id,
+      externalId: id,
+      nodeKind: kind,
+      status: 'ACTIVE',
+      condition: 'UNKNOWN',
+      district: null,
+      geometry: point(x),
+      source: 'simulated',
+      network: { utilityType: type, source: 'simulated' },
+    });
     const prisma = {
       $queryRawUnsafe: async () => [{ network: 'v1', buildings: 'v1' }],
       networkNode: { findMany: async () => [node('w', 'WATER', 0, 'TANK'), node('e', 'ELECTRICITY', 1, 'SUBSTATION')] },
@@ -81,17 +119,31 @@ describe('utility scope on the endpoints', () => {
 
   it('network CRUD refuses a network of another type', async () => {
     const assets = new AssetsService({} as never);
-    await expect(assets.createNetwork({ utilityType: 'ELECTRICITY', name: 'x' } as never, company('water_company'), {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(assets.createNetwork({ utilityType: 'ELECTRICITY', name: 'x' } as never, company('water_company'), {})).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('the dashboard hides building, damage and road figures from a utility company', async () => {
     const answers: unknown[][] = [
       [{ total: 3, assessed: 1, damaged: 1, severe: 0, destroyed: 0, heritage: 1, withDistrict: 0, withUse: 0, withCost: 1, averageDamage: 40 }],
-      [{ tone: 'moderate', count: 1 }], [{ key: 'x', total: 3 }], [{ key: 'HOUSING', total: 3 }], [{ currency: 'USD', total: 10, buildings: 1 }], [{ id: 'b' }],
-      [{ roads: 4, roadsAttention: 1, networks: 1, nodes: 2, segments: 3 }], [{ at: null }], [{ west: null, east: null, south: null, north: null }], [{ utilityType: 'WATER', networks: 1, nodes: 2, segments: 3, simulated: true }],
+      [{ tone: 'moderate', count: 1 }],
+      [{ key: 'x', total: 3 }],
+      [{ key: 'HOUSING', total: 3 }],
+      [{ currency: 'USD', total: 10, buildings: 1 }],
+      [{ id: 'b' }],
+      [{ roads: 4, roadsAttention: 1, networks: 1, nodes: 2, segments: 3 }],
+      [{ at: null }],
+      [{ west: null, east: null, south: null, north: null }],
+      [{ utilityType: 'WATER', networks: 1, nodes: 2, segments: 3, simulated: true }],
     ];
     let call = 0;
-    const prisma = { $queryRaw: async () => answers[call++] ?? [], assessment: { count: async () => 0 }, auditEvent: { findMany: async () => [] }, user: { findMany: async () => [] } };
+    const prisma = {
+      $queryRaw: async () => answers[call++] ?? [],
+      assessment: { count: async () => 0 },
+      auditEvent: { findMany: async () => [] },
+      user: { findMany: async () => [] },
+    };
     const result = await new AssetsService(prisma as never).dashboard(company('water_company'));
     expect(result.buildings).toBeNull();
     expect(result.roads).toBeNull();
@@ -119,9 +171,26 @@ describe('access catalog sync', () => {
     const roleQueries: unknown[] = [];
     const tx = {
       permission: { count: async () => 0, upsert: async () => undefined, deleteMany: async () => undefined },
-      role: { findUnique: async ({ where }: { where: { key: string } }) => ({ id: SYSTEM_ROLES.find((item) => item.key === where.key)?.id ?? 'exists' }), update: async () => undefined, create: async () => undefined, findMany: async (args: unknown) => { roleQueries.push(args); return [{ id: 'r1' }]; } },
-      rolePermission: { createMany: async ({ data }: { data: typeof granted }) => { granted.push(...data); } },
-      seedMarker: { findMany: async () => [...markers].map((recordId) => ({ recordId })), create: async ({ data }: { data: { recordId: string } }) => { markers.add(data.recordId); } },
+      role: {
+        findUnique: async ({ where }: { where: { key: string } }) => ({ id: SYSTEM_ROLES.find((item) => item.key === where.key)?.id ?? 'exists' }),
+        update: async () => undefined,
+        create: async () => undefined,
+        findMany: async (args: unknown) => {
+          roleQueries.push(args);
+          return [{ id: 'r1' }];
+        },
+      },
+      rolePermission: {
+        createMany: async ({ data }: { data: typeof granted }) => {
+          granted.push(...data);
+        },
+      },
+      seedMarker: {
+        findMany: async () => [...markers].map((recordId) => ({ recordId })),
+        create: async ({ data }: { data: { recordId: string } }) => {
+          markers.add(data.recordId);
+        },
+      },
     };
     const prisma = { $transaction: async (run: (client: typeof tx) => unknown) => run(tx) };
     const first = await syncAccessCatalog(prisma as never);

@@ -19,11 +19,15 @@ try {
   await ai.load();
   if (!ai.status().heatmap) throw new Error('The loaded model has no cam output: nothing to draw.');
   const photos = await prisma.assessmentPhoto.findMany({ select: { id: true, assessmentId: true, filePath: true, heatmapPath: true } });
-  let drawn = 0, failed = 0;
+  let drawn = 0,
+    failed = 0;
   for (const photo of photos) {
     try {
       const result = await ai.classify(await readFile(storage.absolute(photo.filePath)));
-      if (!result?.heatmap) { failed += 1; continue; }
+      if (!result?.heatmap) {
+        failed += 1;
+        continue;
+      }
       const path = await storage.save(photo.heatmapPath ?? `assessments/${photo.assessmentId}/${photo.id}.heatmap.png`, result.heatmap);
       if (path !== photo.heatmapPath) await prisma.assessmentPhoto.update({ where: { id: photo.id }, data: { heatmapPath: path } });
       drawn += 1;

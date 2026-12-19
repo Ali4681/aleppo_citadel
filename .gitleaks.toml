@@ -1,0 +1,30 @@
+# gitleaks configuration: the default rules plus a narrow allowlist for
+# test-only values. Run:  gitleaks git --redact .   (full history)
+#                         gitleaks dir --redact .   (working tree)
+title = "aleppo_citadel"
+
+[extend]
+useDefault = true
+
+# Example env files hold placeholders only (CHANGE_ME...), never real values.
+[[allowlists]]
+description = "Example env files"
+paths = ['''(^|/)\.env(\.test)?\.example$''']
+
+# Placeholder values used across the test suites.
+[[allowlists]]
+description = "Placeholder secrets"
+regexTarget = "match"
+regexes = [
+  '''CHANGE_ME[A-Za-z0-9_\-]*''',
+  '''test-secret-that-is-at-least-32-bytes-long''',
+]
+
+# Unit specs log in against mocked rows with literal passwords that exist
+# nowhere else. Scoped to spec files so a password in real code still fails.
+[[allowlists]]
+description = "Literal passwords in unit specs"
+condition = "AND"
+paths = ['''^backend/(src|test)/.*\.(spec|e2e-spec)\.ts$''']
+regexTarget = "line"
+regexes = ['''password:\s*'[^']*''']

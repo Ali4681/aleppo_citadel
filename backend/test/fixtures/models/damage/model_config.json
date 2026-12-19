@@ -1,0 +1,16 @@
+{
+  "model_version": "placeholder-damage-config-tests-only",
+  "model_file": "damage.onnx",
+  "architecture": "placeholder",
+  "classes": ["intact", "partial", "severe"],
+  "input_name": "input",
+  "output_names": ["logits", "cam"],
+  "input_size": 224,
+  "resize_shorter": 255,
+  "crop": "center",
+  "mean": [0.485, 0.456, 0.406],
+  "std": [0.229, 0.224, 0.225],
+  "layout": "NCHW",
+  "dtype": "float32",
+  "confidence_threshold": 0.8
+}

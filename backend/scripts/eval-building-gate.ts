@@ -31,9 +31,18 @@ const SWEEP = [0.2, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7];
 /** Deterministic shuffle (mulberry32), so every run measures the same photos. */
 function shuffled<T>(items: T[], seed = 7): T[] {
   let state = seed >>> 0;
-  const random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   const copy = [...items];
-  for (let index = copy.length - 1; index > 0; index -= 1) { const other = Math.floor(random() * (index + 1)); [copy[index], copy[other]] = [copy[other], copy[index]]; }
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [copy[index], copy[other]] = [copy[other], copy[index]];
+  }
   return copy;
 }
 
@@ -42,26 +51,51 @@ function parseCsv(text: string) {
   const rows: string[][] = [];
   for (const line of text.split(/\r?\n/)) {
     if (!line) continue;
-    const cells: string[] = []; let cell = ''; let quoted = false;
+    const cells: string[] = [];
+    let cell = '';
+    let quoted = false;
     for (let index = 0; index < line.length; index += 1) {
       const char = line[index];
-      if (quoted) { if (char === '"' && line[index + 1] === '"') { cell += '"'; index += 1; } else if (char === '"') quoted = false; else cell += char; }
-      else if (char === '"') quoted = true; else if (char === ',') { cells.push(cell); cell = ''; } else cell += char;
+      if (quoted) {
+        if (char === '"' && line[index + 1] === '"') {
+          cell += '"';
+          index += 1;
+        } else if (char === '"') quoted = false;
+        else cell += char;
+      } else if (char === '"') quoted = true;
+      else if (char === ',') {
+        cells.push(cell);
+        cell = '';
+      } else cell += char;
     }
-    cells.push(cell); rows.push(cells);
+    cells.push(cell);
+    rows.push(cells);
   }
   const [head, ...body] = rows;
   return body.map((row) => Object.fromEntries(head.map((name, index) => [name, row[index] ?? ''])));
 }
 
-const asStored = (buffer: Buffer) => sharp(buffer).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+const asStored = (buffer: Buffer) =>
+  sharp(buffer).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
 
-type Scored = { path: string; group: string; source?: string; label?: 'building' | 'not_building' | 'borderline'; reason: string | null; score: number | null; topPrompt: string | null };
+type Scored = {
+  path: string;
+  group: string;
+  source?: string;
+  label?: 'building' | 'not_building' | 'borderline';
+  reason: string | null;
+  score: number | null;
+  topPrompt: string | null;
+};
 const gate = new BuildingGateService();
 
 async function scoreFile(path: string, group: string, source?: string): Promise<Scored | null> {
   let stored: Buffer;
-  try { stored = await asStored(await readFile(path)); } catch { return null; }
+  try {
+    stored = await asStored(await readFile(path));
+  } catch {
+    return null;
+  }
   const pre = await precheck(stored);
   if (pre.reason) return { path, group, source, reason: pre.reason, score: null, topPrompt: null };
   const result = await gate.score(stored);
@@ -79,8 +113,11 @@ gate.setThreshold(THRESHOLD);
 // 1. Real building photos (hand labels say which test photos show no building).
 const labels = parseCsv(await readFile(resolve(DATASET, 'merged', 'labels.csv'), 'utf8')).filter((row) => row.split === 'test');
 const handPath = resolve(gateDir(), 'eval_labels.json');
-const hand = existsSync(handPath) ? JSON.parse(await readFile(handPath, 'utf8')) as { not_building: string[]; borderline: string[] } : { not_building: [], borderline: [] };
-const labelOf = (relative: string): Scored['label'] => (hand.not_building.includes(`merged/${relative}`) ? 'not_building' : hand.borderline.includes(`merged/${relative}`) ? 'borderline' : 'building');
+const hand = existsSync(handPath)
+  ? (JSON.parse(await readFile(handPath, 'utf8')) as { not_building: string[]; borderline: string[] })
+  : { not_building: [], borderline: [] };
+const labelOf = (relative: string): Scored['label'] =>
+  hand.not_building.includes(`merged/${relative}`) ? 'not_building' : hand.borderline.includes(`merged/${relative}`) ? 'borderline' : 'building';
 const sampled: Scored[] = [];
 for (const name of ['intact', 'partial', 'severe']) {
   for (const row of shuffled(labels.filter((item) => item.class === name)).slice(0, PER_CLASS)) {
@@ -102,11 +139,41 @@ if (existsSync(removedCsv)) {
   }
 }
 const synthetic: [string, () => Promise<Buffer>][] = [
-  ['white', () => sharp({ create: { width: 1200, height: 900, channels: 3, background: '#ffffff' } }).jpeg().toBuffer()],
-  ['black', () => sharp({ create: { width: 1200, height: 900, channels: 3, background: '#000000' } }).jpeg().toBuffer()],
-  ['grey', () => sharp({ create: { width: 1200, height: 900, channels: 3, background: '#808080' } }).jpeg().toBuffer()],
-  ['lens cap (dark noise)', () => sharp(Buffer.from(Array.from({ length: 400 * 300 * 3 }, (_, index) => (index * 2654435761) % 13)), { raw: { width: 400, height: 300, channels: 3 } }).jpeg().toBuffer()],
-  ['tiny 100 x 80', () => sharp({ create: { width: 100, height: 80, channels: 3, background: '#a08060' } }).jpeg().toBuffer()],
+  [
+    'white',
+    () =>
+      sharp({ create: { width: 1200, height: 900, channels: 3, background: '#ffffff' } })
+        .jpeg()
+        .toBuffer(),
+  ],
+  [
+    'black',
+    () =>
+      sharp({ create: { width: 1200, height: 900, channels: 3, background: '#000000' } })
+        .jpeg()
+        .toBuffer(),
+  ],
+  [
+    'grey',
+    () =>
+      sharp({ create: { width: 1200, height: 900, channels: 3, background: '#808080' } })
+        .jpeg()
+        .toBuffer(),
+  ],
+  [
+    'lens cap (dark noise)',
+    () =>
+      sharp(Buffer.from(Array.from({ length: 400 * 300 * 3 }, (_, index) => (index * 2654435761) % 13)), { raw: { width: 400, height: 300, channels: 3 } })
+        .jpeg()
+        .toBuffer(),
+  ],
+  [
+    'tiny 100 x 80',
+    () =>
+      sharp({ create: { width: 100, height: 80, channels: 3, background: '#a08060' } })
+        .jpeg()
+        .toBuffer(),
+  ],
 ];
 const syntheticResults: Scored[] = [];
 for (const [name, make] of synthetic) {
@@ -120,52 +187,90 @@ const reportPath = resolve(gateDir(), 'export_report.json');
 let parity: { images: number; maxDiff: number } | null = null;
 if (existsSync(reportPath)) {
   const reference = (JSON.parse(await readFile(reportPath, 'utf8')) as { reference_scores?: Record<string, number> }).reference_scores ?? {};
-  let maxDiff = 0, images = 0;
+  let maxDiff = 0,
+    images = 0;
   for (const [path, expected] of Object.entries(reference)) {
     const result = await gate.score(await readFile(path));
     if (!result) continue;
-    maxDiff = Math.max(maxDiff, Math.abs(result.score - expected)); images += 1;
+    maxDiff = Math.max(maxDiff, Math.abs(result.score - expected));
+    images += 1;
   }
   parity = { images, maxDiff: Math.round(maxDiff * 1e5) / 1e5 };
 }
 
 // 4. Report.
-const byGroup = (items: Scored[], key: 'group' | 'source') => Object.fromEntries([...new Set(items.map((item) => item[key] ?? '?'))].map((name) => {
-  const group = items.filter((item) => (item[key] ?? '?') === name);
-  return [name, { n: group.length, passRate: Math.round(rate(group, THRESHOLD) * 1000) / 1000 }];
-}));
-const prechecked = (items: Scored[]) => Object.fromEntries(['too_small', 'blank', 'too_dark'].map((reason) => [reason, items.filter((item) => item.reason === reason).length]));
+const byGroup = (items: Scored[], key: 'group' | 'source') =>
+  Object.fromEntries(
+    [...new Set(items.map((item) => item[key] ?? '?'))].map((name) => {
+      const group = items.filter((item) => (item[key] ?? '?') === name);
+      return [name, { n: group.length, passRate: Math.round(rate(group, THRESHOLD) * 1000) / 1000 }];
+    }),
+  );
+const prechecked = (items: Scored[]) =>
+  Object.fromEntries(['too_small', 'blank', 'too_dark'].map((reason) => [reason, items.filter((item) => item.reason === reason).length]));
 const refused = positives.filter((item) => !passes(item, THRESHOLD)).sort((a, b) => (a.score ?? -1) - (b.score ?? -1));
 const rawRefused = sampled.filter((item) => !passes(item, THRESHOLD)).length;
 const report = {
-  threshold: THRESHOLD, modelVersion: gate.modelVersion, measuredAt: new Date().toISOString(),
+  threshold: THRESHOLD,
+  modelVersion: gate.modelVersion,
+  measuredAt: new Date().toISOString(),
   sampled: { n: sampled.length, perClass: PER_CLASS, rawPassRate: 1 - rawRefused / sampled.length, byClass: byGroup(sampled, 'group') },
   inSplitNotBuilding: { n: inSplitNegatives.length, refusedRate: 1 - rate(inSplitNegatives, THRESHOLD) },
   borderline: { n: borderline.length, refused: borderline.filter((item) => !passes(item, THRESHOLD)).length },
   positives: {
-    n: positives.length, passRate: rate(positives, THRESHOLD), byClass: byGroup(positives, 'group'), bySource: byGroup(positives, 'source'),
+    n: positives.length,
+    passRate: rate(positives, THRESHOLD),
+    byClass: byGroup(positives, 'group'),
+    bySource: byGroup(positives, 'source'),
     refusedByPrecheck: prechecked(positives),
-    refused: refused.map((item) => ({ path: item.path, class: item.group, source: item.source, reason: item.reason ?? 'clip', score: item.score, topPrompt: item.topPrompt })),
+    refused: refused.map((item) => ({
+      path: item.path,
+      class: item.group,
+      source: item.source,
+      reason: item.reason ?? 'clip',
+      score: item.score,
+      topPrompt: item.topPrompt,
+    })),
   },
   negatives: { n: negatives.length, refusedRate: 1 - rate(negatives, THRESHOLD), refusedByPrecheck: prechecked(negatives) },
-  synthetic: syntheticResults.map((item) => ({ name: item.path, refused: !passes(item, THRESHOLD), reason: item.reason ?? (passes(item, THRESHOLD) ? null : 'clip'), score: item.score, topPrompt: item.topPrompt })),
-  sweep: SWEEP.map((threshold) => ({ threshold, buildingPassRate: rate(positives, threshold), notBuildingRefusedRate: 1 - rate(inSplitNegatives, threshold), removedSetRefusedRate: 1 - rate(negatives, threshold) })),
+  synthetic: syntheticResults.map((item) => ({
+    name: item.path,
+    refused: !passes(item, THRESHOLD),
+    reason: item.reason ?? (passes(item, THRESHOLD) ? null : 'clip'),
+    score: item.score,
+    topPrompt: item.topPrompt,
+  })),
+  sweep: SWEEP.map((threshold) => ({
+    threshold,
+    buildingPassRate: rate(positives, threshold),
+    notBuildingRefusedRate: 1 - rate(inSplitNegatives, threshold),
+    removedSetRefusedRate: 1 - rate(negatives, threshold),
+  })),
   nodeVsPytorch: parity,
 };
 await writeFile(resolve(gateDir(), 'eval_report.json'), JSON.stringify(report, null, 2));
 
 console.log(`Building gate ${report.modelVersion}, threshold ${THRESHOLD}`);
-console.log(`Sampled ${sampled.length} test photos (${PER_CLASS} per class): raw pass ${pct(report.sampled.rawPassRate)}; ${inSplitNegatives.length} of them show no building (hand labels), ${borderline.length} borderline`);
+console.log(
+  `Sampled ${sampled.length} test photos (${PER_CLASS} per class): raw pass ${pct(report.sampled.rawPassRate)}; ${inSplitNegatives.length} of them show no building (hand labels), ${borderline.length} borderline`,
+);
 for (const [name, value] of Object.entries(report.sampled.byClass)) console.log(`  raw ${name.padEnd(10)} n=${value.n}  pass ${pct(value.passRate)}`);
 console.log(`Real building photos: ${positives.length}, pass ${pct(report.positives.passRate)} (refused ${refused.length})`);
 for (const [name, value] of Object.entries(report.positives.byClass)) console.log(`  ${name.padEnd(10)} n=${value.n}  pass ${pct(value.passRate)}`);
 for (const [name, value] of Object.entries(report.positives.bySource)) console.log(`  source ${name.padEnd(10)} n=${value.n}  pass ${pct(value.passRate)}`);
 console.log(`  refused before the model: ${JSON.stringify(report.positives.refusedByPrecheck)}`);
-for (const item of report.positives.refused) console.log(`  refused ${item.class}/${item.source}: ${item.reason} score=${item.score} top="${item.topPrompt}" ${item.path}`);
+for (const item of report.positives.refused)
+  console.log(`  refused ${item.class}/${item.source}: ${item.reason} score=${item.score} top="${item.topPrompt}" ${item.path}`);
 console.log(`Borderline (a building visible, not the subject): ${borderline.length}, refused ${report.borderline.refused}`);
 console.log(`Non-building photos in the split (selfies, crowds, dogs…): ${inSplitNegatives.length}, refused ${pct(report.inSplitNotBuilding.refusedRate)}`);
 console.log(`Removed by the dataset's own CLIP filter (rough negatives): ${negatives.length}, refused ${pct(report.negatives.refusedRate)}`);
-for (const item of report.synthetic) console.log(`  synthetic ${item.name.padEnd(22)} ${item.refused ? 'refused' : 'PASSED'} (${item.reason ?? 'ok'}${item.score != null ? `, score ${item.score.toFixed(3)}` : ''})`);
+for (const item of report.synthetic)
+  console.log(
+    `  synthetic ${item.name.padEnd(22)} ${item.refused ? 'refused' : 'PASSED'} (${item.reason ?? 'ok'}${item.score != null ? `, score ${item.score.toFixed(3)}` : ''})`,
+  );
 console.log('Sweep: threshold  building pass  non-building refused  removed-set refused');
-for (const row of report.sweep) console.log(`        ${row.threshold.toFixed(2)}       ${pct(row.buildingPassRate).padStart(6)}         ${pct(row.notBuildingRefusedRate).padStart(6)}               ${pct(row.removedSetRefusedRate).padStart(6)}`);
+for (const row of report.sweep)
+  console.log(
+    `        ${row.threshold.toFixed(2)}       ${pct(row.buildingPassRate).padStart(6)}         ${pct(row.notBuildingRefusedRate).padStart(6)}               ${pct(row.removedSetRefusedRate).padStart(6)}`,
+  );
 if (parity) console.log(`Node vs PyTorch accept mass on ${parity.images} images: max diff ${parity.maxDiff}`);

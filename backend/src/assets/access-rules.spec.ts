@@ -8,7 +8,18 @@ import { AssetsService, assertBuildingFields, withoutHiddenNotes } from './asset
 const permissionsOf = (key: string) => SYSTEM_ROLES.find((role) => role.key === key)!.permissions as Permission[];
 const actor = (role: string, extra: Partial<Actor> = {}): Actor => {
   const permissions = permissionsOf(role);
-  return { id: `id-${role}`, email: `${role}@aleppo.local`, name: role, roles: [{ id: role, key: role, nameAr: '', nameEn: '', landing: 'dashboard' }], permissions, allAreas: permissions.includes('areas.all'), districts: [], mustChangePassword: false, landing: 'dashboard', ...extra };
+  return {
+    id: `id-${role}`,
+    email: `${role}@aleppo.local`,
+    name: role,
+    roles: [{ id: role, key: role, nameAr: '', nameEn: '', landing: 'dashboard' }],
+    permissions,
+    allAreas: permissions.includes('areas.all'),
+    districts: [],
+    mustChangePassword: false,
+    landing: 'dashboard',
+    ...extra,
+  };
 };
 const engineer = actor('field_engineer', { districts: ['القلعة', 'باب النيرب'] });
 
@@ -19,18 +30,27 @@ describe('field-level permissions on building edits', () => {
 
   it('limits the cost estimator to repairCost and costCurrency, naming the refused fields', () => {
     expect(() => assertBuildingFields(actor('cost_estimator'), { repairCost: 1200, costCurrency: 'USD' })).not.toThrow();
-    const error = (() => { try { assertBuildingFields(actor('cost_estimator'), { repairCost: 1, damagePercent: 5, name: 'x' }); } catch (caught) { return caught as ForbiddenException; } })();
+    const error = (() => {
+      try {
+        assertBuildingFields(actor('cost_estimator'), { repairCost: 1, damagePercent: 5, name: 'x' });
+      } catch (caught) {
+        return caught as ForbiddenException;
+      }
+    })();
     expect(error).toBeInstanceOf(ForbiddenException);
     expect(error!.getResponse()).toMatchObject({ code: 'FIELD_FORBIDDEN', fields: ['damagePercent', 'name'] });
   });
 
   it('limits the heritage specialist to heritageProtected, constructionYear, material and heritageNotes', () => {
-    expect(() => assertBuildingFields(actor('heritage_specialist'), { heritageProtected: true, constructionYear: 1450, material: 'STONE', heritageNotes: 'Mamluk' })).not.toThrow();
+    expect(() =>
+      assertBuildingFields(actor('heritage_specialist'), { heritageProtected: true, constructionYear: 1450, material: 'STONE', heritageNotes: 'Mamluk' }),
+    ).not.toThrow();
     expect(() => assertBuildingFields(actor('heritage_specialist'), { repairCost: 1 })).toThrow('repairCost');
   });
 
   it('gives everyone else no editable field', () => {
-    for (const role of ['director', 'reviewer', 'read_only_official', 'field_engineer']) expect(() => assertBuildingFields(actor(role), { damagePercent: 1 })).toThrow(ForbiddenException);
+    for (const role of ['director', 'reviewer', 'read_only_official', 'field_engineer'])
+      expect(() => assertBuildingFields(actor(role), { damagePercent: 1 })).toThrow(ForbiddenException);
   });
 });
 
@@ -46,21 +66,45 @@ describe('area scoping', () => {
   const capture = () => {
     const calls: { model: string; method: string; args: Record<string, unknown> }[] = [];
     const sql: { text: string; values: unknown[] }[] = [];
-    const model = (name: string, rows: Record<string, unknown>[] = []) => new Proxy({}, { get: (_target, method: string) => async (args: Record<string, unknown>) => { calls.push({ model: name, method, args }); return method === 'count' ? rows.length : method.startsWith('findFirst') ? rows[0] ?? null : method === 'groupBy' ? [] : rows; } });
+    const model = (name: string, rows: Record<string, unknown>[] = []) =>
+      new Proxy(
+        {},
+        {
+          get: (_target, method: string) => async (args: Record<string, unknown>) => {
+            calls.push({ model: name, method, args });
+            return method === 'count' ? rows.length : method.startsWith('findFirst') ? (rows[0] ?? null) : method === 'groupBy' ? [] : rows;
+          },
+        },
+      );
     const prisma = {
-      building: model('building', [{ id: 'b1', district: 'حي الكلاسة', editorNote: 'n' }]), road: model('road'), utilityNetwork: model('utilityNetwork'), networkNode: model('networkNode'), networkSegment: model('networkSegment'), assessment: model('assessment'),
-      auditEvent: model('auditEvent'), user: model('user'),
+      building: model('building', [{ id: 'b1', district: 'حي الكلاسة', editorNote: 'n' }]),
+      road: model('road'),
+      utilityNetwork: model('utilityNetwork'),
+      networkNode: model('networkNode'),
+      networkSegment: model('networkSegment'),
+      assessment: model('assessment'),
+      auditEvent: model('auditEvent'),
+      user: model('user'),
       $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
-        const flat = Prisma.sql(strings, ...values); const text = flat.sql;
+        const flat = Prisma.sql(strings, ...values);
+        const text = flat.sql;
         sql.push({ text, values: flat.values });
-        return text.includes('AS "withDistrict"') ? [{ total: 0, assessed: 0 }] : text.includes('AS "roadsAttention"') ? [{}] : text.includes('max("createdAt")') ? [{ at: null }] : text.includes('percentile_cont') ? [{}] : [];
+        return text.includes('AS "withDistrict"')
+          ? [{ total: 0, assessed: 0 }]
+          : text.includes('AS "roadsAttention"')
+            ? [{}]
+            : text.includes('max("createdAt")')
+              ? [{ at: null }]
+              : text.includes('percentile_cont')
+                ? [{}]
+                : [];
       },
     };
     return { service: new AssetsService(prisma as unknown as PrismaService), calls, sql };
   };
   const json = (value: unknown) => JSON.stringify(value);
 
-  it('limits a field engineer\'s lists and counts to their neighbourhoods, and never shows records without a district', async () => {
+  it("limits a field engineer's lists and counts to their neighbourhoods, and never shows records without a district", async () => {
     const { service, calls } = capture();
     await service.listBuildings({ page: 1, limit: 25, includeDeleted: false }, engineer);
     await service.listRoads({ page: 1, limit: 25, includeDeleted: false }, engineer);

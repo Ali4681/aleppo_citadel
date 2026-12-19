@@ -10,13 +10,28 @@ import { SecurityLogService, type SecurityContext, type SecurityEventType } from
 import { CreateUserDto, NeighborhoodDto, ResetPasswordDto, RoleDto, SettingsDto, UpdateNeighborhoodDto, UpdateRoleDto, UpdateUserDto } from './admin.dto.js';
 
 const USER_SELECT = {
-  id: true, email: true, name: true, isActive: true, allAreas: true, mustChangePassword: true, failedLoginCount: true, lockedUntil: true,
-  lastLoginAt: true, passwordChangedAt: true, createdAt: true, updatedAt: true,
+  id: true,
+  email: true,
+  name: true,
+  isActive: true,
+  allAreas: true,
+  mustChangePassword: true,
+  failedLoginCount: true,
+  lockedUntil: true,
+  lastLoginAt: true,
+  passwordChangedAt: true,
+  createdAt: true,
+  updatedAt: true,
   roles: { select: { role: { select: { id: true, key: true, nameAr: true, nameEn: true } } } },
   areas: { select: { neighborhood: { select: { id: true, name: true, nameEn: true } } } },
 } satisfies Prisma.UserSelect;
 type UserRow = Prisma.UserGetPayload<{ select: typeof USER_SELECT }>;
-const presentUser = ({ roles, areas, ...user }: UserRow) => ({ ...user, locked: Boolean(user.lockedUntil && user.lockedUntil > new Date()), roles: roles.map(({ role }) => role), neighborhoods: areas.map(({ neighborhood }) => neighborhood) });
+const presentUser = ({ roles, areas, ...user }: UserRow) => ({
+  ...user,
+  locked: Boolean(user.lockedUntil && user.lockedUntil > new Date()),
+  roles: roles.map(({ role }) => role),
+  neighborhoods: areas.map(({ neighborhood }) => neighborhood),
+});
 
 export const DEFAULT_SETTINGS = { defaultCurrency: 'USD', showSampleDataBadge: true, reviewOverdueDays: 7 };
 const RECORD_TABLES = ['Building', 'Road', 'UtilityNetwork', 'NetworkNode', 'NetworkSegment', 'assessments'] as const;
@@ -37,12 +52,39 @@ function temporaryPassword() {
  */
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly security: SecurityLogService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+    private readonly security: SecurityLogService,
+  ) {}
 
-  private async log(type: SecurityEventType, actor: Actor, context: SecurityContext, entityType: string, entityId: string | null, before: unknown, after: unknown, tx: Prisma.TransactionClient, email?: string) {
+  private async log(
+    type: SecurityEventType,
+    actor: Actor,
+    context: SecurityContext,
+    entityType: string,
+    entityId: string | null,
+    before: unknown,
+    after: unknown,
+    tx: Prisma.TransactionClient,
+    email?: string,
+  ) {
     await this.security.record(type, { ...context, actor, targetId: entityId, email, details: { before, after } as Record<string, unknown> }, tx);
     const action = type.endsWith('CREATED') ? 'CREATE' : type.endsWith('DELETED') ? 'DELETE' : 'UPDATE';
-    await tx.auditEvent.create({ data: { action, entityType, entityId, actor: actor.email, actorId: actor.id, actorRole: roleKeys(actor), ipAddress: context.ipAddress, userAgent: context.userAgent, before: (before ?? undefined) as Prisma.InputJsonValue | undefined, after: (after ?? undefined) as Prisma.InputJsonValue | undefined } });
+    await tx.auditEvent.create({
+      data: {
+        action,
+        entityType,
+        entityId,
+        actor: actor.email,
+        actorId: actor.id,
+        actorRole: roleKeys(actor),
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+        before: (before ?? undefined) as Prisma.InputJsonValue | undefined,
+        after: (after ?? undefined) as Prisma.InputJsonValue | undefined,
+      },
+    });
   }
 
   private adminRoleId(tx: Prisma.TransactionClient = this.prisma) {
@@ -59,9 +101,11 @@ export class AdminService {
   private async checkReferences(tx: Prisma.TransactionClient, roleIds?: string[], neighborhoodIds?: string[]) {
     if (roleIds) {
       if (!roleIds.length) throw new BadRequestException('Choose at least one role.');
-      if ((await tx.role.count({ where: { id: { in: roleIds } } })) !== roleIds.length) throw new BadRequestException('One of the chosen roles does not exist.');
+      if ((await tx.role.count({ where: { id: { in: roleIds } } })) !== roleIds.length)
+        throw new BadRequestException('One of the chosen roles does not exist.');
     }
-    if (neighborhoodIds?.length && (await tx.neighborhood.count({ where: { id: { in: neighborhoodIds } } })) !== neighborhoodIds.length) throw new BadRequestException('One of the chosen neighbourhoods does not exist.');
+    if (neighborhoodIds?.length && (await tx.neighborhood.count({ where: { id: { in: neighborhoodIds } } })) !== neighborhoodIds.length)
+      throw new BadRequestException('One of the chosen neighbourhoods does not exist.');
   }
 
   private async findUser(id: string, tx: Prisma.TransactionClient = this.prisma) {
@@ -86,8 +130,13 @@ export class AdminService {
       await this.checkReferences(tx, dto.roleIds, dto.neighborhoodIds);
       const created = await tx.user.create({
         data: {
-          email, name: dto.name.normalize('NFC'), passwordHash: await this.auth.hash(dto.password), allAreas: dto.allAreas ?? false, mustChangePassword: dto.mustChangePassword ?? true,
-          roles: { create: dto.roleIds.map((roleId) => ({ roleId })) }, areas: { create: (dto.neighborhoodIds ?? []).map((neighborhoodId) => ({ neighborhoodId })) },
+          email,
+          name: dto.name.normalize('NFC'),
+          passwordHash: await this.auth.hash(dto.password),
+          allAreas: dto.allAreas ?? false,
+          mustChangePassword: dto.mustChangePassword ?? true,
+          roles: { create: dto.roleIds.map((roleId) => ({ roleId })) },
+          areas: { create: (dto.neighborhoodIds ?? []).map((neighborhoodId) => ({ neighborhoodId })) },
         },
         select: USER_SELECT,
       });
@@ -107,9 +156,19 @@ export class AdminService {
         if (id === actor.id) throw new ConflictException({ message: 'You cannot remove your own system administrator role.', code: 'OWN_ADMIN_ROLE' });
         if (before.isActive) await this.keepAnAdmin(tx, id);
       }
-      if (dto.roleIds) { await tx.userRoleAssignment.deleteMany({ where: { userId: id } }); await tx.userRoleAssignment.createMany({ data: dto.roleIds.map((roleId) => ({ userId: id, roleId })) }); }
-      if (dto.neighborhoodIds) { await tx.userArea.deleteMany({ where: { userId: id } }); await tx.userArea.createMany({ data: dto.neighborhoodIds.map((neighborhoodId) => ({ userId: id, neighborhoodId })) }); }
-      const updated = await tx.user.update({ where: { id }, data: { ...(dto.name ? { name: dto.name.normalize('NFC') } : {}), ...(dto.allAreas !== undefined ? { allAreas: dto.allAreas } : {}) }, select: USER_SELECT });
+      if (dto.roleIds) {
+        await tx.userRoleAssignment.deleteMany({ where: { userId: id } });
+        await tx.userRoleAssignment.createMany({ data: dto.roleIds.map((roleId) => ({ userId: id, roleId })) });
+      }
+      if (dto.neighborhoodIds) {
+        await tx.userArea.deleteMany({ where: { userId: id } });
+        await tx.userArea.createMany({ data: dto.neighborhoodIds.map((neighborhoodId) => ({ userId: id, neighborhoodId })) });
+      }
+      const updated = await tx.user.update({
+        where: { id },
+        data: { ...(dto.name ? { name: dto.name.normalize('NFC') } : {}), ...(dto.allAreas !== undefined ? { allAreas: dto.allAreas } : {}) },
+        select: USER_SELECT,
+      });
       const after = presentUser(updated);
       await this.log('USER_UPDATED', actor, context, 'user', id, presentUser(before), after, tx, before.email);
       return after;
@@ -122,7 +181,17 @@ export class AdminService {
       const before = await this.findUser(id, tx);
       if (!isActive && before.isActive && before.roles.some(({ role }) => role.key === SYSTEM_ADMIN)) await this.keepAnAdmin(tx, id);
       const updated = await tx.user.update({ where: { id }, data: { isActive, tokenVersion: { increment: 1 } }, select: USER_SELECT });
-      await this.log(isActive ? 'USER_REACTIVATED' : 'USER_SUSPENDED', actor, context, 'user', id, { isActive: before.isActive }, { isActive }, tx, before.email);
+      await this.log(
+        isActive ? 'USER_REACTIVATED' : 'USER_SUSPENDED',
+        actor,
+        context,
+        'user',
+        id,
+        { isActive: before.isActive },
+        { isActive },
+        tx,
+        before.email,
+      );
       return presentUser(updated);
     });
   }
@@ -135,7 +204,16 @@ export class AdminService {
     const problem = passwordProblem(password, user);
     if (problem) throw new BadRequestException(problem);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { passwordHash: await this.auth.hash(password), mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, tokenVersion: { increment: 1 } } });
+      await tx.user.update({
+        where: { id },
+        data: {
+          passwordHash: await this.auth.hash(password),
+          mustChangePassword: true,
+          failedLoginCount: 0,
+          lockedUntil: null,
+          tokenVersion: { increment: 1 },
+        },
+      });
       await this.log('PASSWORD_RESET', actor, context, 'user', id, null, { mustChangePassword: true }, tx, user.email);
     });
     return { reset: true, temporaryPassword: password, mustChangePassword: true };
@@ -157,12 +235,22 @@ export class AdminService {
   }
 
   async listRoles() {
-    const roles = await this.prisma.role.findMany({ include: { permissions: { select: { permissionKey: true } }, _count: { select: { users: true } } }, orderBy: [{ isSystem: 'desc' }, { createdAt: 'asc' }] });
-    return roles.map(({ permissions, _count, ...role }) => ({ ...role, permissions: permissions.map((permission) => permission.permissionKey), userCount: _count.users }));
+    const roles = await this.prisma.role.findMany({
+      include: { permissions: { select: { permissionKey: true } }, _count: { select: { users: true } } },
+      orderBy: [{ isSystem: 'desc' }, { createdAt: 'asc' }],
+    });
+    return roles.map(({ permissions, _count, ...role }) => ({
+      ...role,
+      permissions: permissions.map((permission) => permission.permissionKey),
+      userCount: _count.users,
+    }));
   }
 
   private async role(id: string, tx: Prisma.TransactionClient = this.prisma) {
-    const role = await tx.role.findUnique({ where: { id }, include: { permissions: { select: { permissionKey: true } }, _count: { select: { users: true } } } });
+    const role = await tx.role.findUnique({
+      where: { id },
+      include: { permissions: { select: { permissionKey: true } }, _count: { select: { users: true } } },
+    });
     if (!role) throw new NotFoundException('Role was not found.');
     const { permissions, _count, ...rest } = role;
     return { ...rest, permissions: permissions.map((permission) => permission.permissionKey), userCount: _count.users };
@@ -171,7 +259,18 @@ export class AdminService {
   async createRole(dto: RoleDto, actor: Actor, context: SecurityContext) {
     return this.prisma.$transaction(async (tx) => {
       if (await tx.role.findUnique({ where: { key: dto.key }, select: { id: true } })) throw new ConflictException('A role with this key already exists.');
-      const created = await tx.role.create({ data: { key: dto.key, nameAr: dto.nameAr, nameEn: dto.nameEn, descriptionAr: dto.descriptionAr, descriptionEn: dto.descriptionEn, landing: dto.landing ?? 'dashboard', isSystem: false, permissions: { create: dto.permissions.map((permissionKey) => ({ permissionKey })) } } });
+      const created = await tx.role.create({
+        data: {
+          key: dto.key,
+          nameAr: dto.nameAr,
+          nameEn: dto.nameEn,
+          descriptionAr: dto.descriptionAr,
+          descriptionEn: dto.descriptionEn,
+          landing: dto.landing ?? 'dashboard',
+          isSystem: false,
+          permissions: { create: dto.permissions.map((permissionKey) => ({ permissionKey })) },
+        },
+      });
       const after = await this.role(created.id, tx);
       await this.log('ROLE_CREATED', actor, context, 'role', created.id, null, after, tx);
       return after;
@@ -184,8 +283,14 @@ export class AdminService {
       if (dto.permissions && before.key === SYSTEM_ADMIN && PERMISSION_KEYS.some((key) => !dto.permissions!.includes(key))) {
         throw new ConflictException({ message: 'The system administrator role always holds every permission.', code: 'ADMIN_ROLE_LOCKED' });
       }
-      await tx.role.update({ where: { id }, data: { nameAr: dto.nameAr, nameEn: dto.nameEn, descriptionAr: dto.descriptionAr, descriptionEn: dto.descriptionEn, landing: dto.landing } });
-      if (dto.permissions) { await tx.rolePermission.deleteMany({ where: { roleId: id } }); await tx.rolePermission.createMany({ data: dto.permissions.map((permissionKey) => ({ roleId: id, permissionKey })) }); }
+      await tx.role.update({
+        where: { id },
+        data: { nameAr: dto.nameAr, nameEn: dto.nameEn, descriptionAr: dto.descriptionAr, descriptionEn: dto.descriptionEn, landing: dto.landing },
+      });
+      if (dto.permissions) {
+        await tx.rolePermission.deleteMany({ where: { roleId: id } });
+        await tx.rolePermission.createMany({ data: dto.permissions.map((permissionKey) => ({ roleId: id, permissionKey })) });
+      }
       const after = await this.role(id, tx);
       await this.log('ROLE_UPDATED', actor, context, 'role', id, before, after, tx);
       return after;
@@ -208,7 +313,11 @@ export class AdminService {
   /** Administrators see every neighbourhood with how many records use it; others see the ones they work in. */
   async neighborhoods(actor: Actor) {
     const all = canAny(actor, 'users.manage', 'settings.manage') || actor.allAreas;
-    const rows = await this.prisma.neighborhood.findMany({ where: all ? {} : { name: { in: actor.districts } }, include: { _count: { select: { users: true } } }, orderBy: { name: 'asc' } });
+    const rows = await this.prisma.neighborhood.findMany({
+      where: all ? {} : { name: { in: actor.districts } },
+      include: { _count: { select: { users: true } } },
+      orderBy: { name: 'asc' },
+    });
     const counts = await this.prisma.$queryRaw<{ name: string; records: number }[]>`
       SELECT d AS name, count(*)::int AS records FROM (
         SELECT btrim(district) AS d FROM "Building" WHERE "deletedAt" IS NULL UNION ALL SELECT btrim(district) FROM "Road" WHERE "deletedAt" IS NULL
@@ -236,7 +345,10 @@ export class AdminService {
         if (await tx.neighborhood.findUnique({ where: { name: dto.name } })) throw new ConflictException('A neighbourhood with this name already exists.');
         for (const table of RECORD_TABLES) await tx.$executeRawUnsafe(`UPDATE "${table}" SET district = $1 WHERE btrim(district) = $2`, dto.name, before.name);
       }
-      const after = await tx.neighborhood.update({ where: { id }, data: { name: dto.name, nameEn: dto.nameEn === undefined ? undefined : dto.nameEn || null } });
+      const after = await tx.neighborhood.update({
+        where: { id },
+        data: { name: dto.name, nameEn: dto.nameEn === undefined ? undefined : dto.nameEn || null },
+      });
       await this.log('NEIGHBORHOOD_UPDATED', actor, context, 'neighborhood', id, before, after, tx);
       return after;
     });
@@ -249,7 +361,8 @@ export class AdminService {
       const [{ used }] = await tx.$queryRaw<{ used: number }[]>`
         SELECT ((SELECT count(*) FROM "Building" WHERE btrim(district) = ${before.name}) + (SELECT count(*) FROM "Road" WHERE btrim(district) = ${before.name})
           + (SELECT count(*) FROM "NetworkNode" WHERE btrim(district) = ${before.name}) + (SELECT count(*) FROM "NetworkSegment" WHERE btrim(district) = ${before.name}))::int AS used`;
-      if (used) throw new ConflictException({ message: `${used} records are in this neighbourhood. Move them first.`, code: 'NEIGHBORHOOD_IN_USE', records: used });
+      if (used)
+        throw new ConflictException({ message: `${used} records are in this neighbourhood. Move them first.`, code: 'NEIGHBORHOOD_IN_USE', records: used });
       await tx.neighborhood.delete({ where: { id } });
       await this.log('NEIGHBORHOOD_DELETED', actor, context, 'neighborhood', id, before, null, tx);
       return { id, deleted: true };
@@ -261,8 +374,14 @@ export class AdminService {
   async settings() {
     const stored = await this.prisma.setting.findUnique({ where: { key: 'general' } });
     return {
-      ...DEFAULT_SETTINGS, ...((stored?.value as Record<string, unknown> | undefined) ?? {}),
-      policy: { passwordMinLength: PASSWORD_MIN_LENGTH, maxFailedLogins: MAX_FAILED_LOGINS, lockoutMinutes: LOCKOUT_MINUTES, sessionHours: SESSION_SECONDS / 3600 },
+      ...DEFAULT_SETTINGS,
+      ...((stored?.value as Record<string, unknown> | undefined) ?? {}),
+      policy: {
+        passwordMinLength: PASSWORD_MIN_LENGTH,
+        maxFailedLogins: MAX_FAILED_LOGINS,
+        lockoutMinutes: LOCKOUT_MINUTES,
+        sessionHours: SESSION_SECONDS / 3600,
+      },
     };
   }
 

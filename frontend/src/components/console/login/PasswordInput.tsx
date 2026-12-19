@@ -15,10 +15,19 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'dir' | 'class
 export default function PasswordInput({ id, inputRef, className, ...input }: Props) {
   const { t } = useI18n();
   const [visible, setVisible] = useState(false);
-  return <div className={cx(styles.password, className)}>
-    <input id={id} ref={inputRef} className={ui.input} type={visible ? 'text' : 'password'} dir="ltr" spellCheck={false} autoCapitalize="off" {...input} />
-    <button type="button" className={styles.reveal} aria-pressed={visible} aria-controls={id} aria-label={t('console.login.showPassword')} onClick={() => setVisible((value) => !value)}>
-      <Icon name={visible ? 'eyeOff' : 'eye'} />
-    </button>
-  </div>;
+  return (
+    <div className={cx(styles.password, className)}>
+      <input id={id} ref={inputRef} className={ui.input} type={visible ? 'text' : 'password'} dir="ltr" spellCheck={false} autoCapitalize="off" {...input} />
+      <button
+        type="button"
+        className={styles.reveal}
+        aria-pressed={visible}
+        aria-controls={id}
+        aria-label={t('console.login.showPassword')}
+        onClick={() => setVisible((value) => !value)}
+      >
+        <Icon name={visible ? 'eyeOff' : 'eye'} />
+      </button>
+    </div>
+  );
 }

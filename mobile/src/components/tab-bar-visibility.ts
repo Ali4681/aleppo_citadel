@@ -13,14 +13,27 @@ export const scrollHidden = makeMutable(0);
 
 let hidden = false;
 let screenReader = false;
-void AccessibilityInfo.isScreenReaderEnabled().then((on) => { screenReader = on; }).catch(() => undefined);
-AccessibilityInfo.addEventListener('screenReaderChanged', (on) => { screenReader = on; if (on) setScrollHidden(false); });
+void AccessibilityInfo.isScreenReaderEnabled()
+  .then((on) => {
+    screenReader = on;
+  })
+  .catch(() => undefined);
+AccessibilityInfo.addEventListener('screenReaderChanged', (on) => {
+  screenReader = on;
+  if (on) setScrollHidden(false);
+});
 
 export function setScrollHidden(next: boolean) {
   if (next === hidden || (next && screenReader)) return;
   hidden = next;
   // Leaving: ease-in; coming back: ease-out.
-  scrollHidden.set(withTiming(next ? 1 : 0, { duration: motion.base - 20, easing: next ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
+  scrollHidden.set(
+    withTiming(next ? 1 : 0, {
+      duration: motion.base - 20,
+      easing: next ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic),
+      reduceMotion: ReduceMotion.System,
+    }),
+  );
 }
 
 /** Down by more than this hides; up by more than this shows. */
@@ -35,7 +48,11 @@ export function useHideOnScroll(enabled: boolean) {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     // Clamped, so the bounce at either end is not read as a change of direction.
     const y = Math.min(Math.max(contentOffset.y, 0), Math.max(0, contentSize.height - layoutMeasurement.height));
-    if (y < TOP) { last.current = y; setScrollHidden(false); return; }
+    if (y < TOP) {
+      last.current = y;
+      setScrollHidden(false);
+      return;
+    }
     const dy = y - last.current;
     if (Math.abs(dy) < THRESHOLD) return;
     last.current = y;

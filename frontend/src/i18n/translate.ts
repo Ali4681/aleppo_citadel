@@ -53,7 +53,10 @@ function resolve(key: string, language: Language): Message | undefined {
 const pluralRules = new Map<Language, Intl.PluralRules>();
 function pick(message: Plural, count: number, language: Language) {
   let rules = pluralRules.get(language);
-  if (!rules) { rules = new Intl.PluralRules(intlLocaleOf(language)); pluralRules.set(language, rules); }
+  if (!rules) {
+    rules = new Intl.PluralRules(intlLocaleOf(language));
+    pluralRules.set(language, rules);
+  }
   return message[rules.select(count) as keyof Plural] ?? message.other;
 }
 

@@ -34,7 +34,9 @@ export default function EmbedMap({ language }: { language: Language | null }) {
   // The last building the app asked for, replayed whenever the map mounts again (React dev mode mounts it twice).
   const lastFocus = useRef<FocusTarget | null>(null);
 
-  useEffect(() => { if (language) setLanguage(language); }, [language, setLanguage]);
+  useEffect(() => {
+    if (language) setLanguage(language);
+  }, [language, setLanguage]);
 
   useEffect(() => {
     let stop = () => {};
@@ -49,14 +51,25 @@ export default function EmbedMap({ language }: { language: Language | null }) {
       try {
         // The cookie lets the proxy serve the model files; /auth/me gives the permissions the map's layers check.
         const [session, me] = await Promise.all([
-          fetch('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: message.token }), credentials: 'same-origin', cache: 'no-store' }),
+          fetch('/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: message.token }),
+            credentials: 'same-origin',
+            cache: 'no-store',
+          }),
           fetch(`${apiBase}/auth/me`, { headers: { Authorization: `Bearer ${message.token}` }, cache: 'no-store' }),
         ]);
         if (current !== attempt) return;
         if (session.status === 401 || me.status === 401) throw new Error('unauthorized');
         if (!session.ok || !me.ok) throw new Error(`sign-in failed: session HTTP ${session.status}, API HTTP ${me.status}`);
-        const actor = await me.json() as { permissions?: string[] };
-        setEmbeddedSession({ token: message.token, permissions: actor.permissions ?? [], apiBase, onUnauthorized: () => sendToApp({ type: 'error', message: 'unauthorized' }) });
+        const actor = (await me.json()) as { permissions?: string[] };
+        setEmbeddedSession({
+          token: message.token,
+          permissions: actor.permissions ?? [],
+          apiBase,
+          onUnauthorized: () => sendToApp({ type: 'error', message: 'unauthorized' }),
+        });
         setArea(message.area ?? null);
         setPhase('ready');
       } catch (reason) {
@@ -70,22 +83,33 @@ export default function EmbedMap({ language }: { language: Language | null }) {
 
     const receive = (message: AppMessage) => {
       switch (message.type) {
-        case 'auth': void signIn(message); break;
+        case 'auth':
+          void signIn(message);
+          break;
         case 'focus': {
           const target = { id: message.buildingId, externalId: message.externalId };
           lastFocus.current = target;
           focusApi.current?.focusBuilding(target);
           break;
         }
-        case 'theme': setQuery('theme', message.value); reapplyTheme(); break;
-        case 'lang': setQuery('lang', message.value); setLanguage(message.value); break;
+        case 'theme':
+          setQuery('theme', message.value);
+          reapplyTheme();
+          break;
+        case 'lang':
+          setQuery('lang', message.value);
+          setLanguage(message.value);
+          break;
       }
     };
 
     // The app injects its nonce before the page loads; on some Android WebViews it lands a moment later.
     const start = () => {
       if (!claimBridge()) {
-        if (++tries > 40) { setPhase('outside'); return; }
+        if (++tries > 40) {
+          setPhase('outside');
+          return;
+        }
         timer = setTimeout(start, 100);
         return;
       }
@@ -93,24 +117,36 @@ export default function EmbedMap({ language }: { language: Language | null }) {
       sendToApp({ type: 'ready' });
     };
     start();
-    return () => { clearTimeout(timer); stop(); setEmbeddedSession(null); };
+    return () => {
+      clearTimeout(timer);
+      stop();
+      setEmbeddedSession(null);
+    };
   }, [setLanguage]);
 
-  const hooks = useMemo<EmbedHooks>(() => ({
-    onSelect: (building) => { sendToApp({ type: 'building:selected', id: building.id, externalId: building.externalId }); return true; },
-    onError: (message) => sendToApp({ type: 'error', message }),
-    onLoaded: () => sendToApp({ type: 'loaded' }),
-    register: (api) => {
-      focusApi.current = api;
-      if (api && lastFocus.current) api.focusBuilding(lastFocus.current);
-    },
-    area,
-  }), [area]);
+  const hooks = useMemo<EmbedHooks>(
+    () => ({
+      onSelect: (building) => {
+        sendToApp({ type: 'building:selected', id: building.id, externalId: building.externalId });
+        return true;
+      },
+      onError: (message) => sendToApp({ type: 'error', message }),
+      onLoaded: () => sendToApp({ type: 'loaded' }),
+      register: (api) => {
+        focusApi.current = api;
+        if (api && lastFocus.current) api.focusBuilding(lastFocus.current);
+      },
+      area,
+    }),
+    [area],
+  );
 
   if (phase === 'ready') return <VoxelCity citadelSource="local_scan" embed={hooks} />;
-  return <main className={styles.root} dir={dir}>
-    <p role={phase === 'failed' || phase === 'outside' ? 'alert' : 'status'}>
-      {t(phase === 'outside' ? 'embed.outsideApp' : phase === 'failed' ? 'embed.failed' : 'embed.connecting')}
-    </p>
-  </main>;
+  return (
+    <main className={styles.root} dir={dir}>
+      <p role={phase === 'failed' || phase === 'outside' ? 'alert' : 'status'}>
+        {t(phase === 'outside' ? 'embed.outsideApp' : phase === 'failed' ? 'embed.failed' : 'embed.connecting')}
+      </p>
+    </main>
+  );
 }

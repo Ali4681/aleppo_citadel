@@ -23,22 +23,44 @@ try {
   const started = Date.now();
   const [buildings, nodes] = await Promise.all([
     prisma.building.findMany({ where: { deletedAt: null }, select: { id: true, geometry: true } }),
-    prisma.networkNode.findMany({ where: { deletedAt: null, network: { deletedAt: null }, status: { notIn: [...NOT_BUILT_STATUSES] } }, select: { id: true, geometry: true, network: { select: { utilityType: true } } } }),
+    prisma.networkNode.findMany({
+      where: { deletedAt: null, network: { deletedAt: null }, status: { notIn: [...NOT_BUILT_STATUSES] } },
+      select: { id: true, geometry: true, network: { select: { utilityType: true } } },
+    }),
   ]);
   const points = nodes.flatMap((node) => {
     const geometry = node.geometry as { type?: string; coordinates?: number[] } | null;
-    return geometry?.type === 'Point' && geometry.coordinates ? [{ id: node.id, type: node.network.utilityType, lon: geometry.coordinates[0], lat: geometry.coordinates[1] }] : [];
+    return geometry?.type === 'Point' && geometry.coordinates
+      ? [{ id: node.id, type: node.network.utilityType, lon: geometry.coordinates[0], lat: geometry.coordinates[1] }]
+      : [];
   });
-  const links = computeLinks(buildings.map((building) => ({ id: building.id, geometry: building.geometry as never })), points, maxDistance);
+  const links = computeLinks(
+    buildings.map((building) => ({ id: building.id, geometry: building.geometry as never })),
+    points,
+    maxDistance,
+  );
   const computedAt = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.buildingNetworkLink.deleteMany({});
-    for (let index = 0; index < links.length; index += 5000) {
-      await tx.buildingNetworkLink.createMany({ data: links.slice(index, index + 5000).map((link) => ({ ...link, utilityType: link.utilityType as never, computedAt })) });
-    }
-  }, { timeout: 120_000 });
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.buildingNetworkLink.deleteMany({});
+      for (let index = 0; index < links.length; index += 5000) {
+        await tx.buildingNetworkLink.createMany({
+          data: links.slice(index, index + 5000).map((link) => ({ ...link, utilityType: link.utilityType as never, computedAt })),
+        });
+      }
+    },
+    { timeout: 120_000 },
+  );
   const byType = new Map<string, { count: number; total: number }>();
-  for (const link of links) { const entry = byType.get(link.utilityType) ?? { count: 0, total: 0 }; entry.count += 1; entry.total += link.distanceM; byType.set(link.utilityType, entry); }
+  for (const link of links) {
+    const entry = byType.get(link.utilityType) ?? { count: 0, total: 0 };
+    entry.count += 1;
+    entry.total += link.distanceM;
+    byType.set(link.utilityType, entry);
+  }
   console.log(`Linked ${buildings.length} buildings to ${points.length} network nodes (within ${maxDistance} m) in ${Date.now() - started} ms:`);
-  for (const [type, { count, total }] of [...byType].sort((a, b) => a[0].localeCompare(b[0]))) console.log(`  ${type.padEnd(20)} ${String(count).padStart(6)} buildings linked, mean distance ${(total / count).toFixed(1)} m`);
-} finally { await prisma.$disconnect(); }
+  for (const [type, { count, total }] of [...byType].sort((a, b) => a[0].localeCompare(b[0])))
+    console.log(`  ${type.padEnd(20)} ${String(count).padStart(6)} buildings linked, mean distance ${(total / count).toFixed(1)} m`);
+} finally {
+  await prisma.$disconnect();
+}

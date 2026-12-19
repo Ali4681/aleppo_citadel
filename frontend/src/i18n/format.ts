@@ -7,7 +7,10 @@ import { intlLocaleOf, type Language } from './registry';
 import { getLanguage } from './state';
 
 /** Code points of the Arabic-Indic (U+0660) and Extended Arabic-Indic (U+06F0) zero digits, and Arabic separators. */
-const ARABIC_ZERO = 0x0660, EXTENDED_ZERO = 0x06f0, ARABIC_DECIMAL = 0x066b, ARABIC_THOUSANDS = 0x066c;
+const ARABIC_ZERO = 0x0660,
+  EXTENDED_ZERO = 0x06f0,
+  ARABIC_DECIMAL = 0x066b,
+  ARABIC_THOUSANDS = 0x066c;
 
 /** Converts Arabic-Indic and Extended Arabic-Indic digits (and Arabic decimal/thousands marks) to 0-9 . , */
 export function toLatinDigits(value: string): string {
@@ -25,7 +28,9 @@ export function toLatinDigits(value: string): string {
 /** Parses a number typed or stored with any digit system; returns NaN when it is not a number. */
 export function parseLocalizedNumber(value: unknown): number {
   if (typeof value === 'number') return value;
-  const text = toLatinDigits(String(value ?? '')).replace(/[\s,]/g, '').trim();
+  const text = toLatinDigits(String(value ?? ''))
+    .replace(/[\s,]/g, '')
+    .trim();
   return text === '' ? Number.NaN : Number(text);
 }
 
@@ -33,20 +38,32 @@ const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
 function numberFormat(language: Language, options: Intl.NumberFormatOptions) {
   const key = `n|${language}|${JSON.stringify(options)}`;
   let format = cache.get(key) as Intl.NumberFormat | undefined;
-  if (!format) { format = new Intl.NumberFormat(intlLocaleOf(language), { numberingSystem: 'latn', ...options }); cache.set(key, format); }
+  if (!format) {
+    format = new Intl.NumberFormat(intlLocaleOf(language), { numberingSystem: 'latn', ...options });
+    cache.set(key, format);
+  }
   return format;
 }
 function dateFormat(language: Language, options: Intl.DateTimeFormatOptions) {
   const key = `d|${language}|${JSON.stringify(options)}`;
   let format = cache.get(key) as Intl.DateTimeFormat | undefined;
-  if (!format) { format = new Intl.DateTimeFormat(intlLocaleOf(language), { numberingSystem: 'latn', timeZone: 'Asia/Damascus', ...options }); cache.set(key, format); }
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocaleOf(language), { numberingSystem: 'latn', timeZone: 'Asia/Damascus', ...options });
+    cache.set(key, format);
+  }
   return format;
 }
 
-export function formatNumber(value: number | string, options: { maximumFractionDigits?: number; minimumFractionDigits?: number } = {}, language: Language = getLanguage()): string {
+export function formatNumber(
+  value: number | string,
+  options: { maximumFractionDigits?: number; minimumFractionDigits?: number } = {},
+  language: Language = getLanguage(),
+): string {
   const number = parseLocalizedNumber(value);
   if (!Number.isFinite(number)) return '—';
-  return numberFormat(language, { maximumFractionDigits: options.maximumFractionDigits ?? 2, minimumFractionDigits: options.minimumFractionDigits }).format(number);
+  return numberFormat(language, { maximumFractionDigits: options.maximumFractionDigits ?? 2, minimumFractionDigits: options.minimumFractionDigits }).format(
+    number,
+  );
 }
 
 /** 80 → "80%". Takes a percentage (0-100), not a ratio. */
@@ -79,9 +96,21 @@ export function formatMoney(amount: number | string, currency: string, options: 
   const narrow = NARROW_SYMBOL[code];
   const compact = options.compact && Math.abs(number) >= COMPACT_FROM;
   try {
-    const format = numberFormat(language, { style: 'currency', currency: code, currencyDisplay: narrow ? 'narrowSymbol' : 'symbol', ...(compact ? { notation: 'compact', maximumSignificantDigits: 3 } : { maximumFractionDigits: 0, minimumFractionDigits: 0 }) });
-    return format.formatToParts(number).map((part) => (part.type === 'currency' && narrow ? narrow : part.value)).join('').replace(BIDI_MARKS, '').trim();
-  } catch { return `${formatNumber(number, { maximumFractionDigits: 0 }, language)} ${code}`; }
+    const format = numberFormat(language, {
+      style: 'currency',
+      currency: code,
+      currencyDisplay: narrow ? 'narrowSymbol' : 'symbol',
+      ...(compact ? { notation: 'compact', maximumSignificantDigits: 3 } : { maximumFractionDigits: 0, minimumFractionDigits: 0 }),
+    });
+    return format
+      .formatToParts(number)
+      .map((part) => (part.type === 'currency' && narrow ? narrow : part.value))
+      .join('')
+      .replace(BIDI_MARKS, '')
+      .trim();
+  } catch {
+    return `${formatNumber(number, { maximumFractionDigits: 0 }, language)} ${code}`;
+  }
 }
 
 /**
@@ -89,7 +118,13 @@ export function formatMoney(amount: number | string, currency: string, options: 
  * page direction (see <MoneyRange>). Intl's formatRange is not used: it returns one string with the symbol shared
  * ("$3,323–4,660"), which cannot be isolated per amount.
  */
-export function formatMoneyRange(low: number | string, high: number | string, currency: string, options: { compact?: boolean } = {}, language: Language = getLanguage()): [string, string] {
+export function formatMoneyRange(
+  low: number | string,
+  high: number | string,
+  currency: string,
+  options: { compact?: boolean } = {},
+  language: Language = getLanguage(),
+): [string, string] {
   return [formatMoney(low, currency, options, language), formatMoney(high, currency, options, language)];
 }
 
@@ -103,11 +138,14 @@ export function formatDate(value: unknown, language: Language = getLanguage()): 
 
 export function formatDateTime(value: unknown, language: Language = getLanguage()): string {
   const date = toDate(value);
-  return Number.isNaN(date.getTime()) ? '—' : dateFormat(language, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : dateFormat(language, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 /** Unicode isolates FSI (U+2068) and PDI (U+2069): the plain-text equivalent of <bdi>, for numbers inside strings. */
-const FSI = String.fromCodePoint(0x2068), PDI = String.fromCodePoint(0x2069);
+const FSI = String.fromCodePoint(0x2068),
+  PDI = String.fromCodePoint(0x2069);
 export const isolate = (text: string) => FSI + text + PDI;
 
 /*
@@ -117,7 +155,10 @@ export const isolate = (text: string) => FSI + text + PDI;
 const utcFormat = (language: Language, options: Intl.DateTimeFormatOptions) => {
   const key = `u|${language}|${JSON.stringify(options)}`;
   let format = cache.get(key) as Intl.DateTimeFormat | undefined;
-  if (!format) { format = new Intl.DateTimeFormat(intlLocaleOf(language), { numberingSystem: 'latn', timeZone: 'UTC', ...options }); cache.set(key, format); }
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocaleOf(language), { numberingSystem: 'latn', timeZone: 'UTC', ...options });
+    cache.set(key, format);
+  }
   return format;
 };
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -138,7 +179,11 @@ export function isoDay(date: Date): string {
 
 /** Today in Aleppo time, as YYYY-MM-DD (the zone formatDate shows dates in). */
 export function todayIsoDay(now: Date = new Date()): string {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Damascus', year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn' }).formatToParts(now).map((part) => [part.type, part.value]));
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Damascus', year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn' })
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  );
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
@@ -183,6 +228,8 @@ export function firstDayOfWeek(language: Language = getLanguage()): number {
     const locale = new Intl.Locale(intlLocaleOf(language)) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
     const info = locale.getWeekInfo?.() ?? locale.weekInfo;
     if (info?.firstDay) return info.firstDay % 7;
-  } catch { /* older engines: fall through */ }
+  } catch {
+    /* older engines: fall through */
+  }
   return language === 'ar' ? 6 : 1;
 }

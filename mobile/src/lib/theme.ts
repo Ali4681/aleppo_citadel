@@ -19,32 +19,91 @@ export type Palette = {
   /** Pressed ground for rows and quiet buttons. */ pressed: string;
   /** Decorative edges (cards, dividers). */ border: string;
   /** Edges of controls (inputs, unselected chips), ≥ 3:1. */ borderStrong: string;
-  text: string; muted: string; subtle: string;
-  accent: string; accentPressed: string; accentText: string; accentTint: string; onAccent: string;
-  success: string; successTint: string; warning: string; warningTint: string; danger: string; dangerTint: string; info: string; infoTint: string;
-  /** Destructive confirm fill (the damage red, step 3), pressed (step 4) and its text. */ destructive: string; destructivePressed: string; onDestructive: string;
+  text: string;
+  muted: string;
+  subtle: string;
+  accent: string;
+  accentPressed: string;
+  accentText: string;
+  accentTint: string;
+  onAccent: string;
+  success: string;
+  successTint: string;
+  warning: string;
+  warningTint: string;
+  danger: string;
+  dangerTint: string;
+  info: string;
+  infoTint: string;
+  /** Destructive confirm fill (the damage red, step 3), pressed (step 4) and its text. */ destructive: string;
+  destructivePressed: string;
+  onDestructive: string;
   scrim: string;
   /** Hairline on the top edge of lifted surfaces in dark. */ highlight: string;
 };
 
 export const palettes: Record<ThemeName, Palette> = {
   light: {
-    bg: '#F6F7F8', surface: '#FFFFFF', raised: '#F0F1F3', overlay: '#FFFFFF', sunken: '#E9EBED', pressed: '#ECEDEF',
-    border: '#E3E5E8', borderStrong: '#888C94',
-    text: '#0C0D10', muted: '#5D6169', subtle: '#82868E',
-    accent: '#59720F', accentPressed: '#4A600A', accentText: '#4F660D', accentTint: '#EFF6DF', onAccent: '#FBFCF8',
-    success: '#117555', successTint: '#E4F8EE', warning: '#A05605', warningTint: '#FEF1E1', danger: '#BE2323', dangerTint: '#FFEEED', info: '#2D64B5', infoTint: '#EBF3FD',
-    destructive: '#CC2F2A', destructivePressed: '#961B1B', onDestructive: '#FFFFFF',
-    scrim: 'rgba(12,13,16,0.42)', highlight: 'transparent',
+    bg: '#F6F7F8',
+    surface: '#FFFFFF',
+    raised: '#F0F1F3',
+    overlay: '#FFFFFF',
+    sunken: '#E9EBED',
+    pressed: '#ECEDEF',
+    border: '#E3E5E8',
+    borderStrong: '#888C94',
+    text: '#0C0D10',
+    muted: '#5D6169',
+    subtle: '#82868E',
+    accent: '#59720F',
+    accentPressed: '#4A600A',
+    accentText: '#4F660D',
+    accentTint: '#EFF6DF',
+    onAccent: '#FBFCF8',
+    success: '#117555',
+    successTint: '#E4F8EE',
+    warning: '#A05605',
+    warningTint: '#FEF1E1',
+    danger: '#BE2323',
+    dangerTint: '#FFEEED',
+    info: '#2D64B5',
+    infoTint: '#EBF3FD',
+    destructive: '#CC2F2A',
+    destructivePressed: '#961B1B',
+    onDestructive: '#FFFFFF',
+    scrim: 'rgba(12,13,16,0.42)',
+    highlight: 'transparent',
   },
   dark: {
-    bg: '#08090B', surface: '#111214', raised: '#1A1B1E', overlay: '#1D1E21', sunken: '#151618', pressed: '#222326',
-    border: '#26272A', borderStrong: '#656970',
-    text: '#F6F7F8', muted: '#A2A6AE', subtle: '#7C8088',
-    accent: '#A7C761', accentPressed: '#B6D674', accentText: '#B3D270', accentTint: '#1E260C', onAccent: '#121904',
-    success: '#5BC99E', successTint: '#0A261C', warning: '#F3AE58', warningTint: '#301D08', danger: '#F5746F', dangerTint: '#361717', info: '#79B2F2', infoTint: '#112135',
-    destructive: '#CC2F2A', destructivePressed: '#961B1B', onDestructive: '#FFFFFF',
-    scrim: 'rgba(0,0,0,0.62)', highlight: 'rgba(255,255,255,0.06)',
+    bg: '#08090B',
+    surface: '#111214',
+    raised: '#1A1B1E',
+    overlay: '#1D1E21',
+    sunken: '#151618',
+    pressed: '#222326',
+    border: '#26272A',
+    borderStrong: '#656970',
+    text: '#F6F7F8',
+    muted: '#A2A6AE',
+    subtle: '#7C8088',
+    accent: '#A7C761',
+    accentPressed: '#B6D674',
+    accentText: '#B3D270',
+    accentTint: '#1E260C',
+    onAccent: '#121904',
+    success: '#5BC99E',
+    successTint: '#0A261C',
+    warning: '#F3AE58',
+    warningTint: '#301D08',
+    danger: '#F5746F',
+    dangerTint: '#361717',
+    info: '#79B2F2',
+    infoTint: '#112135',
+    destructive: '#CC2F2A',
+    destructivePressed: '#961B1B',
+    onDestructive: '#FFFFFF',
+    scrim: 'rgba(0,0,0,0.62)',
+    highlight: 'rgba(255,255,255,0.06)',
   },
 };
 
@@ -55,7 +114,13 @@ export const ON_DAMAGE = ['#3A0B08', '#2A0705', '#FFFFFF', '#FFFFFF', '#FFFFFF']
 /** The 1px inset edge every swatch carries (keeps step 1 visible on white and step 5 on graphite). */
 export const SWATCH_EDGE = 'rgba(12,13,16,0.28)';
 /** Controls laid over photos (same in both themes: photos are not themed). */
-export const MEDIA = { stage: '#0C0D10', scrim: 'rgba(12,13,16,0.6)', button: 'rgba(12,13,16,0.55)', buttonPressed: 'rgba(12,13,16,0.75)', on: '#FFFFFF' } as const;
+export const MEDIA = {
+  stage: '#0C0D10',
+  scrim: 'rgba(12,13,16,0.6)',
+  button: 'rgba(12,13,16,0.55)',
+  buttonPressed: 'rgba(12,13,16,0.75)',
+  on: '#FFFFFF',
+} as const;
 
 /** 4/8 grid. */
 export const space = { half: 2, s1: 4, s2: 8, s3: 12, s4: 16, s5: 20, s6: 24, s7: 32, s8: 48 } as const;
@@ -129,17 +194,30 @@ export const motion = { micro: 120, short: 160, base: 220, exitFactor: 0.7 } as 
  * top edge, and a 56 × 32 olive pill that slides behind the active icon.
  */
 export const tabBar = {
-  height: 68, radius: 28, inline: 16, padding: 4, centerSlot: 70, fab: 58, fabLift: 16,
-  indicatorWidth: 56, indicatorHeight: 32, contentTop: 8, icon: 22,
+  height: 68,
+  radius: 28,
+  inline: 16,
+  padding: 4,
+  centerSlot: 70,
+  fab: 58,
+  fabLift: 16,
+  indicatorWidth: 56,
+  indicatorHeight: 32,
+  contentTop: 8,
+  icon: 22,
   /** Alpha (hex) of the olive fill inside the active icon, and of the theme surface laid over the blur. */
-  iconFill: '2E', blurTint: 'CC',
+  iconFill: '2E',
+  blurTint: 'CC',
 } as const;
 
 /** The bar floats over content in both themes, so it keeps a shadow in dark too (darker, wider). */
 export function barShadow(scheme: ThemeName) {
-  return { boxShadow: scheme === 'light'
-    ? '0px 10px 30px rgba(12,13,16,0.10), 0px 2px 8px rgba(12,13,16,0.06)'
-    : '0px 10px 30px rgba(0,0,0,0.55), 0px 2px 8px rgba(0,0,0,0.40)' };
+  return {
+    boxShadow:
+      scheme === 'light'
+        ? '0px 10px 30px rgba(12,13,16,0.10), 0px 2px 8px rgba(12,13,16,0.06)'
+        : '0px 10px 30px rgba(0,0,0,0.55), 0px 2px 8px rgba(0,0,0,0.40)',
+  };
 }
 
 /** The soft olive glow under the centre button. */

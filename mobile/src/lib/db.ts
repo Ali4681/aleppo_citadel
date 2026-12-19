@@ -68,7 +68,11 @@ export async function transaction(work: (database: SQLite.SQLiteDatabase) => Pro
 export async function kvGet<T>(key: string): Promise<T | null> {
   const row = await (await db()).getFirstAsync<{ value: string }>('SELECT value FROM kv WHERE key = ?', key);
   if (!row) return null;
-  try { return JSON.parse(row.value) as T; } catch { return null; }
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function kvSet(key: string, value: unknown) {
@@ -93,8 +97,15 @@ export function notifyChange(...topics: [Topic, ...Topic[]]) {
     for (const listener of listeners[topic]) listener();
   }
 }
-const subscribers = Object.fromEntries((Object.keys(listeners) as Topic[]).map((topic) => [topic, (listener: () => void) => {
-  listeners[topic].add(listener);
-  return () => { listeners[topic].delete(listener); };
-}])) as Record<Topic, (listener: () => void) => () => void>;
+const subscribers = Object.fromEntries(
+  (Object.keys(listeners) as Topic[]).map((topic) => [
+    topic,
+    (listener: () => void) => {
+      listeners[topic].add(listener);
+      return () => {
+        listeners[topic].delete(listener);
+      };
+    },
+  ]),
+) as Record<Topic, (listener: () => void) => () => void>;
 export const useDataVersion = (topic: Topic) => useSyncExternalStore(subscribers[topic], () => versions[topic]);

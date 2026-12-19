@@ -11,15 +11,24 @@ import { FieldService } from './field.service.js';
 export class FieldController {
   constructor(private readonly field: FieldService) {}
 
-  @Get('areas') @Requires('assessments.submit')
+  @Get('areas')
+  @Requires('assessments.submit')
   @ApiOperation({ summary: 'Your assigned neighbourhoods with their building counts' })
-  areas(@CurrentActor() actor: Actor) { return this.field.areas(actor); }
+  areas(@CurrentActor() actor: Actor) {
+    return this.field.areas(actor);
+  }
 
-  @Get('buildings') @Requires('assessments.submit', 'buildings.view')
+  @Get('buildings')
+  @Requires('assessments.submit', 'buildings.view')
   @ApiOperation({ summary: 'Buildings in your neighbourhoods, compact (centre point, damage, latest assessment status), for offline caching' })
-  buildings(@Query() query: FieldBuildingsQueryDto, @CurrentActor() actor: Actor) { return this.field.buildings(query, actor); }
+  buildings(@Query() query: FieldBuildingsQueryDto, @CurrentActor() actor: Actor) {
+    return this.field.buildings(query, actor);
+  }
 
-  @Get('buildings/:id') @Requires('assessments.submit', 'buildings.view')
+  @Get('buildings/:id')
+  @Requires('assessments.submit', 'buildings.view')
   @ApiOperation({ summary: 'One building in your neighbourhoods with its assessment history' })
-  building(@Param('id', new ParseUUIDPipe()) id: string, @CurrentActor() actor: Actor) { return this.field.building(id, actor); }
+  building(@Param('id', new ParseUUIDPipe()) id: string, @CurrentActor() actor: Actor) {
+    return this.field.building(id, actor);
+  }
 }

@@ -13,11 +13,17 @@ export const getLanguage = (): Language => current;
 
 export function subscribeLanguage(listener: () => void): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 function persist(language: Language) {
-  try { localStorage.setItem(LANGUAGE_STORAGE_KEY, language); } catch { /* storage disabled: the cookie still carries it */ }
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch {
+    /* storage disabled: the cookie still carries it */
+  }
   document.cookie = `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
@@ -31,7 +37,10 @@ export function setLanguage(next: Language) {
   if (!isLanguage(next)) return;
   const changed = next !== current;
   current = next;
-  if (typeof document !== 'undefined') { apply(next); persist(next); }
+  if (typeof document !== 'undefined') {
+    apply(next);
+    persist(next);
+  }
   if (changed) listeners.forEach((listener) => listener());
 }
 
@@ -44,7 +53,11 @@ export function initializeLanguage(serverLanguage: Language) {
   initialized = true;
   current = serverLanguage;
   let saved: string | null = null;
-  try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? localStorage.getItem('aleppo-language'); } catch { /* ignore */ }
+  try {
+    saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? localStorage.getItem('aleppo-language');
+  } catch {
+    /* ignore */
+  }
   window.addEventListener('storage', (event) => {
     if (event.key === LANGUAGE_STORAGE_KEY && isLanguage(event.newValue)) setLanguage(event.newValue);
   });

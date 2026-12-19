@@ -13,7 +13,9 @@ export function tokenExpiry(token: string): number | null {
   try {
     const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { exp?: number };
     return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export async function verifySession(token: string): Promise<boolean> {
@@ -27,10 +29,14 @@ export async function verifySession(token: string): Promise<boolean> {
   try {
     const response = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
     ok = response.ok;
-  } catch { ok = false; }
+  } catch {
+    ok = false;
+  }
   if (cache.size > 500) for (const [key, value] of cache) if (value.until <= now) cache.delete(key);
   cache.set(token, { ok, until: now + (ok ? CACHE_MS : 5_000) });
   return ok;
 }
 
-export function forgetSession(token: string | undefined) { if (token) cache.delete(token); }
+export function forgetSession(token: string | undefined) {
+  if (token) cache.delete(token);
+}

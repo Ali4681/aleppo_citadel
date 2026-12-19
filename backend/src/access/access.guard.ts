@@ -12,7 +12,11 @@ import { AccessService } from './access.service.js';
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector, private readonly auth: AuthService, private readonly access: AccessService) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly auth: AuthService,
+    private readonly access: AccessService,
+  ) {}
 
   async canActivate(context: ExecutionContext) {
     if (context.getType() !== 'http') return true;
@@ -32,7 +36,10 @@ export class AccessGuard implements CanActivate {
       throw new ForbiddenException({ message: 'Update your password to continue.', code: 'PASSWORD_CHANGE_REQUIRED' });
     }
     if (policy.kind === 'signed-in') return true;
-    const allowed = policy.kind === 'all' ? policy.permissions.every((key) => user.permissions.includes(key)) : policy.permissions.some((key) => user.permissions.includes(key));
+    const allowed =
+      policy.kind === 'all'
+        ? policy.permissions.every((key) => user.permissions.includes(key))
+        : policy.permissions.some((key) => user.permissions.includes(key));
     if (!allowed) throw new ForbiddenException({ message: 'Your role does not allow this.', code: 'FORBIDDEN', permissions: policy.permissions });
     return true;
   }

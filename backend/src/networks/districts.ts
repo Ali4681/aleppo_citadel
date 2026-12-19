@@ -17,8 +17,9 @@ export function polygonsOf(shape: Shape): Position[][][] {
 function inRing([x, y]: Position, ring: Position[]) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    const [xi, yi] = ring[i],
+      [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
 }
@@ -39,7 +40,8 @@ export function midpointOf(coordinates: Position[]): Position | null {
   for (let i = 1; i < coordinates.length; i += 1) {
     const length = piece(coordinates[i - 1], coordinates[i]);
     if (length > 0 && walked + length >= total / 2) {
-      const t = (total / 2 - walked) / length, [a, b] = [coordinates[i - 1], coordinates[i]];
+      const t = (total / 2 - walked) / length,
+        [a, b] = [coordinates[i - 1], coordinates[i]];
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     }
     walked += length;
@@ -61,20 +63,31 @@ export function anchorOf(shape: Shape): Position | null {
  * never depends on the order of the rows.
  */
 export function districtLocator(boundaries: readonly Boundary[]) {
-  const area = (polygons: Position[][][]) => polygons.reduce((sum, [outer]) => {
-    let twice = 0; for (let i = 0, j = (outer?.length ?? 0) - 1; i < (outer?.length ?? 0); j = i++) twice += outer[j][0] * outer[i][1] - outer[i][0] * outer[j][1];
-    return sum + Math.abs(twice) / 2;
-  }, 0);
-  const prepared: (Prepared & { area: number })[] = boundaries.flatMap((boundary) => {
-    const polygons = polygonsOf(boundary.geometry).filter((polygon) => polygon[0]?.length >= 3);
-    if (!polygons.length) return [];
-    const points = polygons.flatMap((polygon) => polygon[0]);
-    const box: [number, number, number, number] = [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))];
-    return [{ name: boundary.name, polygons, box, area: area(polygons) }];
-  }).sort((a, b) => a.area - b.area || a.name.localeCompare(b.name));
+  const area = (polygons: Position[][][]) =>
+    polygons.reduce((sum, [outer]) => {
+      let twice = 0;
+      for (let i = 0, j = (outer?.length ?? 0) - 1; i < (outer?.length ?? 0); j = i++) twice += outer[j][0] * outer[i][1] - outer[i][0] * outer[j][1];
+      return sum + Math.abs(twice) / 2;
+    }, 0);
+  const prepared: (Prepared & { area: number })[] = boundaries
+    .flatMap((boundary) => {
+      const polygons = polygonsOf(boundary.geometry).filter((polygon) => polygon[0]?.length >= 3);
+      if (!polygons.length) return [];
+      const points = polygons.flatMap((polygon) => polygon[0]);
+      const box: [number, number, number, number] = [
+        Math.min(...points.map((p) => p[0])),
+        Math.min(...points.map((p) => p[1])),
+        Math.max(...points.map((p) => p[0])),
+        Math.max(...points.map((p) => p[1])),
+      ];
+      return [{ name: boundary.name, polygons, box, area: area(polygons) }];
+    })
+    .sort((a, b) => a.area - b.area || a.name.localeCompare(b.name));
   return (point: Position | null): string | null => {
     if (!point) return null;
-    const found = prepared.find(({ box, polygons }) => point[0] >= box[0] && point[0] <= box[2] && point[1] >= box[1] && point[1] <= box[3] && inPolygons(point, polygons));
+    const found = prepared.find(
+      ({ box, polygons }) => point[0] >= box[0] && point[0] <= box[2] && point[1] >= box[1] && point[1] <= box[3] && inPolygons(point, polygons),
+    );
     return found?.name ?? null;
   };
 }

@@ -14,7 +14,8 @@ const LOCALE: Record<Language, string> = { ar: 'ar-u-nu-latn', en: 'en-GB-u-nu-l
 const NARROW_SYMBOL: Record<string, string> = { USD: '$', EUR: '€', TRY: '₺' };
 const FALLBACK_SYMBOL: Record<string, Record<Language, string>> = { SYP: { en: 'SYP', ar: 'ل.س.' } };
 const BIDI_MARKS = /[‎‏؜]/g;
-const FSI = '⁨', PDI = '⁩';
+const FSI = '⁨',
+  PDI = '⁩';
 const NBSP = ' ';
 export const COMPACT_FROM = 1_000_000;
 
@@ -23,11 +24,19 @@ function intl(language: Language, currency: string, compact: boolean): Intl.Numb
   const key = `${language}|${currency}|${compact}`;
   if (!cache.has(key)) {
     try {
-      cache.set(key, new Intl.NumberFormat(LOCALE[language], {
-        style: 'currency', currency, currencyDisplay: NARROW_SYMBOL[currency] ? 'narrowSymbol' : 'symbol', numberingSystem: 'latn',
-        ...(compact ? { notation: 'compact', maximumSignificantDigits: 3 } : { maximumFractionDigits: 0, minimumFractionDigits: 0 }),
-      }));
-    } catch { cache.set(key, null); }
+      cache.set(
+        key,
+        new Intl.NumberFormat(LOCALE[language], {
+          style: 'currency',
+          currency,
+          currencyDisplay: NARROW_SYMBOL[currency] ? 'narrowSymbol' : 'symbol',
+          numberingSystem: 'latn',
+          ...(compact ? { notation: 'compact', maximumSignificantDigits: 3 } : { maximumFractionDigits: 0, minimumFractionDigits: 0 }),
+        }),
+      );
+    } catch {
+      cache.set(key, null);
+    }
   }
   return cache.get(key) ?? null;
 }
@@ -36,8 +45,10 @@ function intl(language: Language, currency: string, compact: boolean): Intl.Numb
 function byHand(value: number, currency: string, language: Language, compact: boolean) {
   const symbol = NARROW_SYMBOL[currency] ?? FALLBACK_SYMBOL[currency]?.[language] ?? currency;
   const abs = Math.abs(value);
-  const scaled = (divisor: number, en: string, ar: string) => `${formatNumber(value / divisor, 2).replace(/\.?0+$/, '')}${language === 'en' ? en : `${NBSP}${ar}`}`;
-  const number = compact && abs >= 1e9 ? scaled(1e9, 'bn', 'مليار') : compact && abs >= COMPACT_FROM ? scaled(1e6, 'm', 'مليون') : formatNumber(Math.round(value));
+  const scaled = (divisor: number, en: string, ar: string) =>
+    `${formatNumber(value / divisor, 2).replace(/\.?0+$/, '')}${language === 'en' ? en : `${NBSP}${ar}`}`;
+  const number =
+    compact && abs >= 1e9 ? scaled(1e9, 'bn', 'مليار') : compact && abs >= COMPACT_FROM ? scaled(1e6, 'm', 'مليون') : formatNumber(Math.round(value));
   return language === 'en' && symbol.length === 1 ? `${symbol}${number}` : language === 'en' ? `${symbol}${NBSP}${number}` : `${number}${NBSP}${symbol}`;
 }
 
@@ -50,12 +61,22 @@ export function formatMoneyText(value: number, currency: string, language: Langu
   if (!format || typeof format.formatToParts !== 'function') return byHand(value, code, language, compact);
   try {
     const narrow = NARROW_SYMBOL[code];
-    return toLatinDigits(format.formatToParts(value).map((part) => (part.type === 'currency' && narrow ? narrow : part.value)).join('').replace(BIDI_MARKS, '').trim());
-  } catch { return byHand(value, code, language, compact); }
+    return toLatinDigits(
+      format
+        .formatToParts(value)
+        .map((part) => (part.type === 'currency' && narrow ? narrow : part.value))
+        .join('')
+        .replace(BIDI_MARKS, '')
+        .trim(),
+    );
+  } catch {
+    return byHand(value, code, language, compact);
+  }
 }
 
 /** One amount in its own isolate, ready to drop into any text (a sentence, a label). */
-export const formatMoney = (value: number, currency: string, language: Language, options: { compact?: boolean } = {}) => `${FSI}${formatMoneyText(value, currency, language, options)}${PDI}`;
+export const formatMoney = (value: number, currency: string, language: Language, options: { compact?: boolean } = {}) =>
+  `${FSI}${formatMoneyText(value, currency, language, options)}${PDI}`;
 
 /** "3,323 $ – 4,660 $" / "$3,323 – $4,660": each end isolated; the dash follows the page direction. */
 export const formatMoneyRange = (low: number, high: number, currency: string, language: Language, options: { compact?: boolean } = {}) =>

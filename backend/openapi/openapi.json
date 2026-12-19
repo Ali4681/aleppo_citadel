@@ -1,0 +1,7090 @@
+{
+  "components": {
+    "schemas": {
+      "ApproveAssessmentDto": {
+        "properties": {
+          "force": {
+            "description": "Approve a data edit although the record changed after it was submitted (the reviewer saw the warning).",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AssessmentChangesDto": {
+        "properties": {
+          "address": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "condition": {
+            "enum": [
+              "UNKNOWN",
+              "EXCELLENT",
+              "GOOD",
+              "FAIR",
+              "POOR",
+              "CRITICAL"
+            ],
+            "type": "string"
+          },
+          "constructionYear": {
+            "type": "number"
+          },
+          "costCurrency": {
+            "type": "string"
+          },
+          "damageNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "damagePercent": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "displayColor": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "editorNote": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "geometry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GeometryDto"
+              }
+            ],
+            "description": "The location: a corrected footprint (buildings) or line (roads)."
+          },
+          "heightMeters": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "heritageNotes": {
+            "type": "string"
+          },
+          "heritageProtected": {
+            "type": "boolean"
+          },
+          "inspectionDate": {
+            "type": "string"
+          },
+          "lanes": {
+            "maximum": 32,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "levels": {
+            "description": "Floors above ground, when the building has none recorded (used by the cost estimate; applied on approval).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "number"
+          },
+          "material": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "STONE",
+              "LIMESTONE",
+              "BASALT",
+              "BRICK",
+              "CONCRETE",
+              "REINFORCED_CONCRETE",
+              "STEEL",
+              "MUD_BRICK",
+              "MIXED"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "oneWay": {
+            "type": "boolean"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoDto"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "repairCost": {
+            "type": "number"
+          },
+          "roadClass": {
+            "enum": [
+              "RESIDENTIAL",
+              "OTHER",
+              "MOTORWAY",
+              "TRUNK",
+              "PRIMARY",
+              "SECONDARY",
+              "TERTIARY",
+              "LIVING_STREET",
+              "SERVICE",
+              "PEDESTRIAN",
+              "FOOTWAY",
+              "TRACK"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "CONCRETE",
+              "ASPHALT",
+              "PAVING_STONES",
+              "COBBLESTONE",
+              "GRAVEL",
+              "DIRT",
+              "SAND",
+              "UNPAVED"
+            ],
+            "type": "string"
+          },
+          "use": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL",
+              "MIXED_USE",
+              "RELIGIOUS",
+              "EDUCATIONAL",
+              "HEALTHCARE",
+              "INDUSTRIAL",
+              "GOVERNMENT",
+              "CULTURAL",
+              "STORAGE",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "widthMeters": {
+            "maximum": 200,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "CapturedLocationDto": {
+        "properties": {
+          "accuracy": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "capturedAt": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "capturedAt"
+        ],
+        "type": "object"
+      },
+      "ChangeOwnPasswordDto": {
+        "properties": {
+          "confirmPassword": {
+            "type": "string"
+          },
+          "currentPassword": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword",
+          "confirmPassword"
+        ],
+        "type": "object"
+      },
+      "CoverageSettingsDto": {
+        "properties": {
+          "gridSizeM": {
+            "maximum": 50,
+            "minimum": 10,
+            "type": "number"
+          },
+          "hataCityCorrectionDb": {
+            "maximum": 3,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxRangeM": {
+            "maximum": 20000,
+            "minimum": 500,
+            "type": "number"
+          },
+          "obstructionMaxDb": {
+            "maximum": 60,
+            "minimum": 0,
+            "type": "number"
+          },
+          "obstructionPerBuildingDb": {
+            "maximum": 20,
+            "minimum": 0,
+            "type": "number"
+          },
+          "receiverHeightM": {
+            "maximum": 10,
+            "minimum": 1,
+            "type": "number"
+          },
+          "sectorFrontToBackDb": {
+            "maximum": 40,
+            "minimum": 10,
+            "type": "number"
+          },
+          "technologies": {
+            "additionalProperties": true,
+            "description": "Per technology: { thresholds: { excellent, good, weak }, referenceOffsetDb }.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "CoverageWhatIfDto": {
+        "properties": {
+          "operator": {
+            "description": "The view the map shows: the buildings that drop a level are listed for this operator id (or ALL) and technology (default ALL, best).",
+            "type": "string"
+          },
+          "technology": {
+            "enum": [
+              "2G",
+              "3G",
+              "4G",
+              "5G",
+              "BEST"
+            ],
+            "type": "string"
+          },
+          "towerIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "towerIds"
+        ],
+        "type": "object"
+      },
+      "CreateAssessmentDto": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/AssessmentChangesDto"
+          },
+          "clientId": {
+            "description": "Generated by an offline client: sending the same id again updates (or returns) that assessment instead of creating another.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "entityId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "entityType": {
+            "enum": [
+              "building",
+              "road",
+              "networkNode",
+              "networkSegment"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "description": "DAMAGE (default) needs assessments.submit; DATA_EDIT needs edits.submit and applies to buildings and roads.",
+            "enum": [
+              "DAMAGE",
+              "DATA_EDIT"
+            ],
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/CapturedLocationDto"
+          },
+          "submit": {
+            "description": "Submit for review straight away instead of saving a draft.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entityType",
+          "entityId",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "CreateBuildingDto": {
+        "properties": {
+          "constructionYear": {
+            "maximum": 2100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "costCurrency": {
+            "pattern": "^(USD|SYP|EUR|TRY)$",
+            "type": "string"
+          },
+          "damageNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "damagePercent": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "displayColor": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "editorNote": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "footprintAreaSqm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "heightMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "heritageNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "heritageProtected": {
+            "type": "boolean"
+          },
+          "inspectionDate": {
+            "type": "string"
+          },
+          "levels": {
+            "maximum": 300,
+            "minimum": 0,
+            "type": "number"
+          },
+          "material": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "STONE",
+              "LIMESTONE",
+              "BASALT",
+              "BRICK",
+              "CONCRETE",
+              "REINFORCED_CONCRETE",
+              "STEEL",
+              "MUD_BRICK",
+              "MIXED"
+            ],
+            "type": "string"
+          },
+          "nextInspectionDate": {
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoDto"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "repairCost": {
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "number"
+          },
+          "use": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL",
+              "MIXED_USE",
+              "RELIGIOUS",
+              "EDUCATIONAL",
+              "HEALTHCARE",
+              "INDUSTRIAL",
+              "GOVERNMENT",
+              "CULTURAL",
+              "STORAGE",
+              "OTHER"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "use"
+        ],
+        "type": "object"
+      },
+      "CreateExportDto": {
+        "properties": {
+          "area": {
+            "description": "all: everything you may see; bbox: the map's current view; district: one of your neighbourhoods.",
+            "enum": [
+              "district",
+              "all",
+              "bbox"
+            ],
+            "type": "string"
+          },
+          "bbox": {
+            "description": "minLongitude,minLatitude,maxLongitude,maxLatitude (WGS84), for area = bbox.",
+            "pattern": "^-?\\d+(\\.\\d+)?(,-?\\d+(\\.\\d+)?){3}$",
+            "type": "string"
+          },
+          "damageColors": {
+            "description": "Paint assessed buildings with the damage colours (default true).",
+            "type": "boolean"
+          },
+          "district": {
+            "description": "Neighbourhood name, for area = district.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "format": {
+            "description": "glb, gltf or obj for a model; osm for an OpenStreetMap file.",
+            "enum": [
+              "osm",
+              "glb",
+              "gltf",
+              "obj"
+            ],
+            "type": "string"
+          },
+          "includePending": {
+            "description": "Use submitted, not yet approved, assessment values (assessments.approve only; ignored otherwise).",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "model",
+              "osm"
+            ],
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "enum": [
+                "buildings",
+                "roads",
+                "networks",
+                "towers",
+                "ground",
+                "green",
+                "citadel",
+                "mosque"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "resolution": {
+            "description": "Voxel size of the model in metres (1, 2 or 5; default 2).",
+            "enum": [
+              1,
+              2,
+              5
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "format",
+          "area",
+          "layers"
+        ],
+        "type": "object"
+      },
+      "CreateNetworkDto": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "operator": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          },
+          "utilityType": {
+            "enum": [
+              "WATER",
+              "WASTEWATER",
+              "STORMWATER",
+              "ELECTRICITY",
+              "TELECOMMUNICATIONS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "utilityType",
+          "geometry"
+        ],
+        "type": "object"
+      },
+      "CreateNetworkNodeDto": {
+        "properties": {
+          "condition": {
+            "enum": [
+              "UNKNOWN",
+              "EXCELLENT",
+              "GOOD",
+              "FAIR",
+              "POOR",
+              "CRITICAL"
+            ],
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "elevationM": {
+            "type": "number"
+          },
+          "externalId": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "installDate": {
+            "type": "string"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "networkId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nodeKind": {
+            "enum": [
+              "OTHER",
+              "JUNCTION",
+              "MANHOLE",
+              "VALVE",
+              "HYDRANT",
+              "PUMP",
+              "TANK",
+              "RESERVOIR",
+              "WELL",
+              "INTAKE",
+              "OUTFALL",
+              "DRAIN",
+              "CATCH_BASIN",
+              "POLE",
+              "TRANSFORMER",
+              "SUBSTATION",
+              "CABINET",
+              "HANDHOLE",
+              "TOWER",
+              "GENERATOR",
+              "METER",
+              "EXCHANGE"
+            ],
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "networkId",
+          "nodeKind",
+          "geometry"
+        ],
+        "type": "object"
+      },
+      "CreateNetworkSegmentDto": {
+        "properties": {
+          "assetKind": {
+            "enum": [
+              "PIPE",
+              "CONDUIT",
+              "CABLE",
+              "OVERHEAD_LINE",
+              "CHANNEL"
+            ],
+            "type": "string"
+          },
+          "bandwidthMbps": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "capacity": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "capacityUnit": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "condition": {
+            "enum": [
+              "UNKNOWN",
+              "EXCELLENT",
+              "GOOD",
+              "FAIR",
+              "POOR",
+              "CRITICAL"
+            ],
+            "type": "string"
+          },
+          "depthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "diameterMm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "externalId": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "fiberCount": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "fromNodeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "installDate": {
+            "type": "string"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "lengthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "material": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "networkId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "phases": {
+            "maximum": 8,
+            "minimum": 1,
+            "type": "number"
+          },
+          "pressureBar": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "slopePercent": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          },
+          "toNodeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "voltageKv": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "networkId",
+          "geometry"
+        ],
+        "type": "object"
+      },
+      "CreateOperatorDto": {
+        "properties": {
+          "code": {
+            "description": "Short code shown on chips: 2–8 Latin letters or digits (stored in capitals).",
+            "pattern": "^[A-Za-z0-9]{2,8}$",
+            "type": "string"
+          },
+          "color": {
+            "description": "One of the allowed token colours (never red or violet).",
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "nullable": true,
+            "type": "string"
+          },
+          "sortOrder": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "nameEn",
+          "nameAr",
+          "code",
+          "color"
+        ],
+        "type": "object"
+      },
+      "CreateRoadDto": {
+        "properties": {
+          "addressFrom": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "addressTo": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "editorNote": {
+            "description": "Internal note (notes.view), like a building's.",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "lanes": {
+            "maximum": 32,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "lengthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "lit": {
+            "type": "boolean"
+          },
+          "oneWay": {
+            "type": "boolean"
+          },
+          "roadClass": {
+            "enum": [
+              "RESIDENTIAL",
+              "OTHER",
+              "MOTORWAY",
+              "TRUNK",
+              "PRIMARY",
+              "SECONDARY",
+              "TERTIARY",
+              "LIVING_STREET",
+              "SERVICE",
+              "PEDESTRIAN",
+              "FOOTWAY",
+              "TRACK"
+            ],
+            "type": "string"
+          },
+          "speedLimitKph": {
+            "maximum": 250,
+            "minimum": 0,
+            "type": "number"
+          },
+          "surface": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "CONCRETE",
+              "ASPHALT",
+              "PAVING_STONES",
+              "COBBLESTONE",
+              "GRAVEL",
+              "DIRT",
+              "SAND",
+              "UNPAVED"
+            ],
+            "type": "string"
+          },
+          "widthMeters": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "CreateTowerDto": {
+        "properties": {
+          "antennaHeightM": {
+            "maximum": 150,
+            "minimum": 3,
+            "type": "number"
+          },
+          "district": {
+            "maxLength": 120,
+            "nullable": true,
+            "type": "string"
+          },
+          "groundElevationM": {
+            "maximum": 500,
+            "minimum": -50,
+            "nullable": true,
+            "type": "number"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "nullable": true,
+            "type": "string"
+          },
+          "operatorId": {
+            "description": "The operator's id (telecom_operators); it must be ACTIVE when a tower is added or moved to it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "sectors": {
+            "description": "1–3 sectors; an empty list is an omnidirectional antenna.",
+            "items": {
+              "$ref": "#/components/schemas/TowerSectorDto"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "PLANNED",
+              "ACTIVE",
+              "DOWN",
+              "MAINTENANCE"
+            ],
+            "type": "string"
+          },
+          "technologies": {
+            "description": "One entry per technology (2G, 3G, 4G, 5G), each with its EIRP and band.",
+            "items": {
+              "$ref": "#/components/schemas/TowerTechnologyDto"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "operatorId",
+          "longitude",
+          "latitude",
+          "antennaHeightM",
+          "technologies",
+          "sectors"
+        ],
+        "type": "object"
+      },
+      "CreateUserDto": {
+        "properties": {
+          "allAreas": {
+            "type": "boolean"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "mustChangePassword": {
+            "description": "Ask for a new password at first sign-in (on by default for accounts an administrator creates).",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          },
+          "neighborhoodIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "password": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "roleIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "password",
+          "roleIds"
+        ],
+        "type": "object"
+      },
+      "EstimateConfigDto": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "heritageFactor": {
+            "type": "number"
+          },
+          "normalFactor": {
+            "type": "number"
+          },
+          "unitCostPerSqm": {
+            "type": "number"
+          },
+          "usageFactors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "BuildingUse → factor.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EstimatePreviewDto": {
+        "properties": {
+          "damagePercent": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "levels": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "GateThresholdDto": {
+        "properties": {
+          "threshold": {
+            "description": "Summed probability of the building prompts a photo needs to be accepted (0.05–0.95).",
+            "type": "number"
+          }
+        },
+        "required": [
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "GeometryDto": {
+        "properties": {
+          "coordinates": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object"
+      },
+      "LoginDto": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "NeighborhoodDto": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PhotoDto": {
+        "properties": {
+          "addedAt": {
+            "type": "string"
+          },
+          "dataUrl": {
+            "maxLength": 2800000,
+            "pattern": "^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataUrl"
+        ],
+        "type": "object"
+      },
+      "ReassignOperatorDto": {
+        "properties": {
+          "toOperatorId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toOperatorId"
+        ],
+        "type": "object"
+      },
+      "RejectAssessmentDto": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ResetPasswordDto": {
+        "properties": {
+          "password": {
+            "description": "Optional: the temporary password. Without one, the API generates a random one and returns it once.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RoleDto": {
+        "properties": {
+          "descriptionAr": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "descriptionEn": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{2,39}$",
+            "type": "string"
+          },
+          "landing": {
+            "enum": [
+              "heritage",
+              "map",
+              "buildings",
+              "dashboard",
+              "review",
+              "costs",
+              "edits"
+            ],
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "key",
+          "nameAr",
+          "nameEn",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "SettingsDto": {
+        "properties": {
+          "defaultCurrency": {
+            "enum": [
+              "USD",
+              "SYP",
+              "EUR",
+              "TRY"
+            ],
+            "type": "string"
+          },
+          "reviewOverdueDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          },
+          "showSampleDataBadge": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "SourceMarkDto": {
+        "properties": {
+          "source": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "TowerSectorDto": {
+        "properties": {
+          "azimuthDeg": {
+            "maximum": 360,
+            "minimum": 0,
+            "type": "number"
+          },
+          "beamwidthDeg": {
+            "maximum": 360,
+            "minimum": 10,
+            "type": "number"
+          }
+        },
+        "required": [
+          "azimuthDeg",
+          "beamwidthDeg"
+        ],
+        "type": "object"
+      },
+      "TowerTechnologyDto": {
+        "properties": {
+          "bandMhz": {
+            "maximum": 6000,
+            "minimum": 400,
+            "type": "number"
+          },
+          "eirpDbm": {
+            "description": "Sector EIRP at boresight (dBm).",
+            "maximum": 90,
+            "minimum": 20,
+            "type": "number"
+          },
+          "technology": {
+            "enum": [
+              "2G",
+              "3G",
+              "4G",
+              "5G"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "technology",
+          "eirpDbm",
+          "bandMhz"
+        ],
+        "type": "object"
+      },
+      "UpdateAssessmentDto": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/AssessmentChangesDto"
+          },
+          "location": {
+            "$ref": "#/components/schemas/CapturedLocationDto"
+          },
+          "submit": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateBuildingDto": {
+        "properties": {
+          "constructionYear": {
+            "maximum": 2100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "costCurrency": {
+            "pattern": "^(USD|SYP|EUR|TRY)$",
+            "type": "string"
+          },
+          "damageNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "damagePercent": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "displayColor": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "editorNote": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "footprintAreaSqm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "heightMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "heritageNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "heritageProtected": {
+            "type": "boolean"
+          },
+          "inspectionDate": {
+            "type": "string"
+          },
+          "levels": {
+            "maximum": 300,
+            "minimum": 0,
+            "type": "number"
+          },
+          "material": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "STONE",
+              "LIMESTONE",
+              "BASALT",
+              "BRICK",
+              "CONCRETE",
+              "REINFORCED_CONCRETE",
+              "STEEL",
+              "MUD_BRICK",
+              "MIXED"
+            ],
+            "type": "string"
+          },
+          "nextInspectionDate": {
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoDto"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "repairCost": {
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "number"
+          },
+          "use": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL",
+              "MIXED_USE",
+              "RELIGIOUS",
+              "EDUCATIONAL",
+              "HEALTHCARE",
+              "INDUSTRIAL",
+              "GOVERNMENT",
+              "CULTURAL",
+              "STORAGE",
+              "OTHER"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateNeighborhoodDto": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateNetworkDto": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "operator": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          },
+          "utilityType": {
+            "enum": [
+              "WATER",
+              "WASTEWATER",
+              "STORMWATER",
+              "ELECTRICITY",
+              "TELECOMMUNICATIONS"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateNetworkNodeDto": {
+        "properties": {
+          "condition": {
+            "enum": [
+              "UNKNOWN",
+              "EXCELLENT",
+              "GOOD",
+              "FAIR",
+              "POOR",
+              "CRITICAL"
+            ],
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "elevationM": {
+            "type": "number"
+          },
+          "externalId": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "installDate": {
+            "type": "string"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "networkId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nodeKind": {
+            "enum": [
+              "OTHER",
+              "JUNCTION",
+              "MANHOLE",
+              "VALVE",
+              "HYDRANT",
+              "PUMP",
+              "TANK",
+              "RESERVOIR",
+              "WELL",
+              "INTAKE",
+              "OUTFALL",
+              "DRAIN",
+              "CATCH_BASIN",
+              "POLE",
+              "TRANSFORMER",
+              "SUBSTATION",
+              "CABINET",
+              "HANDHOLE",
+              "TOWER",
+              "GENERATOR",
+              "METER",
+              "EXCHANGE"
+            ],
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateNetworkSegmentDto": {
+        "properties": {
+          "assetKind": {
+            "enum": [
+              "PIPE",
+              "CONDUIT",
+              "CABLE",
+              "OVERHEAD_LINE",
+              "CHANNEL"
+            ],
+            "type": "string"
+          },
+          "bandwidthMbps": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "capacity": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "capacityUnit": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "condition": {
+            "enum": [
+              "UNKNOWN",
+              "EXCELLENT",
+              "GOOD",
+              "FAIR",
+              "POOR",
+              "CRITICAL"
+            ],
+            "type": "string"
+          },
+          "depthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "diameterMm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "district": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "externalId": {
+            "maxLength": 180,
+            "type": "string"
+          },
+          "fiberCount": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "fromNodeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryDto"
+          },
+          "installDate": {
+            "type": "string"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "lengthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "material": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "networkId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "phases": {
+            "maximum": 8,
+            "minimum": 1,
+            "type": "number"
+          },
+          "pressureBar": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "slopePercent": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "UNKNOWN",
+              "PLANNED",
+              "ACTIVE",
+              "INACTIVE",
+              "UNDER_MAINTENANCE",
+              "DAMAGED",
+              "DESTROYED",
+              "DECOMMISSIONED"
+            ],
+            "type": "string"
+          },
+          "toNodeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "voltageKv": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateOperatorDto": {
+        "properties": {
+          "code": {
+            "description": "Short code shown on chips: 2–8 Latin letters or digits (stored in capitals).",
+            "pattern": "^[A-Za-z0-9]{2,8}$",
+            "type": "string"
+          },
+          "color": {
+            "description": "One of the allowed token colours (never red or violet).",
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "nullable": true,
+            "type": "string"
+          },
+          "sortOrder": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateProfileDto": {
+        "properties": {
+          "currentPassword": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateRoadDto": {
+        "properties": {
+          "addressFrom": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "addressTo": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "editorNote": {
+            "description": "Internal note (notes.view), like a building's.",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "lanes": {
+            "maximum": 32,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lastInspectedAt": {
+            "type": "string"
+          },
+          "lengthMeters": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "lit": {
+            "type": "boolean"
+          },
+          "oneWay": {
+            "type": "boolean"
+          },
+          "roadClass": {
+            "enum": [
+              "RESIDENTIAL",
+              "OTHER",
+              "MOTORWAY",
+              "TRUNK",
+              "PRIMARY",
+              "SECONDARY",
+              "TERTIARY",
+              "LIVING_STREET",
+              "SERVICE",
+              "PEDESTRIAN",
+              "FOOTWAY",
+              "TRACK"
+            ],
+            "type": "string"
+          },
+          "speedLimitKph": {
+            "maximum": 250,
+            "minimum": 0,
+            "type": "number"
+          },
+          "surface": {
+            "enum": [
+              "UNKNOWN",
+              "OTHER",
+              "CONCRETE",
+              "ASPHALT",
+              "PAVING_STONES",
+              "COBBLESTONE",
+              "GRAVEL",
+              "DIRT",
+              "SAND",
+              "UNPAVED"
+            ],
+            "type": "string"
+          },
+          "widthMeters": {
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateRoleDto": {
+        "properties": {
+          "descriptionAr": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "descriptionEn": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "landing": {
+            "enum": [
+              "heritage",
+              "map",
+              "buildings",
+              "dashboard",
+              "review",
+              "costs",
+              "edits"
+            ],
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      },
+      "UpdateTowerDto": {
+        "properties": {
+          "antennaHeightM": {
+            "maximum": 150,
+            "minimum": 3,
+            "type": "number"
+          },
+          "district": {
+            "maxLength": 120,
+            "nullable": true,
+            "type": "string"
+          },
+          "groundElevationM": {
+            "maximum": 500,
+            "minimum": -50,
+            "nullable": true,
+            "type": "number"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "nameAr": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "nullable": true,
+            "type": "string"
+          },
+          "operatorId": {
+            "description": "The operator's id (telecom_operators); it must be ACTIVE when a tower is added or moved to it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "sectors": {
+            "description": "1–3 sectors; an empty list is an omnidirectional antenna.",
+            "items": {
+              "$ref": "#/components/schemas/TowerSectorDto"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "PLANNED",
+              "ACTIVE",
+              "DOWN",
+              "MAINTENANCE"
+            ],
+            "type": "string"
+          },
+          "technologies": {
+            "description": "One entry per technology (2G, 3G, 4G, 5G), each with its EIRP and band.",
+            "items": {
+              "$ref": "#/components/schemas/TowerTechnologyDto"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateUserDto": {
+        "properties": {
+          "allAreas": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          },
+          "neighborhoodIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "roleIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      },
+      "UploadPhotoDto": {
+        "properties": {
+          "clientId": {
+            "description": "Generated by the client: a retried upload returns the photo already stored.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WhatIfDto": {
+        "properties": {
+          "includeCurrent": {
+            "type": "boolean"
+          },
+          "nodeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "segmentIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "WATER",
+              "WASTEWATER",
+              "STORMWATER",
+              "ELECTRICITY",
+              "TELECOMMUNICATIONS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "Versioned urban asset registry for buildings, streets, roads and utility networks.",
+    "title": "Aleppo City Assets API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/admin/neighborhoods": {
+      "post": {
+        "operationId": "AdminController_createNeighborhood",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeighborhoodDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/neighborhoods/{id}": {
+      "delete": {
+        "operationId": "AdminController_deleteNeighborhood",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateNeighborhood",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNeighborhoodDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/permissions": {
+      "get": {
+        "operationId": "AdminController_permissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The permission catalog, grouped by area",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/roles": {
+      "get": {
+        "operationId": "AdminController_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_createRole",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{id}": {
+      "delete": {
+        "operationId": "AdminController_deleteRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/security-events": {
+      "get": {
+        "operationId": "AdminController_securityEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 254,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Security log: sign-ins, lockouts and account administration, newest first",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "patch": {
+        "operationId": "AdminController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "AdminController_users",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every account with its roles, neighbourhoods and lock state",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_createUser",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an account (asks for a new password at first sign-in by default)",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "patch": {
+        "operationId": "AdminController_updateUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename an account, change its roles or neighbourhoods",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/reactivate": {
+      "post": {
+        "operationId": "AdminController_reactivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/reset-password": {
+      "post": {
+        "operationId": "AdminController_resetPassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a temporary password; it is returned once and must be changed at sign-in",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/suspend": {
+      "post": {
+        "operationId": "AdminController_suspend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/unlock": {
+      "post": {
+        "operationId": "AdminController_unlock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/ai/gate": {
+      "get": {
+        "operationId": "AiController_gateDetails",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The building gate: loaded or not, threshold, default, prompts, who changed it last",
+        "tags": [
+          "AI"
+        ]
+      },
+      "patch": {
+        "operationId": "AiController_saveGate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateThresholdDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the building gate threshold (0.05–0.95, written to the change log; applies to the next upload)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/ai/gate/rejections": {
+      "get": {
+        "operationId": "AiController_gateRejections",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Photos the building gate refused, newest first (who, when, score, why; the images are not kept)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/ai/status": {
+      "get": {
+        "operationId": "AiController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the damage classifier is loaded: { available, modelVersion, classes, heatmap, gate: { available, threshold } }",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/assessments": {
+      "get": {
+        "operationId": "AssessmentsController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "SUBMITTED",
+                "DRAFT",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only my own assessments (always the case without assessments.approve).",
+            "in": "query",
+            "name": "mine",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entityType",
+            "required": false,
+            "schema": {
+              "enum": [
+                "building",
+                "road",
+                "networkNode",
+                "networkSegment"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entityId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DAMAGE",
+                "DATA_EDIT"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reviewers: the queue for their neighbourhoods (kind=DATA_EDIT for data edits). Field engineers and data editors: their own",
+        "tags": [
+          "Assessments"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssessmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start an assessment (kind DAMAGE, assessments.submit) or a data edit (kind DATA_EDIT, edits.submit) of a record in your neighbourhoods; a second data edit of the same record goes into your open draft",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}": {
+      "delete": {
+        "operationId": "AssessmentsController_discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Discard your own draft",
+        "tags": [
+          "Assessments"
+        ]
+      },
+      "get": {
+        "operationId": "AssessmentsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assessments"
+        ]
+      },
+      "patch": {
+        "operationId": "AssessmentsController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAssessmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit your own draft or rejected assessment or data edit",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/approve": {
+      "post": {
+        "operationId": "AssessmentsController_approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveAssessmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve: the proposed changes are applied to the record (force: approve a data edit whose record changed since submission)",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/estimate": {
+      "get": {
+        "operationId": "AssessmentsController_estimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The repair-cost estimate of an assessment (stored once submitted; live for your own draft)",
+        "tags": [
+          "Assessments"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentsController_previewEstimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimatePreviewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview the estimate of your own draft with the values on the phone now (not saved)",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/photos": {
+      "post": {
+        "operationId": "AssessmentsController_uploadPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadPhotoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a photo (multipart \"photo\", JPEG/PNG/WebP/HEIC) to your draft or rejected assessment; it is classified when the damage model is loaded",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/photos/{photoId}": {
+      "delete": {
+        "operationId": "AssessmentsController_removePhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a photo from your draft or rejected assessment",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/reject": {
+      "post": {
+        "operationId": "AssessmentsController_reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectAssessmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject with a reason; the author can edit and resubmit",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}/submit": {
+      "post": {
+        "operationId": "AssessmentsController_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assessments/counts": {
+      "get": {
+        "operationId": "AssessmentsController_counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DAMAGE",
+                "DATA_EDIT"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/assets/audit": {
+      "get": {
+        "operationId": "AssetsController_audit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "maxLength": 254,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entityType",
+            "required": false,
+            "schema": {
+              "enum": [
+                "building",
+                "road",
+                "network",
+                "networkNode",
+                "networkSegment",
+                "user",
+                "role",
+                "neighborhood",
+                "settings"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "enum": [
+                "CREATE",
+                "UPDATE",
+                "DELETE",
+                "RESTORE",
+                "SUBMIT",
+                "APPROVE",
+                "REJECT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change log, newest first; audit.view_own sees only its own changes",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/buildings": {
+      "get": {
+        "operationId": "AssetsController_listBuildings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "post": {
+        "operationId": "AssetsController_createBuilding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBuildingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/buildings/{id}": {
+      "delete": {
+        "operationId": "AssetsController_deleteBuilding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "get": {
+        "operationId": "AssetsController_getBuilding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "patch": {
+        "operationId": "AssetsController_updateBuilding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBuildingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/buildings/{id}/restore": {
+      "patch": {
+        "operationId": "AssetsController_restoreBuilding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/buildings/facets": {
+      "get": {
+        "operationId": "AssetsController_buildingFacets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/buildings/lookup": {
+      "get": {
+        "operationId": "AssetsController_lookupBuilding",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "externalId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/dashboard": {
+      "get": {
+        "operationId": "AssetsController_dashboard",
+        "parameters": [
+          {
+            "description": "Count submitted (not yet approved) assessments too; only for roles with assessments.approve.",
+            "in": "query",
+            "name": "includePending",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dashboard: KPIs, damage, districts, uses, costs, network counts and pending approvals, counted in SQL for your neighbourhoods",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/export/buildings.csv": {
+      "get": {
+        "operationId": "AssetsController_exportBuildings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the buildings register as CSV (UTF-8 with BOM)",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/export/costs.csv": {
+      "get": {
+        "operationId": "AssetsController_exportCosts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the repair cost report as CSV",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/geojson": {
+      "get": {
+        "operationId": "AssetsController_geojson",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every active asset in your neighbourhoods as one GeoJSON FeatureCollection",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-nodes": {
+      "get": {
+        "operationId": "AssetsController_listNodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "networkId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "post": {
+        "operationId": "AssetsController_createNode",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNetworkNodeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-nodes/{id}": {
+      "delete": {
+        "operationId": "AssetsController_deleteNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "get": {
+        "operationId": "AssetsController_getNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "patch": {
+        "operationId": "AssetsController_updateNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNetworkNodeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-nodes/{id}/restore": {
+      "patch": {
+        "operationId": "AssetsController_restoreNode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-segments": {
+      "get": {
+        "operationId": "AssetsController_listSegments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "networkId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "post": {
+        "operationId": "AssetsController_createSegment",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNetworkSegmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-segments/{id}": {
+      "delete": {
+        "operationId": "AssetsController_deleteSegment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "get": {
+        "operationId": "AssetsController_getSegment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "patch": {
+        "operationId": "AssetsController_updateSegment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNetworkSegmentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/network-segments/{id}/restore": {
+      "patch": {
+        "operationId": "AssetsController_restoreSegment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/networks": {
+      "get": {
+        "operationId": "AssetsController_listNetworks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "post": {
+        "operationId": "AssetsController_createNetwork",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNetworkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/networks/{id}": {
+      "delete": {
+        "operationId": "AssetsController_deleteNetwork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "get": {
+        "operationId": "AssetsController_getNetwork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "patch": {
+        "operationId": "AssetsController_updateNetwork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNetworkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/networks/{id}/restore": {
+      "patch": {
+        "operationId": "AssetsController_restoreNetwork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/networks/facets": {
+      "get": {
+        "operationId": "AssetsController_networkFacets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads": {
+      "get": {
+        "operationId": "AssetsController_listRoads",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "PLANNED",
+                "ACTIVE",
+                "INACTIVE",
+                "UNDER_MAINTENANCE",
+                "DAMAGED",
+                "DESTROYED",
+                "DECOMMISSIONED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "enum": [
+                "UNKNOWN",
+                "EXCELLENT",
+                "GOOD",
+                "FAIR",
+                "POOR",
+                "CRITICAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Quick-filter tab. Each list accepts only its own values (see QUICK_FILTERS in assets.service.ts).",
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "enum": [
+                "damaged",
+                "severe",
+                "destroyed",
+                "unassessed",
+                "heritage",
+                "attention",
+                "maintenance",
+                "active",
+                "planned"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updatedAt",
+                "name",
+                "nameAr",
+                "damagePercent",
+                "repairCost",
+                "district",
+                "lengthMeters"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "post": {
+        "operationId": "AssetsController_createRoad",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoadDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/{id}": {
+      "delete": {
+        "operationId": "AssetsController_deleteRoad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "get": {
+        "operationId": "AssetsController_getRoad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      },
+      "patch": {
+        "operationId": "AssetsController_updateRoad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoadDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/{id}/restore": {
+      "patch": {
+        "operationId": "AssetsController_restoreRoad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/facets": {
+      "get": {
+        "operationId": "AssetsController_roadFacets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/lookup": {
+      "get": {
+        "operationId": "AssetsController_lookupRoad",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "externalId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/summary": {
+      "get": {
+        "operationId": "AssetsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Counts of active assets in your neighbourhoods",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/worklists/costs": {
+      "get": {
+        "operationId": "AssetsController_costWorklist",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "enum": [
+                "protected",
+                "missing"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Damaged buildings that have no repair cost yet, and the cost totals",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/worklists/heritage": {
+      "get": {
+        "operationId": "AssetsController_heritageWorklist",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "enum": [
+                "protected",
+                "missing"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Protected buildings, or protected buildings missing heritage fields",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sign in; five wrong passwords lock the account for fifteen minutes",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The signed-in account: roles, permissions, neighbourhoods and landing page",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/cost-estimates/buildings/{id}": {
+      "get": {
+        "operationId": "EstimateController_building",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The latest submitted or approved estimate for a building, next to its official repair cost",
+        "tags": [
+          "Cost estimate"
+        ]
+      }
+    },
+    "/api/v1/cost-estimates/config": {
+      "get": {
+        "operationId": "EstimateController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unit cost per m², usage and heritage factors, currency (placeholder until saved)",
+        "tags": [
+          "Cost estimate"
+        ]
+      },
+      "patch": {
+        "operationId": "EstimateController_save",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateConfigDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the estimate settings (validated, versioned, written to the change log)",
+        "tags": [
+          "Cost estimate"
+        ]
+      }
+    },
+    "/api/v1/exports": {
+      "post": {
+        "operationId": "ExportsController_start",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start an export in the background; poll GET /exports/{id} for its progress",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/exports/{id}": {
+      "delete": {
+        "operationId": "ExportsController_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a running export, or delete a finished one and its files",
+        "tags": [
+          "exports"
+        ]
+      },
+      "get": {
+        "operationId": "ExportsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Progress of one of your exports, and its files when it is ready",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/exports/{id}/files/{name}": {
+      "get": {
+        "operationId": "ExportsController_download",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download a file of one of your finished exports",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/exports/estimate": {
+      "post": {
+        "operationId": "ExportsController_estimate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record counts and the expected file size of an export (to warn before a large one)",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/field/areas": {
+      "get": {
+        "operationId": "FieldController_areas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your assigned neighbourhoods with their building counts",
+        "tags": [
+          "Field app"
+        ]
+      }
+    },
+    "/api/v1/field/buildings": {
+      "get": {
+        "operationId": "FieldController_buildings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "description": "Large pages: the app caches every building of the engineer's neighbourhoods for offline use.",
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "district",
+            "required": false,
+            "schema": {
+              "maxLength": 180,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only buildings changed after this time (incremental refresh).",
+            "in": "query",
+            "name": "updatedSince",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buildings in your neighbourhoods, compact (centre point, damage, latest assessment status), for offline caching",
+        "tags": [
+          "Field app"
+        ]
+      }
+    },
+    "/api/v1/field/buildings/{id}": {
+      "get": {
+        "operationId": "FieldController_building",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One building in your neighbourhoods with its assessment history",
+        "tags": [
+          "Field app"
+        ]
+      }
+    },
+    "/api/v1/files/assessment-photos/{id}/{kind}": {
+      "get": {
+        "operationId": "FilesController_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "A photo or its heatmap overlay, through a signed link from the assessment endpoints",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/map/assets.geojson": {
+      "get": {
+        "operationId": "MapController_assetsInMap",
+        "parameters": [
+          {
+            "description": "Count submitted (not yet approved) assessments too; only for roles with assessments.approve.",
+            "in": "query",
+            "name": "includePending",
+            "required": true,
+            "schema": {
+              "default": false,
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edited buildings and roads within a bounding box; networks come from /networks/geojson",
+        "tags": [
+          "Map"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "MeController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get your own profile",
+        "tags": [
+          "Profile"
+        ]
+      },
+      "patch": {
+        "operationId": "MeController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update your own name or e-mail (the e-mail needs your current password); roles cannot be changed here",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/api/v1/me/change-password": {
+      "post": {
+        "operationId": "MeController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOwnPasswordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change your password; every other session signs out and this one receives a new access token",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/api/v1/neighborhoods": {
+      "get": {
+        "operationId": "ReferenceController_neighborhoods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Neighbourhoods: all of them for administrators, otherwise the ones you work in",
+        "tags": [
+          "Reference"
+        ]
+      }
+    },
+    "/api/v1/networks/export.geojson": {
+      "get": {
+        "operationId": "NetworksController_export",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "types",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the utility networks (from the database) as GeoJSON",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/geojson": {
+      "get": {
+        "operationId": "NetworksController_geojson",
+        "parameters": [
+          {
+            "description": "minLongitude,minLatitude,maxLongitude,maxLatitude (at most 1° × 1°)",
+            "in": "query",
+            "name": "bbox",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated: WATER, WASTEWATER, STORMWATER, ELECTRICITY, TELECOMMUNICATIONS",
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Network nodes and segments in a bounding box, by utility type, limited to your neighbourhoods",
+        "tags": [
+          "Networks"
+        ]
+      }
+    },
+    "/api/v1/networks/outage": {
+      "get": {
+        "operationId": "OutageController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Current outage per network: cut-off nodes, buildings without service, km without service",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/affected": {
+      "get": {
+        "operationId": "OutageController_affected",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "WATER",
+                "WASTEWATER",
+                "STORMWATER",
+                "ELECTRICITY",
+                "TELECOMMUNICATIONS"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buildings without service on one network now: name, location, use and status only (no damage, costs or heritage)",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/buildings/{id}": {
+      "get": {
+        "operationId": "OutageController_building",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A building's service per network now: available, cut off (with the cause) or not linked",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/config": {
+      "get": {
+        "operationId": "OutageController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Source node kinds and sources per network, out-of-service values, building links",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/critical": {
+      "get": {
+        "operationId": "OutageController_critical",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "WATER",
+                "WASTEWATER",
+                "STORMWATER",
+                "ELECTRICITY",
+                "TELECOMMUNICATIONS"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "default": 20,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bridge segments (Tarjan) ranked by the buildings each alone would cut off",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/current": {
+      "get": {
+        "operationId": "OutageController_current",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "WATER",
+                "WASTEWATER",
+                "STORMWATER",
+                "ELECTRICITY",
+                "TELECOMMUNICATIONS"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One network now: broken and cut-off parts, flow direction, affected buildings with the cause",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/sources/{nodeId}": {
+      "put": {
+        "operationId": "OutageController_markSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "nodeId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceMarkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark or unmark a node as a service source (written to the change log)",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/what-if": {
+      "post": {
+        "operationId": "OutageController_whatIf",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Break the given segments and nodes (on top of the current damage) and see what loses service; nothing is saved",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/networks/outage/what-if/affected": {
+      "post": {
+        "operationId": "OutageController_whatIfAffected",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The buildings a what-if would leave without service: name, location, use and status only; nothing is saved",
+        "tags": [
+          "Network outage"
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "ReferenceController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "System settings and the security policy",
+        "tags": [
+          "Reference"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage": {
+      "get": {
+        "operationId": "TelecomController_grid",
+        "parameters": [
+          {
+            "description": "Which operators' rasters to send (operator ids; default every operator with coverage).",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The coverage grid: best server per operator id × technology (Int8 dBm, base64) and the level thresholds",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage/building": {
+      "get": {
+        "operationId": "TelecomController_buildingByExternalId",
+        "parameters": [
+          {
+            "description": "The building's external ID, e.g. way/123456.",
+            "in": "query",
+            "name": "externalId",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The same, found by the building's external ID (the 3D map knows only that for people who cannot see building records)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage/buildings": {
+      "get": {
+        "operationId": "TelecomController_buildingCounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buildings per coverage level for every operator × technology choice",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage/buildings/{id}": {
+      "get": {
+        "operationId": "TelecomController_building",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A building's coverage level per operator and technology (at its centroid)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage/settings": {
+      "get": {
+        "operationId": "TelecomController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Grid size, propagation parameters and thresholds per technology",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "patch": {
+        "operationId": "TelecomController_saveSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageSettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the coverage settings (written to the change log; recomputes the coverage)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/coverage/what-if": {
+      "post": {
+        "operationId": "TelecomController_whatIf",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageWhatIfDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Switch towers off (nothing is saved) and see the coverage left and the buildings that drop a level",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/operators": {
+      "get": {
+        "operationId": "TelecomController_operatorList",
+        "parameters": [
+          {
+            "description": "Include deleted operators (needs records.delete).",
+            "in": "query",
+            "name": "includeDeleted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Operators in their order, with tower counts (deleted ones with includeDeleted and records.delete)",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "post": {
+        "operationId": "TelecomController_operatorCreate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOperatorDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an operator (written to the change log)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/operators/{id}": {
+      "delete": {
+        "operationId": "TelecomController_operatorRemove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an operator (soft delete; refused while towers use it)",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "patch": {
+        "operationId": "TelecomController_operatorUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOperatorDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit an operator: names, code, colour, status, order, notes (written to the change log)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/operators/{id}/logo": {
+      "delete": {
+        "operationId": "TelecomController_operatorLogoRemove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the logo",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "post": {
+        "operationId": "TelecomController_operatorLogo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "logo": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "logo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the logo (multipart \"logo\": PNG, JPEG or WebP, at most 200 KB; kept on this server)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/operators/{id}/reassign": {
+      "post": {
+        "operationId": "TelecomController_operatorReassign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignOperatorDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move every tower of this operator to another one (before deleting it)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/operators/{id}/restore": {
+      "post": {
+        "operationId": "TelecomController_operatorRestore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore a deleted operator",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/towers": {
+      "get": {
+        "operationId": "TelecomController_list",
+        "parameters": [
+          {
+            "description": "Operator ids (omit for every operator).",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Towers carrying any of these technologies.",
+            "in": "query",
+            "name": "technology",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "2G",
+                  "3G",
+                  "4G",
+                  "5G"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "PLANNED",
+                  "ACTIVE",
+                  "DOWN",
+                  "MAINTENANCE"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeleted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Towers matching the filters (operator ids, technology, status), with counts per operator id",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "post": {
+        "operationId": "TelecomController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTowerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a tower (written to the change log; recomputes the coverage)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/towers/{id}": {
+      "delete": {
+        "operationId": "TelecomController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a tower (soft delete, restorable)",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "get": {
+        "operationId": "TelecomController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One tower",
+        "tags": [
+          "Telecom"
+        ]
+      },
+      "patch": {
+        "operationId": "TelecomController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTowerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit, move or change the status of a tower (written to the change log; recomputes the coverage)",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    },
+    "/api/v1/telecom/towers/{id}/restore": {
+      "post": {
+        "operationId": "TelecomController_restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore a deleted tower",
+        "tags": [
+          "Telecom"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": []
+}

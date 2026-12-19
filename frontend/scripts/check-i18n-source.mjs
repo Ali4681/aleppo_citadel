@@ -35,10 +35,17 @@ for (const file of files) {
   lines.forEach((raw, index) => {
     if (raw.includes('i18n-ignore')) return;
     // Comments are documentation, not UI: drop // and /* */ comment text before checking.
-    const line = raw.replace(/\/\*.*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/, '$1').replace(/^\s*\*.*$/, '');
-    const hit = ARABIC_LETTER.test(line) ? 'Arabic literal'
-      : /\.tsx?$/.test(file) && (LATIN_ATTR.test(line) || LATIN_SET_ATTR.test(line) || LATIN_TEXT.test(line)) ? 'Latin label literal'
-      : /\.tsx$/.test(file) && JSX_TEXT.test(line) ? 'JSX text literal' : '';
+    const line = raw
+      .replace(/\/\*.*?\*\//g, '')
+      .replace(/(^|[^:'"`])\/\/.*$/, '$1')
+      .replace(/^\s*\*.*$/, '');
+    const hit = ARABIC_LETTER.test(line)
+      ? 'Arabic literal'
+      : /\.tsx?$/.test(file) && (LATIN_ATTR.test(line) || LATIN_SET_ATTR.test(line) || LATIN_TEXT.test(line))
+        ? 'Latin label literal'
+        : /\.tsx$/.test(file) && JSX_TEXT.test(line)
+          ? 'JSX text literal'
+          : '';
     if (hit) failures.push(`FAIL ${file}:${index + 1} ${hit}: ${raw.trim().slice(0, 140)}`);
   });
 }

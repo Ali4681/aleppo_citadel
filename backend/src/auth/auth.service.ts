@@ -21,7 +21,11 @@ export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
   private readonly jwtSecret = process.env.JWT_SECRET;
 
-  constructor(private readonly prisma: PrismaService, private readonly access: AccessService, private readonly security: SecurityLogService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+    private readonly security: SecurityLogService,
+  ) {
     if (!this.jwtSecret || Buffer.byteLength(this.jwtSecret) < 32) {
       throw new Error('JWT_SECRET must be at least 32 bytes. Add a unique random secret to backend/.env.');
     }
@@ -44,17 +48,28 @@ export class AuthService implements OnModuleInit {
       this.logger.log(`Repaired the unreadable name of ${email}; rename it in the console under Users.`);
     }
     const role = await this.prisma.role.findUnique({ where: { key: SYSTEM_ADMIN }, select: { id: true } });
-    if (!role) { this.logger.warn('The system_admin role is missing; run the migrations.'); return; }
+    if (!role) {
+      this.logger.warn('The system_admin role is missing; run the migrations.');
+      return;
+    }
     if (await this.prisma.user.count({ where: { isActive: true, roles: { some: { roleId: role.id } } } })) return;
     if (provisioned) return;
     const weak = passwordProblem(password) !== null;
     if (weak) this.logger.warn('ADMIN_PASSWORD does not meet the password policy; the administrator must change it at first sign-in.');
-    await this.prisma.user.create({ data: { email, name, passwordHash: await this.hashPassword(password), mustChangePassword: weak, roles: { create: { roleId: role.id } } } });
+    await this.prisma.user.create({
+      data: { email, name, passwordHash: await this.hashPassword(password), mustChangePassword: weak, roles: { create: { roleId: role.id } } },
+    });
   }
 
-  hash(password: string) { return this.hashPassword(password); }
-  passwordMatches(password: string, stored: string) { return this.verifyPassword(password, stored); }
-  issueToken(user: { id: string; email: string }, tokenVersion: number) { return this.sign({ id: user.id, email: user.email, tokenVersion }); }
+  hash(password: string) {
+    return this.hashPassword(password);
+  }
+  passwordMatches(password: string, stored: string) {
+    return this.verifyPassword(password, stored);
+  }
+  issueToken(user: { id: string; email: string }, tokenVersion: number) {
+    return this.sign({ id: user.id, email: user.email, tokenVersion });
+  }
 
   private async hashPassword(password: string) {
     const salt = randomBytes(16);
@@ -85,7 +100,11 @@ export class AuthService implements OnModuleInit {
     const unsigned = `${parts[0]}.${parts[1]}`;
     const expected = createHmac('sha256', this.jwtSecret!).update(unsigned).digest();
     let actual: Buffer;
-    try { actual = Buffer.from(parts[2], 'base64url'); } catch { throw new UnauthorizedException('Invalid access token.'); }
+    try {
+      actual = Buffer.from(parts[2], 'base64url');
+    } catch {
+      throw new UnauthorizedException('Invalid access token.');
+    }
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw new UnauthorizedException('Invalid access token.');
     try {
       const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as TokenPayload;
@@ -110,7 +129,15 @@ export class AuthService implements OnModuleInit {
     if (user?.lockedUntil && user.lockedUntil > now) {
       const minutes = Math.max(1, Math.ceil((user.lockedUntil.getTime() - now.getTime()) / 60_000));
       await this.security.record('LOGIN_BLOCKED', { ...context, email, targetId: user.id, details: { lockedUntil: user.lockedUntil.toISOString() } });
-      throw new HttpException({ message: `Too many failed sign-ins. Try again in ${minutes} minutes.`, code: 'ACCOUNT_LOCKED', retryAfterMinutes: minutes, lockedUntil: user.lockedUntil }, HttpStatus.LOCKED);
+      throw new HttpException(
+        {
+          message: `Too many failed sign-ins. Try again in ${minutes} minutes.`,
+          code: 'ACCOUNT_LOCKED',
+          retryAfterMinutes: minutes,
+          lockedUntil: user.lockedUntil,
+        },
+        HttpStatus.LOCKED,
+      );
     }
     const passwordOk = Boolean(user) && (await this.verifyPassword(dto.password, user!.passwordHash));
     if (!user || !passwordOk || !user.isActive) {
@@ -121,8 +148,21 @@ export class AuthService implements OnModuleInit {
         await this.prisma.user.update({ where: { id: user.id }, data: locked ? { failedLoginCount: 0, lockedUntil } : { failedLoginCount: failures } });
         await this.security.record('LOGIN_FAILED', { ...context, email, targetId: user.id, details: { reason: 'wrong-password', failures } });
         if (locked) {
-          await this.security.record('ACCOUNT_LOCKED', { ...context, email, targetId: user.id, details: { lockedUntil: lockedUntil!.toISOString(), minutes: LOCKOUT_MINUTES } });
-          throw new HttpException({ message: `Too many failed sign-ins. Try again in ${LOCKOUT_MINUTES} minutes.`, code: 'ACCOUNT_LOCKED', retryAfterMinutes: LOCKOUT_MINUTES, lockedUntil }, HttpStatus.LOCKED);
+          await this.security.record('ACCOUNT_LOCKED', {
+            ...context,
+            email,
+            targetId: user.id,
+            details: { lockedUntil: lockedUntil!.toISOString(), minutes: LOCKOUT_MINUTES },
+          });
+          throw new HttpException(
+            {
+              message: `Too many failed sign-ins. Try again in ${LOCKOUT_MINUTES} minutes.`,
+              code: 'ACCOUNT_LOCKED',
+              retryAfterMinutes: LOCKOUT_MINUTES,
+              lockedUntil,
+            },
+            HttpStatus.LOCKED,
+          );
         }
       } else {
         await this.security.record('LOGIN_FAILED', { ...context, email, targetId: user?.id, details: { reason: user ? 'suspended' : 'unknown-account' } });
@@ -135,7 +175,19 @@ export class AuthService implements OnModuleInit {
     const actor = await this.access.load(user.id);
     if (!actor) throw new UnauthorizedException('Email or password is incorrect.');
     const { tokenVersion, ...me } = actor;
-    await this.security.record('LOGIN_SUCCEEDED', { ...context, actor: me, email, targetId: user.id, details: mustChangePassword ? { passwordChangeRequired: true } : undefined });
-    return { accessToken: this.issueToken(user, tokenVersion), tokenType: 'Bearer', expiresIn: SESSION_SECONDS, passwordChangeRequired: mustChangePassword, user: me };
+    await this.security.record('LOGIN_SUCCEEDED', {
+      ...context,
+      actor: me,
+      email,
+      targetId: user.id,
+      details: mustChangePassword ? { passwordChangeRequired: true } : undefined,
+    });
+    return {
+      accessToken: this.issueToken(user, tokenVersion),
+      tokenType: 'Bearer',
+      expiresIn: SESSION_SECONDS,
+      passwordChangeRequired: mustChangePassword,
+      user: me,
+    };
   }
 }

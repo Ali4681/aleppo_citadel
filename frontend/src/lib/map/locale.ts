@@ -42,29 +42,36 @@ export function tagValue(key: string, value: string, tags: Record<string, unknow
   if (key === 'is_in') return dataLabel('osm.value', 'Syria', language);
   if (key === 'description' && value.startsWith('Nov2018: ESRI')) {
     if (language === 'en') return toLatinDigits(value);
-    return translate(language, value.includes('almost completely gone') ? 'osm.archive.gone' : value.includes('disfunct') ? 'osm.archive.disused' : 'osm.archive.severe');
+    return translate(
+      language,
+      value.includes('almost completely gone') ? 'osm.archive.gone' : value.includes('disfunct') ? 'osm.archive.disused' : 'osm.archive.severe',
+    );
   }
   return dataLabel('osm.value', toLatinDigits(value), language);
 }
 
 export function matchesFeatureQuery(tags: Record<string, unknown>, query: string, id = '') {
-  const normalize = (v: string) => toLatinDigits(v).toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0640]/g, '');
+  const normalize = (v: string) =>
+    toLatinDigits(v)
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u064B-\u065F\u0640]/g, '');
   const needle = normalize(query);
   const category = String(tags.amenity || tags.historic || '');
-  return [id, ...Object.values(tags).map(String), featureName(tags, 'ar'), featureName(tags, 'en'), category && dataLabel('osm.value', category, 'en')]
-    .some((value) => normalize(String(value)).includes(needle));
+  return [id, ...Object.values(tags).map(String), featureName(tags, 'ar'), featureName(tags, 'en'), category && dataLabel('osm.value', category, 'en')].some(
+    (value) => normalize(String(value)).includes(needle),
+  );
 }
 
 /** Turns a technical loading error (file, HTTP status) into a sentence with a next step. The detail stays visible. */
 export function localizeError(value: string, language: Language = getLanguage()): string {
   if (/Graphics context lost/i.test(value)) return translate(language, 'scene.error.contextLost');
-  const file = value.match(/[\w./-]+\.(?:json|bin|glb)/)?.[0], status = value.match(/HTTP\s*\d{3}/)?.[0];
+  const file = value.match(/[\w./-]+\.(?:json|bin|glb)/)?.[0],
+    status = value.match(/HTTP\s*\d{3}/)?.[0];
   const detail = [file, status].filter(Boolean).join(' · ') || value;
   const size = value.match(/Generate the (\d+) m model/)?.[1];
-  return size
-    ? translate(language, 'scene.error.loadGenerate', { detail, size: Number(size) })
-    : translate(language, 'scene.error.loadCheck', { detail });
+  return size ? translate(language, 'scene.error.loadGenerate', { detail, size: Number(size) }) : translate(language, 'scene.error.loadCheck', { detail });
 }
 
 /** Metres with Western digits in the current language, e.g. "12.5 م" / "12.5 m". */
-export const metres = (value: number) => t("common.unit.metres", { value });
+export const metres = (value: number) => t('common.unit.metres', { value });

@@ -17,13 +17,24 @@ type Stored = { language: Language; theme: ThemePreference; serverUrl: string | 
 
 type SettingsValue = {
   ready: boolean;
-  language: Language; rtl: boolean; nativeRtl: boolean; theme: ThemePreference; scheme: ThemeName; colors: Palette;
-  fonts: (typeof fontFamilies)[Language]; type: (typeof typeScale)[Language];
-  serverUrl: string; customServer: boolean; webUrl: string; customWeb: boolean;
+  language: Language;
+  rtl: boolean;
+  nativeRtl: boolean;
+  theme: ThemePreference;
+  scheme: ThemeName;
+  colors: Palette;
+  fonts: (typeof fontFamilies)[Language];
+  type: (typeof typeScale)[Language];
+  serverUrl: string;
+  customServer: boolean;
+  webUrl: string;
+  customWeb: boolean;
   t: (key: MessageKey, params?: Params) => string;
   /** Saves the language, then reloads the app (the direction changes with it). */
   setLanguage: (language: Language) => Promise<void>;
-  setTheme: (theme: ThemePreference) => void; setServerUrl: (url: string | null) => void; setWebUrl: (url: string | null) => void;
+  setTheme: (theme: ThemePreference) => void;
+  setServerUrl: (url: string | null) => void;
+  setWebUrl: (url: string | null) => void;
 };
 
 const SettingsContext = createContext<SettingsValue | null>(null);
@@ -39,7 +50,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void (async () => {
       let value: Stored | null = null;
-      try { value = await kvGet<Stored>(KEY); } catch { /* defaults */ }
+      try {
+        value = await kvGet<Stored>(KEY);
+      } catch {
+        /* defaults */
+      }
       const next: Stored = value
         ? { language: value.language === 'en' ? 'en' : 'ar', theme: value.theme ?? 'system', serverUrl: value.serverUrl ?? null, webUrl: value.webUrl ?? null }
         : DEFAULTS;
@@ -58,27 +73,52 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     await kvSet(KEY, next).catch(() => undefined);
   }, []);
 
-  const setLanguage = useCallback(async (language: Language) => {
-    if (language === storedRef.current.language) return;
-    await save({ language });
-    await applyDirectionAndReload(language === 'ar');
-  }, [save]);
+  const setLanguage = useCallback(
+    async (language: Language) => {
+      if (language === storedRef.current.language) return;
+      await save({ language });
+      await applyDirectionAndReload(language === 'ar');
+    },
+    [save],
+  );
 
   const serverUrl = stored.serverUrl ? normalizeBaseUrl(stored.serverUrl) : defaultBaseUrl();
   const webUrl = stored.webUrl ? normalizeBaseUrl(stored.webUrl) : defaultWebUrl();
-  useEffect(() => { configureApi({ baseUrl: serverUrl }); void checkServer(); }, [serverUrl]);
+  useEffect(() => {
+    configureApi({ baseUrl: serverUrl });
+    void checkServer();
+  }, [serverUrl]);
 
   const scheme: ThemeName = stored.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : stored.theme;
-  const value = useMemo<SettingsValue>(() => ({
-    ready, language: stored.language, rtl: stored.language === 'ar', nativeRtl: nativeRTL(), theme: stored.theme, scheme, colors: palettes[scheme],
-    fonts: fontFamilies[stored.language], type: typeScale[stored.language],
-    serverUrl, customServer: Boolean(stored.serverUrl), webUrl, customWeb: Boolean(stored.webUrl),
-    t: (key, params) => translate(stored.language, key, params),
-    setLanguage,
-    setTheme: (theme) => { void save({ theme }); },
-    setServerUrl: (url) => { void save({ serverUrl: url ? normalizeBaseUrl(url) : null }); },
-    setWebUrl: (url) => { void save({ webUrl: url ? normalizeBaseUrl(url) : null }); },
-  }), [ready, stored, scheme, serverUrl, webUrl, save, setLanguage]);
+  const value = useMemo<SettingsValue>(
+    () => ({
+      ready,
+      language: stored.language,
+      rtl: stored.language === 'ar',
+      nativeRtl: nativeRTL(),
+      theme: stored.theme,
+      scheme,
+      colors: palettes[scheme],
+      fonts: fontFamilies[stored.language],
+      type: typeScale[stored.language],
+      serverUrl,
+      customServer: Boolean(stored.serverUrl),
+      webUrl,
+      customWeb: Boolean(stored.webUrl),
+      t: (key, params) => translate(stored.language, key, params),
+      setLanguage,
+      setTheme: (theme) => {
+        void save({ theme });
+      },
+      setServerUrl: (url) => {
+        void save({ serverUrl: url ? normalizeBaseUrl(url) : null });
+      },
+      setWebUrl: (url) => {
+        void save({ webUrl: url ? normalizeBaseUrl(url) : null });
+      },
+    }),
+    [ready, stored, scheme, serverUrl, webUrl, save, setLanguage],
+  );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

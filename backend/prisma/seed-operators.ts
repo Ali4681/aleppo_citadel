@@ -25,11 +25,14 @@ export type SampleOperatorId = (typeof SAMPLE_OPERATORS)[number]['id'];
 export async function seedOperators(prisma: PrismaClient) {
   const marked = new Set((await prisma.seedMarker.findMany({ where: { seed: OPERATOR_SEED }, select: { recordId: true } })).map((row) => row.recordId));
   const pending = SAMPLE_OPERATORS.filter((operator) => !marked.has(operator.id));
-  const added: string[] = [], adopted: string[] = [], skipped: string[] = [];
+  const added: string[] = [],
+    adopted: string[] = [],
+    skipped: string[] = [];
   for (const operator of pending) {
     const exists = await prisma.telecomOperator.findUnique({ where: { id: operator.id }, select: { id: true } });
     if (exists) adopted.push(operator.code);
-    else if (await prisma.telecomOperator.findFirst({ where: { code: { equals: operator.code, mode: 'insensitive' }, deletedAt: null }, select: { id: true } })) skipped.push(operator.code);
+    else if (await prisma.telecomOperator.findFirst({ where: { code: { equals: operator.code, mode: 'insensitive' }, deletedAt: null }, select: { id: true } }))
+      skipped.push(operator.code);
     else {
       await prisma.telecomOperator.create({ data: { ...operator, createdBy: 'seed', updatedBy: 'seed' } });
       added.push(operator.code);
@@ -44,7 +47,9 @@ async function main() {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   try {
     const result = await seedOperators(prisma);
-    console.log(`operators: ${result.added.length} added${result.added.length ? ` (${result.added.join(', ')})` : ''}${result.adopted.length ? `, ${result.adopted.length} already in the table (${result.adopted.join(', ')})` : ''}${result.skipped.length ? `, ${result.skipped.length} skipped, code in use (${result.skipped.join(', ')})` : ''}, ${result.alreadyPresent} already seeded`);
+    console.log(
+      `operators: ${result.added.length} added${result.added.length ? ` (${result.added.join(', ')})` : ''}${result.adopted.length ? `, ${result.adopted.length} already in the table (${result.adopted.join(', ')})` : ''}${result.skipped.length ? `, ${result.skipped.length} skipped, code in use (${result.skipped.join(', ')})` : ''}, ${result.alreadyPresent} already seeded`,
+    );
   } finally {
     await prisma.$disconnect();
   }

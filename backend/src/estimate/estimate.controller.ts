@@ -15,15 +15,24 @@ import { EstimateService } from './estimate.service.js';
 export class EstimateController {
   constructor(private readonly estimates: EstimateService) {}
 
-  @Get('config') @RequiresAny('settings.manage', 'costs.edit', 'assessments.submit', 'assessments.approve', 'buildings.edit')
+  @Get('config')
+  @RequiresAny('settings.manage', 'costs.edit', 'assessments.submit', 'assessments.approve', 'buildings.edit')
   @ApiOperation({ summary: 'Unit cost per m², usage and heritage factors, currency (placeholder until saved)' })
-  config() { return this.estimates.config(); }
+  config() {
+    return this.estimates.config();
+  }
 
-  @Patch('config') @RequiresAny('settings.manage', 'costs.edit')
+  @Patch('config')
+  @RequiresAny('settings.manage', 'costs.edit')
   @ApiOperation({ summary: 'Change the estimate settings (validated, versioned, written to the change log)' })
-  save(@Body() dto: EstimateConfigDto, @CurrentActor() actor: Actor, @Req() request: Request, @Ip() ip: string) { return this.estimates.saveConfig(dto, actor, { ipAddress: ip, userAgent: request.get('user-agent') }); }
+  save(@Body() dto: EstimateConfigDto, @CurrentActor() actor: Actor, @Req() request: Request, @Ip() ip: string) {
+    return this.estimates.saveConfig(dto, actor, { ipAddress: ip, userAgent: request.get('user-agent') });
+  }
 
-  @Get('buildings/:id') @RequiresAny('costs.edit', 'assessments.approve', 'buildings.edit')
+  @Get('buildings/:id')
+  @RequiresAny('costs.edit', 'assessments.approve', 'buildings.edit')
   @ApiOperation({ summary: 'The latest submitted or approved estimate for a building, next to its official repair cost' })
-  building(@Param('id', new ParseUUIDPipe()) id: string, @CurrentActor() actor: Actor) { return this.estimates.forBuilding(id, actor); }
+  building(@Param('id', new ParseUUIDPipe()) id: string, @CurrentActor() actor: Actor) {
+    return this.estimates.forBuilding(id, actor);
+  }
 }

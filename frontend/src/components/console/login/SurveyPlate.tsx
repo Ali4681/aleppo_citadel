@@ -17,7 +17,10 @@ function random(seed: number) {
   };
 }
 
-const W = 640, H = 820, CX = 320, CY = 380;
+const W = 640,
+  H = 820,
+  CX = 320,
+  CY = 380;
 const BLOCKS: Block[] = (() => {
   const next = random(1260);
   const out: Block[] = [];
@@ -25,10 +28,18 @@ const BLOCKS: Block[] = (() => {
     for (let col = 0; col < 21; col++) {
       const x = 8 + col * 30 + (next() - 0.5) * 8;
       const y = 8 + row * 30 + (next() - 0.5) * 8;
-      const dx = (x + 9 - CX) / 182, dy = (y + 8 - CY) / 140;
+      const dx = (x + 9 - CX) / 182,
+        dy = (y + 8 - CY) / 140;
       if (dx * dx + dy * dy < 1 || next() < 0.16) continue; // the mound and its glacis stay open, and a few lots are empty
       const roll = next();
-      out.push({ x, y, w: 12 + next() * 10, h: 10 + next() * 9, r: (next() - 0.5) * 12, level: roll < 0.76 ? 0 : roll < 0.87 ? 1 : roll < 0.94 ? 2 : roll < 0.98 ? 3 : 4 });
+      out.push({
+        x,
+        y,
+        w: 12 + next() * 10,
+        h: 10 + next() * 9,
+        r: (next() - 0.5) * 12,
+        level: roll < 0.76 ? 0 : roll < 0.87 ? 1 : roll < 0.94 ? 2 : roll < 0.98 ? 3 : 4,
+      });
     }
   }
   return out;
@@ -45,28 +56,47 @@ const STREETS = [
 ];
 
 export default function SurveyPlate() {
-  return <svg className={styles.plate} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <defs>
-      <pattern id="plate-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-        <path d="M40 0H0V40" fill="none" className={styles.plateGrid} />
-      </pattern>
-      <radialGradient id="plate-fade" cx="50%" cy="46%" r="70%">
-        <stop offset="55%" stopColor="#fff" stopOpacity="1" />
-        <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-      </radialGradient>
-      <mask id="plate-mask"><rect width={W} height={H} fill="url(#plate-fade)" /></mask>
-    </defs>
-    <rect width={W} height={H} fill="url(#plate-grid)" />
-    <g mask="url(#plate-mask)">
-      {STREETS.map((d) => <path key={d} d={d} className={styles.plateStreet} />)}
-      {BLOCKS.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx="1.5" transform={`rotate(${b.r.toFixed(1)} ${(b.x + b.w / 2).toFixed(1)} ${(b.y + b.h / 2).toFixed(1)})`}
-        className={styles.plateBlock} data-level={b.level || undefined} />)}
-    </g>
-    <g transform={`rotate(-8 ${CX} ${CY})`}>
-      <ellipse cx={CX} cy={CY} rx="176" ry="132" className={styles.plateMoat} />
-      {[150, 128, 104, 80, 56].map((rx, i) => <ellipse key={rx} cx={CX} cy={CY} rx={rx} ry={rx * 0.74} className={styles.plateContour} data-index={i} />)}
-      <path d={`M${CX - 160} ${CY + 40} L${CX - 112} ${CY + 22}`} className={styles.plateBridge} />
-      <rect x={CX - 26} y={CY - 18} width="52" height="34" rx="2" className={styles.plateKeep} />
-    </g>
-  </svg>;
+  return (
+    <svg className={styles.plate} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="plate-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M40 0H0V40" fill="none" className={styles.plateGrid} />
+        </pattern>
+        <radialGradient id="plate-fade" cx="50%" cy="46%" r="70%">
+          <stop offset="55%" stopColor="#fff" stopOpacity="1" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <mask id="plate-mask">
+          <rect width={W} height={H} fill="url(#plate-fade)" />
+        </mask>
+      </defs>
+      <rect width={W} height={H} fill="url(#plate-grid)" />
+      <g mask="url(#plate-mask)">
+        {STREETS.map((d) => (
+          <path key={d} d={d} className={styles.plateStreet} />
+        ))}
+        {BLOCKS.map((b, i) => (
+          <rect
+            key={i}
+            x={b.x}
+            y={b.y}
+            width={b.w}
+            height={b.h}
+            rx="1.5"
+            transform={`rotate(${b.r.toFixed(1)} ${(b.x + b.w / 2).toFixed(1)} ${(b.y + b.h / 2).toFixed(1)})`}
+            className={styles.plateBlock}
+            data-level={b.level || undefined}
+          />
+        ))}
+      </g>
+      <g transform={`rotate(-8 ${CX} ${CY})`}>
+        <ellipse cx={CX} cy={CY} rx="176" ry="132" className={styles.plateMoat} />
+        {[150, 128, 104, 80, 56].map((rx, i) => (
+          <ellipse key={rx} cx={CX} cy={CY} rx={rx} ry={rx * 0.74} className={styles.plateContour} data-index={i} />
+        ))}
+        <path d={`M${CX - 160} ${CY + 40} L${CX - 112} ${CY + 22}`} className={styles.plateBridge} />
+        <rect x={CX - 26} y={CY - 18} width="52" height="34" rx="2" className={styles.plateKeep} />
+      </g>
+    </svg>
+  );
 }

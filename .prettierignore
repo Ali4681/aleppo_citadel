@@ -1,0 +1,24 @@
+# Dependencies, build output and generated code
+**/node_modules/
+**/dist/
+**/.next/
+**/.expo/
+**/coverage/
+**/playwright-report/
+**/test-results/
+backend/src/generated/
+frontend/next-env.d.ts
+mobile/expo-env.d.ts
+# Data, models and assets (not source code)
+backend/uploads/
+backend/models/
+frontend/public/
+frontend/processing/
+frontend/qgis/
+frontend/Aleppo_Castle-6f129c1d/
+frontend/.browser-test/
+mobile/assets/
+mobile/android/
+mobile/ios/
+backend/src/metadata.ts
+backend/openapi/

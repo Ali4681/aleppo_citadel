@@ -20,16 +20,35 @@ export const logoTypeOf = (bytes: Buffer) => LOGO_TYPES.find((entry) => entry.ma
 /** An operator in the API's shape: the logo as a data URL (it is small and served from here only), without its bytes in the change log. */
 export function presentOperator(row: OperatorRow, towers?: { total: number; active: number }) {
   return {
-    id: row.id, nameEn: row.nameEn, nameAr: row.nameAr, code: row.code, color: row.color, status: row.status, sortOrder: row.sortOrder, notes: row.notes,
+    id: row.id,
+    nameEn: row.nameEn,
+    nameAr: row.nameAr,
+    code: row.code,
+    color: row.color,
+    status: row.status,
+    sortOrder: row.sortOrder,
+    notes: row.notes,
     logo: row.logo && row.logoType ? `data:${row.logoType};base64,${Buffer.from(row.logo).toString('base64')}` : null,
-    createdBy: row.createdBy, updatedBy: row.updatedBy, createdAt: row.createdAt, updatedAt: row.updatedAt, deletedAt: row.deletedAt,
+    createdBy: row.createdBy,
+    updatedBy: row.updatedBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
     ...(towers ? { towers } : {}),
   };
 }
 /** What the change log keeps of an operator (the logo only as "present" and its type). */
 const audited = (row: OperatorRow) => ({
-  id: row.id, nameEn: row.nameEn, nameAr: row.nameAr, code: row.code, color: row.color, status: row.status, sortOrder: row.sortOrder, notes: row.notes,
-  logo: row.logo ? { type: row.logoType, bytes: row.logo.length } : null, deletedAt: row.deletedAt,
+  id: row.id,
+  nameEn: row.nameEn,
+  nameAr: row.nameAr,
+  code: row.code,
+  color: row.color,
+  status: row.status,
+  sortOrder: row.sortOrder,
+  notes: row.notes,
+  logo: row.logo ? { type: row.logoType, bytes: row.logo.length } : null,
+  deletedAt: row.deletedAt,
 });
 
 /**
@@ -41,33 +60,73 @@ const audited = (row: OperatorRow) => ({
  */
 @Injectable()
 export class OperatorsService {
-  constructor(private readonly prisma: PrismaService, private readonly coverage: CoverageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly coverage: CoverageService,
+  ) {}
 
   private demandManage(actor: Actor, remove = false) {
     demandTowers(actor);
-    if (!can(actor, 'operators.manage') || (remove && !can(actor, 'records.delete'))) throw new ForbiddenException({ message: 'Your role does not allow this action.', code: 'FORBIDDEN', permission: remove ? 'records.delete' : 'operators.manage' });
+    if (!can(actor, 'operators.manage') || (remove && !can(actor, 'records.delete')))
+      throw new ForbiddenException({
+        message: 'Your role does not allow this action.',
+        code: 'FORBIDDEN',
+        permission: remove ? 'records.delete' : 'operators.manage',
+      });
   }
 
-  private async audit(id: string, action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE', before: unknown, after: unknown, actor: RequestActor, tx: Prisma.TransactionClient, entityType = 'operator') {
-    await tx.auditEvent.create({ data: { action, entityType, entityId: id, before: before as Prisma.InputJsonValue | undefined, after: after as Prisma.InputJsonValue | undefined, actor: actor.actor, actorId: actor.actorId, actorRole: actor.actorRole, ipAddress: actor.ipAddress, userAgent: actor.userAgent } });
+  private async audit(
+    id: string,
+    action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE',
+    before: unknown,
+    after: unknown,
+    actor: RequestActor,
+    tx: Prisma.TransactionClient,
+    entityType = 'operator',
+  ) {
+    await tx.auditEvent.create({
+      data: {
+        action,
+        entityType,
+        entityId: id,
+        before: before as Prisma.InputJsonValue | undefined,
+        after: after as Prisma.InputJsonValue | undefined,
+        actor: actor.actor,
+        actorId: actor.actorId,
+        actorRole: actor.actorRole,
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+      },
+    });
   }
 
   /** Operators in their order, with tower counts (towers that are not deleted). Deleted ones only on request with records.delete. */
   async list(query: OperatorQueryDto, actor: Actor) {
     demandTowers(actor);
     const [rows, counts] = await Promise.all([
-      this.prisma.telecomOperator.findMany({ where: query.includeDeleted && can(actor, 'records.delete') ? {} : { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }] }),
+      this.prisma.telecomOperator.findMany({
+        where: query.includeDeleted && can(actor, 'records.delete') ? {} : { deletedAt: null },
+        orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
+      }),
       this.prisma.telecomTower.groupBy({ by: ['operatorId', 'status'], where: { deletedAt: null }, _count: { _all: true } }),
     ]);
     const towersOf = (id: string) => {
       const mine = counts.filter((row) => row.operatorId === id);
-      return { total: mine.reduce((sum, row) => sum + row._count._all, 0), active: mine.filter((row) => row.status === 'ACTIVE').reduce((sum, row) => sum + row._count._all, 0) };
+      return {
+        total: mine.reduce((sum, row) => sum + row._count._all, 0),
+        active: mine.filter((row) => row.status === 'ACTIVE').reduce((sum, row) => sum + row._count._all, 0),
+      };
     };
     return { data: rows.map((row) => presentOperator(row, towersOf(row.id))) };
   }
 
   private async codeTaken(code: string, except?: string) {
-    return Boolean(await this.prisma.telecomOperator.findFirst({ where: { code: { equals: code, mode: 'insensitive' }, deletedAt: null, ...(except ? { id: { not: except } } : {}) }, select: { id: true } }));
+    return Boolean(
+      await this.prisma.telecomOperator.findFirst({
+        where: { code: { equals: code, mode: 'insensitive' }, deletedAt: null, ...(except ? { id: { not: except } } : {}) },
+        select: { id: true },
+      }),
+    );
   }
 
   private data(dto: UpdateOperatorDto) {
@@ -82,17 +141,32 @@ export class OperatorsService {
     };
   }
   private checkNames(data: ReturnType<OperatorsService['data']>) {
-    for (const field of ['nameEn', 'nameAr'] as const) if (data[field] !== undefined && !data[field]) throw new BadRequestException({ message: 'The name is required.', code: 'OPERATOR_INVALID', field });
+    for (const field of ['nameEn', 'nameAr'] as const)
+      if (data[field] !== undefined && !data[field]) throw new BadRequestException({ message: 'The name is required.', code: 'OPERATOR_INVALID', field });
   }
 
   async create(dto: CreateOperatorDto, actor: Actor, request: RequestActor) {
     this.demandManage(actor);
     const data = this.data(dto);
     this.checkNames(data);
-    if (await this.codeTaken(data.code!)) throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
+    if (await this.codeTaken(data.code!))
+      throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
     const sortOrder = dto.sortOrder ?? ((await this.prisma.telecomOperator.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? 0) + 1;
     const item = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.telecomOperator.create({ data: { nameEn: data.nameEn!, nameAr: data.nameAr!, code: data.code!, color: data.color!, ...data, sortOrder, createdById: actor.id, createdBy: actor.email, updatedById: actor.id, updatedBy: actor.email } });
+      const row = await tx.telecomOperator.create({
+        data: {
+          nameEn: data.nameEn!,
+          nameAr: data.nameAr!,
+          code: data.code!,
+          color: data.color!,
+          ...data,
+          sortOrder,
+          createdById: actor.id,
+          createdBy: actor.email,
+          updatedById: actor.id,
+          updatedBy: actor.email,
+        },
+      });
       await this.audit(row.id, 'CREATE', undefined, audited(row), request, tx);
       return presentOperator(row, { total: 0, active: 0 });
     });
@@ -103,7 +177,8 @@ export class OperatorsService {
     this.demandManage(actor);
     const data = this.data(dto);
     this.checkNames(data);
-    if (data.code && await this.codeTaken(data.code, id)) throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
+    if (data.code && (await this.codeTaken(data.code, id)))
+      throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
     const item = await this.prisma.$transaction(async (tx) => {
       const before = await tx.telecomOperator.findFirst({ where: { id, deletedAt: null } });
       if (!before) throw new NotFoundException('Operator not found.');
@@ -127,7 +202,10 @@ export class OperatorsService {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.telecomOperator.findFirst({ where: { id, deletedAt: null } });
       if (!before) throw new NotFoundException('Operator not found.');
-      const row = await tx.telecomOperator.update({ where: { id }, data: { logo: file ? new Uint8Array(file.buffer) : null, logoType: type, updatedById: actor.id, updatedBy: actor.email } });
+      const row = await tx.telecomOperator.update({
+        where: { id },
+        data: { logo: file ? new Uint8Array(file.buffer) : null, logoType: type, updatedById: actor.id, updatedBy: actor.email },
+      });
       await this.audit(id, 'UPDATE', audited(before), audited(row), request, tx);
       return presentOperator(row);
     });
@@ -137,17 +215,26 @@ export class OperatorsService {
   async reassign(id: string, toOperatorId: string, actor: Actor, request: RequestActor) {
     this.demandManage(actor);
     if (id === toOperatorId) throw new BadRequestException({ message: 'Choose another operator.', code: 'OPERATOR_INVALID', field: 'toOperatorId' });
-    const result = await this.prisma.$transaction(async (tx) => {
-      const [from, to] = await Promise.all([tx.telecomOperator.findUnique({ where: { id } }), tx.telecomOperator.findFirst({ where: { id: toOperatorId, deletedAt: null } })]);
-      if (!from) throw new NotFoundException('Operator not found.');
-      if (!to) throw new BadRequestException({ message: 'The target operator does not exist.', code: 'OPERATOR_INVALID', field: 'toOperatorId' });
-      const towers = await tx.telecomTower.findMany({ where: { operatorId: id } });
-      for (const tower of towers) {
-        const row = await tx.telecomTower.update({ where: { id: tower.id }, data: { operatorId: toOperatorId, updatedById: actor.id, updatedBy: actor.email } });
-        await this.audit(tower.id, 'UPDATE', presentTower(tower), presentTower(row), request, tx, 'tower');
-      }
-      return { moved: towers.length, from: presentOperator(from), to: presentOperator(to) };
-    }, { timeout: 30_000 });
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        const [from, to] = await Promise.all([
+          tx.telecomOperator.findUnique({ where: { id } }),
+          tx.telecomOperator.findFirst({ where: { id: toOperatorId, deletedAt: null } }),
+        ]);
+        if (!from) throw new NotFoundException('Operator not found.');
+        if (!to) throw new BadRequestException({ message: 'The target operator does not exist.', code: 'OPERATOR_INVALID', field: 'toOperatorId' });
+        const towers = await tx.telecomTower.findMany({ where: { operatorId: id } });
+        for (const tower of towers) {
+          const row = await tx.telecomTower.update({
+            where: { id: tower.id },
+            data: { operatorId: toOperatorId, updatedById: actor.id, updatedBy: actor.email },
+          });
+          await this.audit(tower.id, 'UPDATE', presentTower(tower), presentTower(row), request, tx, 'tower');
+        }
+        return { moved: towers.length, from: presentOperator(from), to: presentOperator(to) };
+      },
+      { timeout: 30_000 },
+    );
     if (result.moved) void this.coverage.refresh().catch(() => undefined);
     return result;
   }
@@ -172,7 +259,8 @@ export class OperatorsService {
     const item = await this.prisma.$transaction(async (tx) => {
       const before = await tx.telecomOperator.findFirst({ where: { id, deletedAt: { not: null } } });
       if (!before) throw new NotFoundException('Deleted operator not found.');
-      if (await tx.telecomOperator.findFirst({ where: { code: { equals: before.code, mode: 'insensitive' }, deletedAt: null }, select: { id: true } })) throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
+      if (await tx.telecomOperator.findFirst({ where: { code: { equals: before.code, mode: 'insensitive' }, deletedAt: null }, select: { id: true } }))
+        throw new ConflictException({ message: 'Another operator has this code.', code: 'OPERATOR_CODE_TAKEN', field: 'code' });
       const row = await tx.telecomOperator.update({ where: { id }, data: { deletedAt: null, updatedById: actor.id, updatedBy: actor.email } });
       await this.audit(id, 'RESTORE', audited(before), audited(row), request, tx);
       return presentOperator(row);

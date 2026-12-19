@@ -4,7 +4,9 @@ import { utilityTypesOf, type Permission, type UtilityTypeKey } from './catalog.
 
 /** The signed-in person, loaded from the database on every request (permissions apply as soon as a role changes). */
 export type Actor = {
-  id: string; email: string; name: string;
+  id: string;
+  email: string;
+  name: string;
   roles: { id: string; key: string; nameAr: string; nameEn: string; landing: string }[];
   permissions: Permission[];
   /** Every neighbourhood, including records with no district (the user flag or areas.all). */
@@ -34,7 +36,8 @@ export const RequiresAny = (...permissions: Permission[]) => SetMetadata(ACCESS_
 export const CurrentActor = createParamDecorator((_data: unknown, context: ExecutionContext): Actor => context.switchToHttp().getRequest<AuthRequest>().user);
 
 export const can = (actor: Pick<Actor, 'permissions'> | null | undefined, permission: Permission) => Boolean(actor?.permissions.includes(permission));
-export const canAny = (actor: Pick<Actor, 'permissions'> | null | undefined, ...permissions: Permission[]) => permissions.some((permission) => can(actor, permission));
+export const canAny = (actor: Pick<Actor, 'permissions'> | null | undefined, ...permissions: Permission[]) =>
+  permissions.some((permission) => can(actor, permission));
 
 export function demand(actor: Actor, permission: Permission, message = 'Your role does not allow this action.') {
   if (!can(actor, permission)) throw new ForbiddenException({ message, code: 'FORBIDDEN', permission });
@@ -56,11 +59,13 @@ export const inScope = (actor: Actor, district: string | null | undefined) => {
 
 /** The utility types the actor may see: every type with utilities.all, otherwise those of their utility.* permissions. */
 export const utilityScope = (actor: Pick<Actor, 'permissions'>): UtilityTypeKey[] => utilityTypesOf(actor.permissions);
-export const canSeeUtility = (actor: Pick<Actor, 'permissions'>, type: string | null | undefined) => Boolean(type) && (utilityScope(actor) as string[]).includes(type!);
+export const canSeeUtility = (actor: Pick<Actor, 'permissions'>, type: string | null | undefined) =>
+  Boolean(type) && (utilityScope(actor) as string[]).includes(type!);
 
 /** 403 for a utility type outside the actor's networks (the type is named in the request, so nothing is hidden by refusing). */
 export function demandUtility(actor: Actor, type: string) {
-  if (!canSeeUtility(actor, type)) throw new ForbiddenException({ message: 'Your role does not cover this utility network.', code: 'UTILITY_FORBIDDEN', utilityType: type });
+  if (!canSeeUtility(actor, type))
+    throw new ForbiddenException({ message: 'Your role does not cover this utility network.', code: 'UTILITY_FORBIDDEN', utilityType: type });
 }
 
 /** The requested types limited to the actor's networks (all of them when none are requested). */
@@ -77,4 +82,10 @@ export const roleKeys = (actor: Actor | null | undefined) => (actor?.roles ?? []
 
 /** What the change log stores about who acted. */
 export type RequestActor = { actor?: string; actorId?: string; actorRole?: string; ipAddress?: string; userAgent?: string };
-export const requestActor = (actor: Actor, request: Request, ip: string): RequestActor => ({ actor: actor.email, actorId: actor.id, actorRole: roleKeys(actor), ipAddress: ip, userAgent: request.get('user-agent') });
+export const requestActor = (actor: Actor, request: Request, ip: string): RequestActor => ({
+  actor: actor.email,
+  actorId: actor.id,
+  actorRole: roleKeys(actor),
+  ipAddress: ip,
+  userAgent: request.get('user-agent'),
+});

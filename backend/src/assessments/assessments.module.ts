@@ -7,5 +7,9 @@ import { AssessmentPhotosService } from './assessment-photos.service.js';
 import { AssessmentsController } from './assessments.controller.js';
 import { AssessmentsService } from './assessments.service.js';
 
-@Module({ imports: [PrismaModule, AssetsModule, AiModule, EstimateModule], controllers: [AssessmentsController], providers: [AssessmentsService, AssessmentPhotosService] })
+@Module({
+  imports: [PrismaModule, AssetsModule, AiModule, EstimateModule],
+  controllers: [AssessmentsController],
+  providers: [AssessmentsService, AssessmentPhotosService],
+})
 export class AssessmentsModule {}

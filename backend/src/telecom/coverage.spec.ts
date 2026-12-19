@@ -1,5 +1,28 @@
-import { DEFAULT_COVERAGE_SETTINGS, NO_SIGNAL, angleBetween, bestSectorGain, cost231Hata, levelOf, normaliseSettings, receivedSignal, sectorGain, umaPathLoss } from './coverage.math.js';
-import { aggregate, cellAt, centroidOf, countBuildings, countDrops, heightRaster, levelAt, makeGrid, propagate, buildingHeight, type TowerInput } from './coverage.engine.js';
+import {
+  DEFAULT_COVERAGE_SETTINGS,
+  NO_SIGNAL,
+  angleBetween,
+  bestSectorGain,
+  cost231Hata,
+  levelOf,
+  normaliseSettings,
+  receivedSignal,
+  sectorGain,
+  umaPathLoss,
+} from './coverage.math.js';
+import {
+  aggregate,
+  cellAt,
+  centroidOf,
+  countBuildings,
+  countDrops,
+  heightRaster,
+  levelAt,
+  makeGrid,
+  propagate,
+  buildingHeight,
+  type TowerInput,
+} from './coverage.engine.js';
 
 describe('coverage formulas', () => {
   it('COST-231 Hata matches the textbook value (1800 MHz, 30 m mast, 1.5 m phone, 1 km, Cm 0)', () => {
@@ -22,7 +45,16 @@ describe('coverage formulas', () => {
     expect(sectorGain(300, 120, 65, 25)).toBe(-25);
     expect(angleBetween(350, 10)).toBe(20);
     expect(bestSectorGain(200, [], 25)).toBe(0); // omnidirectional
-    expect(bestSectorGain(240, [{ azimuthDeg: 0, beamwidthDeg: 65 }, { azimuthDeg: 240, beamwidthDeg: 65 }], 25)).toBe(-0);
+    expect(
+      bestSectorGain(
+        240,
+        [
+          { azimuthDeg: 0, beamwidthDeg: 65 },
+          { azimuthDeg: 240, beamwidthDeg: 65 },
+        ],
+        25,
+      ),
+    ).toBe(-0);
   });
 
   it('levels follow the thresholds per technology (4G RSRP defaults −80 / −95 / −110)', () => {
@@ -61,18 +93,42 @@ describe('coverage grid', () => {
   const settings = { ...DEFAULT_COVERAGE_SETTINGS, gridSizeM: 20 };
   const grid = makeGrid(extent, 20);
   // Operators are ids (rows of telecom_operators); A and B are two of them, C a third one with no tower.
-  const A = 'op-a', B = 'op-b', C = 'op-c', OPERATORS = [A, B, C];
+  const A = 'op-a',
+    B = 'op-b',
+    C = 'op-c',
+    OPERATORS = [A, B, C];
   const tower = (id: string, operatorId: string, longitude: number, status = 'ACTIVE'): TowerInput => ({
-    id, name: id, operatorId, status, longitude, latitude: 36.195, district: null, groundElevationM: null, antennaHeightM: 30,
-    technologies: [{ technology: '4G', eirpDbm: 60, bandMhz: 1800 }], sectors: [],
+    id,
+    name: id,
+    operatorId,
+    status,
+    longitude,
+    latitude: 36.195,
+    district: null,
+    groundElevationM: null,
+    antennaHeightM: 30,
+    technologies: [{ technology: '4G', eirpDbm: 60, bandMhz: 1800 }],
+    sectors: [],
   });
-  const square = (lon: number, lat: number, half = 0.0002) => ({ type: 'Polygon', coordinates: [[[lon - half, lat - half], [lon + half, lat - half], [lon + half, lat + half], [lon - half, lat + half], [lon - half, lat - half]]] });
+  const square = (lon: number, lat: number, half = 0.0002) => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [lon - half, lat - half],
+        [lon + half, lat - half],
+        [lon + half, lat + half],
+        [lon - half, lat + half],
+        [lon - half, lat - half],
+      ],
+    ],
+  });
 
   it('signal falls with distance; a tall building between the tower and the cell costs the obstruction penalty', () => {
     const empty = heightRaster(grid, []);
     const t = tower('t', A, 37.152);
     const open = propagate(grid, empty, t, settings).get('4G')!;
-    const near = cellAt(grid, 37.153, 36.195), far = cellAt(grid, 37.158, 36.195);
+    const near = cellAt(grid, 37.153, 36.195),
+      far = cellAt(grid, 37.158, 36.195);
     expect(open[near]).toBeGreaterThan(open[far]);
     // A 60 m block at 37.155 stands between the tower and the far cell, not the near one.
     const blocked = propagate(grid, heightRaster(grid, [{ geometry: square(37.155, 36.195), height: 60 }]), t, settings).get('4G')!;
@@ -102,8 +158,19 @@ describe('coverage grid', () => {
     expect(levelAt(onlyB, settings, east, 'ALL', 'BEST', [B])).toBe(0);
 
     // Buildings: counts per level and the drops when m2 is switched off.
-    const centres = [[37.1585, 36.195], [37.1515, 36.195]] as const;
-    const buildings = { id: ['east', 'west'], index: new Map([['east', 0], ['west', 1]]), district: [null, null], cell: new Int32Array(centres.map(([lon, lat]) => cellAt(grid, lon, lat))) };
+    const centres = [
+      [37.1585, 36.195],
+      [37.1515, 36.195],
+    ] as const;
+    const buildings = {
+      id: ['east', 'west'],
+      index: new Map([
+        ['east', 0],
+        ['west', 1],
+      ]),
+      district: [null, null],
+      cell: new Int32Array(centres.map(([lon, lat]) => cellAt(grid, lon, lat))),
+    };
     const state = { rasters: all, settings, buildings, operators: OPERATORS };
     const counts = countBuildings(state, all, () => true);
     const total = (c: { excellent: number; good: number; weak: number; none: number }) => c.excellent + c.good + c.weak + c.none;
@@ -117,6 +184,7 @@ describe('coverage grid', () => {
 
   it('takes the centroid of the largest ring', () => {
     const [lon, lat] = centroidOf(square(37.155, 36.195))!;
-    expect(lon).toBeCloseTo(37.155, 9); expect(lat).toBeCloseTo(36.195, 9);
+    expect(lon).toBeCloseTo(37.155, 9);
+    expect(lat).toBeCloseTo(36.195, 9);
   });
 });

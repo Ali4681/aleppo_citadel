@@ -5,5 +5,10 @@ import { TelecomController } from './telecom.controller.js';
 import { TowersService } from './towers.service.js';
 import { OperatorsService } from './operators.service.js';
 
-@Module({ imports: [PrismaModule], controllers: [TelecomController], providers: [CoverageService, TowersService, OperatorsService], exports: [CoverageService, TowersService, OperatorsService] })
+@Module({
+  imports: [PrismaModule],
+  controllers: [TelecomController],
+  providers: [CoverageService, TowersService, OperatorsService],
+  exports: [CoverageService, TowersService, OperatorsService],
+})
 export class TelecomModule {}

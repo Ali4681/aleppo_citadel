@@ -1,6 +1,6 @@
 /**
- * The access catalog: every permission the API checks, grouped by area for the roles page, and the eleven system
- * roles (seven staff roles and four utility companies) with their default permissions. Guards check permission keys, never role keys. The catalog is written to the
+ * The access catalog: every permission the API checks, grouped by area for the roles page, and the twelve system
+ * roles (eight staff roles and four utility companies) with their default permissions. Guards check permission keys, never role keys. The catalog is written to the
  * permissions / roles / role_permissions tables by the RBAC migration and kept in sync at startup (AccessService):
  * new permissions are added, the system_admin role always holds every permission, and roles created in the console
  * are never touched.
@@ -27,13 +27,24 @@ export const PERMISSIONS = [
   { key: 'utility.telecom', area: 'utilities', en: 'Telecommunications network', ar: 'شبكة الاتصالات' },
   { key: 'towers.view', area: 'utilities', en: 'View telecom towers and coverage', ar: 'عرض أبراج الاتصالات والتغطية' },
   { key: 'towers.edit', area: 'utilities', en: 'Add, edit and move telecom towers', ar: 'إضافة أبراج الاتصالات وتعديلها ونقلها' },
-  { key: 'operators.manage', area: 'utilities', en: 'Manage telecom operators (names, colours, logos, status)', ar: 'إدارة مشغّلي الاتصالات (الأسماء والألوان والشعارات والحالة)' },
+  {
+    key: 'operators.manage',
+    area: 'utilities',
+    en: 'Manage telecom operators (names, colours, logos, status)',
+    ar: 'إدارة مشغّلي الاتصالات (الأسماء والألوان والشعارات والحالة)',
+  },
   // Field fields
   { key: 'costs.edit', area: 'fields', en: 'Edit repair cost fields', ar: 'تعديل حقول تكلفة الإصلاح' },
   { key: 'heritage.edit', area: 'fields', en: 'Edit heritage fields', ar: 'تعديل حقول التراث' },
   // Workflow
   { key: 'assessments.submit', area: 'workflow', en: 'Submit damage assessments', ar: 'تقديم كشوفات الأضرار' },
   { key: 'assessments.approve', area: 'workflow', en: 'Approve or reject assessments', ar: 'اعتماد الكشوفات أو رفضها' },
+  {
+    key: 'edits.submit',
+    area: 'workflow',
+    en: 'Propose edits to building and road data and shapes (reviewed before they apply)',
+    ar: 'اقتراح تعديلات على بيانات المباني والطرق وأشكالها (تُراجَع قبل تطبيقها)',
+  },
   // Reports
   { key: 'export', area: 'reports', en: 'Export data (CSV, GeoJSON)', ar: 'تصدير البيانات (CSV وGeoJSON)' },
   { key: 'export.costs', area: 'reports', en: 'Export cost reports', ar: 'تصدير تقارير التكاليف' },
@@ -53,7 +64,7 @@ export const PERMISSION_AREAS = ['overview', 'data', 'utilities', 'fields', 'wor
 export const SYSTEM_ADMIN = 'system_admin';
 
 /** Where a role lands after sign-in (a console section id). */
-export type Landing = 'dashboard' | 'buildings' | 'review' | 'costs' | 'heritage' | 'map';
+export type Landing = 'dashboard' | 'buildings' | 'review' | 'costs' | 'heritage' | 'map' | 'edits';
 
 const VIEW_ALL: Permission[] = ['dashboard.view', 'map.view', 'buildings.view', 'roads.view', 'networks.view', 'utilities.all', 'areas.all'];
 
@@ -81,71 +92,140 @@ export function utilityTypesOf(permissions: readonly string[]): UtilityTypeKey[]
 /** A utility company works on its own network only: no buildings register, damage, costs, heritage or accounts. */
 const COMPANY: Permission[] = ['dashboard.view', 'map.view', 'networks.view', 'networks.edit', 'audit.view_own'];
 
-export const SYSTEM_ROLES: { key: string; id?: string; nameAr: string; nameEn: string; descriptionEn: string; descriptionAr: string; landing: Landing; permissions: Permission[] }[] = [
+export const SYSTEM_ROLES: {
+  key: string;
+  id?: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  landing: Landing;
+  permissions: Permission[];
+}[] = [
   {
-    key: SYSTEM_ADMIN, nameAr: 'مدير النظام', nameEn: 'System administrator', landing: 'dashboard',
+    key: SYSTEM_ADMIN,
+    nameAr: 'مدير النظام',
+    nameEn: 'System administrator',
+    landing: 'dashboard',
     descriptionEn: 'Everything, including users, roles, neighbourhoods, the security log and settings.',
     descriptionAr: 'كل شيء، بما في ذلك المستخدمون والأدوار والأحياء وسجل الأمان والإعدادات.',
     permissions: PERMISSION_KEYS,
   },
   {
-    key: 'director', nameAr: 'مدير / صاحب قرار', nameEn: 'Director', landing: 'dashboard',
+    key: 'director',
+    nameAr: 'مدير / صاحب قرار',
+    nameEn: 'Director',
+    landing: 'dashboard',
     descriptionEn: 'Sees all data, telecom towers and coverage, approves or rejects assessments, exports reports and reads the change log.',
     descriptionAr: 'يطّلع على كل البيانات وأبراج الاتصالات والتغطية، ويعتمد الكشوفات أو يرفضها، ويصدّر التقارير ويقرأ سجل التغييرات.',
     permissions: [...VIEW_ALL, 'towers.view', 'notes.view', 'assessments.approve', 'export', 'export.costs', 'audit.view'],
   },
   {
-    key: 'field_engineer', nameAr: 'مهندس كشف ميداني', nameEn: 'Field engineer', landing: 'buildings',
+    key: 'field_engineer',
+    nameAr: 'مهندس كشف ميداني',
+    nameEn: 'Field engineer',
+    landing: 'buildings',
     descriptionEn: 'Submits damage assessments for records in their neighbourhoods; changes wait for review.',
     descriptionAr: 'يقدّم كشوفات الأضرار لسجلات أحيائه؛ وتنتظر التغييرات المراجعة.',
-    permissions: ['dashboard.view', 'map.view', 'buildings.view', 'roads.view', 'networks.view', 'utilities.all', 'notes.view', 'assessments.submit', 'audit.view_own'],
+    permissions: [
+      'dashboard.view',
+      'map.view',
+      'buildings.view',
+      'roads.view',
+      'networks.view',
+      'utilities.all',
+      'notes.view',
+      'assessments.submit',
+      'audit.view_own',
+    ],
   },
   {
-    key: 'reviewer', nameAr: 'مراجع / مدقق', nameEn: 'Reviewer', landing: 'review',
+    key: 'reviewer',
+    nameAr: 'مراجع / مدقق',
+    nameEn: 'Reviewer',
+    landing: 'review',
     descriptionEn: 'Reads all data and approves or rejects submitted assessments (a reason is required to reject).',
     descriptionAr: 'يقرأ كل البيانات ويعتمد الكشوفات المقدّمة أو يرفضها (مع سبب إلزامي للرفض).',
     permissions: [...VIEW_ALL, 'notes.view', 'assessments.approve', 'audit.view'],
   },
   {
-    key: 'cost_estimator', nameAr: 'مقدّر تكاليف', nameEn: 'Cost estimator', landing: 'costs',
+    key: 'cost_estimator',
+    nameAr: 'مقدّر تكاليف',
+    nameEn: 'Cost estimator',
+    landing: 'costs',
     descriptionEn: 'Reads all data and edits only the repair cost fields; exports cost reports.',
     descriptionAr: 'يقرأ كل البيانات ويعدّل حقول تكلفة الإصلاح فقط؛ ويصدّر تقارير التكاليف.',
     permissions: [...VIEW_ALL, 'notes.view', 'costs.edit', 'export.costs'],
   },
   {
-    key: 'heritage_specialist', nameAr: 'خبير آثار وتراث', nameEn: 'Heritage specialist', landing: 'heritage',
+    key: 'heritage_specialist',
+    nameAr: 'خبير آثار وتراث',
+    nameEn: 'Heritage specialist',
+    landing: 'heritage',
     descriptionEn: 'Reads all data and edits only the heritage fields.',
     descriptionAr: 'يقرأ كل البيانات ويعدّل حقول التراث فقط.',
     permissions: [...VIEW_ALL, 'notes.view', 'heritage.edit'],
   },
   {
-    key: 'read_only_official', nameAr: 'مسؤول للاطلاع', nameEn: 'Read-only official', landing: 'dashboard',
+    key: 'read_only_official',
+    nameAr: 'مسؤول للاطلاع',
+    nameEn: 'Read-only official',
+    landing: 'dashboard',
     descriptionEn: 'Views the dashboard, the map and the lists. Internal notes are hidden.',
     descriptionAr: 'يطّلع على لوحة المعلومات والخريطة والقوائم. الملاحظات الداخلية مخفية.',
     permissions: [...VIEW_ALL],
   },
+  {
+    // Fixed id, the same in every database (like the utility companies).
+    key: 'data_editor',
+    id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a005',
+    nameAr: 'محرّر بيانات',
+    nameEn: 'Data editor',
+    landing: 'edits',
+    descriptionEn:
+      'Proposes changes to the data and the shapes of buildings and roads; every change waits for a reviewer. No damage, costs, heritage, networks or accounts.',
+    descriptionAr: 'يقترح تعديلات على بيانات المباني والطرق وأشكالها؛ وينتظر كل تعديل المراجع. دون الأضرار والتكاليف والتراث والشبكات والحسابات.',
+    // No dashboard.view (the dashboard shows damage and cost figures) and no areas.all (the account's own area flag decides).
+    permissions: ['map.view', 'buildings.view', 'roads.view', 'notes.view', 'edits.submit'],
+  },
   // Utility companies (fixed ids, the same in every database). Each sees and edits its own network only, and sees
   // buildings only as served by it (name, location, use, service status).
   {
-    key: 'water_company', id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a001', nameAr: 'شركة المياه', nameEn: 'Water company', landing: 'dashboard',
+    key: 'water_company',
+    id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a001',
+    nameAr: 'شركة المياه',
+    nameEn: 'Water company',
+    landing: 'dashboard',
     descriptionEn: 'Works on the water network only: its state, what-if breaks, critical pipes and the buildings it serves.',
     descriptionAr: 'تعمل على شبكة المياه فقط: حالتها، ومحاكاة الأعطال، والأنابيب الحرجة، والمباني التي تخدمها.',
     permissions: [...COMPANY, 'utility.water'],
   },
   {
-    key: 'electricity_company', id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a002', nameAr: 'شركة الكهرباء', nameEn: 'Electricity company', landing: 'dashboard',
+    key: 'electricity_company',
+    id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a002',
+    nameAr: 'شركة الكهرباء',
+    nameEn: 'Electricity company',
+    landing: 'dashboard',
     descriptionEn: 'Works on the electricity network only: its state, what-if breaks, critical lines and the buildings it serves.',
     descriptionAr: 'تعمل على شبكة الكهرباء فقط: حالتها، ومحاكاة الأعطال، والخطوط الحرجة، والمباني التي تخدمها.',
     permissions: [...COMPANY, 'utility.electricity'],
   },
   {
-    key: 'wastewater_company', id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a003', nameAr: 'شركة الصرف الصحي', nameEn: 'Wastewater company', landing: 'dashboard',
+    key: 'wastewater_company',
+    id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a003',
+    nameAr: 'شركة الصرف الصحي',
+    nameEn: 'Wastewater company',
+    landing: 'dashboard',
     descriptionEn: 'Works on the wastewater and stormwater networks only: their state, what-if breaks, critical sewers and the buildings they serve.',
     descriptionAr: 'تعمل على شبكتي الصرف الصحي ومياه الأمطار فقط: حالتهما، ومحاكاة الأعطال، والمجاري الحرجة، والمباني التي تخدمانها.',
     permissions: [...COMPANY, 'utility.wastewater'],
   },
   {
-    key: 'telecom_company', id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a004', nameAr: 'شركة الاتصالات', nameEn: 'Telecom company', landing: 'dashboard',
+    key: 'telecom_company',
+    id: 'a8d6c3e2-1f47-4b0a-9c51-7e2d40f1a004',
+    nameAr: 'شركة الاتصالات',
+    nameEn: 'Telecom company',
+    landing: 'dashboard',
     descriptionEn: 'Works on the telecommunications network, the operators and their towers only: coverage per technology, what-if, critical cables.',
     descriptionAr: 'تعمل على شبكة الاتصالات والمشغّلين وأبراجهم فقط: التغطية لكل تقنية، ومحاكاة الأعطال، والكابلات الحرجة.',
     permissions: [...COMPANY, 'utility.telecom', 'towers.view', 'towers.edit', 'operators.manage'],
@@ -158,7 +238,12 @@ export const SYSTEM_ROLES: { key: string; id?: string; nameAr: string; nameEn: s
  */
 export const ACCESS_GRANTS: { id: string; permission: Permission; roleKeys?: string[]; rolesWith?: Permission; unlessAny?: Permission[] }[] = [
   // Before utility scoping, every role with networks.view saw every network: the existing roles keep that.
-  { id: '2026-12-18:utilities.all', permission: 'utilities.all', rolesWith: 'networks.view', unlessAny: ['utility.water', 'utility.electricity', 'utility.wastewater', 'utility.telecom'] },
+  {
+    id: '2026-12-18:utilities.all',
+    permission: 'utilities.all',
+    rolesWith: 'networks.view',
+    unlessAny: ['utility.water', 'utility.electricity', 'utility.wastewater', 'utility.telecom'],
+  },
   { id: '2026-12-18:towers.view:director', permission: 'towers.view', roleKeys: ['director'] },
   { id: '2026-12-19:operators.manage:telecom_company', permission: 'operators.manage', roleKeys: ['telecom_company'] },
 ];
@@ -179,3 +264,16 @@ export const ASSESSMENT_FIELDS: Record<'building' | 'road' | 'networkNode' | 'ne
 };
 export type AssessableType = keyof typeof ASSESSMENT_FIELDS;
 export const ASSESSABLE_TYPES = Object.keys(ASSESSMENT_FIELDS) as AssessableType[];
+
+/**
+ * Fields a data editor (edits.submit) may propose in a data edit, per record type: descriptive data and the shape.
+ * Never damage, condition, status, costs, heritage protection or inspection fields; anything else is refused with 403.
+ * "material" is also a heritage field (HERITAGE_FIELDS), but it is building data the editor maintains.
+ */
+export const DATA_EDIT_FIELDS: Partial<Record<AssessableType, readonly string[]>> = {
+  building: ['name', 'nameAr', 'use', 'material', 'levels', 'heightMeters', 'address', 'district', 'displayColor', 'editorNote', 'geometry'],
+  road: ['name', 'nameAr', 'roadClass', 'surface', 'widthMeters', 'lanes', 'oneWay', 'editorNote', 'geometry'],
+};
+/** DAMAGE: a damage assessment (assessments.submit). DATA_EDIT: a data and shape edit (edits.submit). */
+export const ASSESSMENT_KINDS = ['DAMAGE', 'DATA_EDIT'] as const;
+export type AssessmentKindKey = (typeof ASSESSMENT_KINDS)[number];

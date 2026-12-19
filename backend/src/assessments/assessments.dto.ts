@@ -1,10 +1,36 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import { AssetCondition, AssetStatus } from '../generated/prisma/enums.js';
-import { ASSESSABLE_TYPES, type AssessableType } from '../access/catalog.js';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsLatitude,
+  IsLongitude,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { AssetCondition, AssetStatus, BuildingMaterial, BuildingUse, RoadClass, RoadSurface } from '../generated/prisma/enums.js';
+import { ASSESSABLE_TYPES, ASSESSMENT_KINDS, type AssessableType, type AssessmentKindKey } from '../access/catalog.js';
 import { GeometryDto, PhotoDto } from '../assets/assets.dto.js';
 
-/** The values an assessment may propose. Which of them apply depends on the record type (ASSESSMENT_FIELDS). */
+/**
+ * The values an assessment may propose. Which of them apply depends on the kind and the record type: ASSESSMENT_FIELDS
+ * for damage assessments, DATA_EDIT_FIELDS for data edits. Every other field is refused with 403 FIELD_FORBIDDEN.
+ * The fields neither list allows (costs, heritage) are still declared here, so a request naming them reaches that
+ * check and is refused with 403 instead of the validation pipe's 400.
+ */
 export class AssessmentChangesDto {
   @IsOptional() @IsInt() @Min(0) @Max(100) damagePercent?: number;
   @IsOptional() @IsEnum(AssetCondition) condition?: AssetCondition;
@@ -15,8 +41,29 @@ export class AssessmentChangesDto {
   /** Floors above ground, when the building has none recorded (used by the cost estimate; applied on approval). */
   @IsOptional() @IsInt() @Min(1) @Max(200) levels?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => PhotoDto) photos?: PhotoDto[];
-  /** The location: a corrected footprint (buildings). */
+  /** The location: a corrected footprint (buildings) or line (roads). */
   @IsOptional() @IsObject() @ValidateNested() @Type(() => GeometryDto) geometry?: GeometryDto;
+  // Descriptive data (data edits)
+  @IsOptional() @IsString() @MaxLength(240) name?: string;
+  @IsOptional() @IsString() @MaxLength(240) nameAr?: string;
+  @IsOptional() @IsEnum(BuildingUse) use?: BuildingUse;
+  @IsOptional() @IsEnum(BuildingMaterial) material?: BuildingMaterial;
+  @IsOptional() @IsNumber() @Min(0) @Max(1000) heightMeters?: number;
+  @IsOptional() @IsString() @MaxLength(120) address?: string;
+  @IsOptional() @IsString() @MaxLength(120) district?: string;
+  @IsOptional() @IsString() @Matches(/^#[0-9A-Fa-f]{6}$/) displayColor?: string;
+  @IsOptional() @IsString() @MaxLength(4000) editorNote?: string;
+  @IsOptional() @IsEnum(RoadClass) roadClass?: RoadClass;
+  @IsOptional() @IsEnum(RoadSurface) surface?: RoadSurface;
+  @IsOptional() @IsNumber() @Min(0) @Max(200) widthMeters?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(32) lanes?: number;
+  @IsOptional() @IsBoolean() oneWay?: boolean;
+  // Never proposable (declared only so they are refused with 403, see above)
+  @IsOptional() @IsNumber() repairCost?: number;
+  @IsOptional() @IsString() costCurrency?: string;
+  @IsOptional() @IsBoolean() heritageProtected?: boolean;
+  @IsOptional() @IsString() heritageNotes?: string;
+  @IsOptional() @IsInt() constructionYear?: number;
 }
 
 /** Where and when the engineer recorded the assessment (the device's GPS fix). Stored with it, never applied to the record. */
@@ -28,6 +75,8 @@ export class CapturedLocationDto {
 }
 
 export class CreateAssessmentDto {
+  /** DAMAGE (default) needs assessments.submit; DATA_EDIT needs edits.submit and applies to buildings and roads. */
+  @IsOptional() @IsIn(ASSESSMENT_KINDS) kind?: AssessmentKindKey;
   @IsIn(ASSESSABLE_TYPES) entityType!: AssessableType;
   @IsUUID() entityId!: string;
   @IsObject() @ValidateNested() @Type(() => AssessmentChangesDto) changes!: AssessmentChangesDto;
@@ -50,9 +99,17 @@ export class UploadPhotoDto {
   @IsOptional() @IsUUID() clientId?: string;
 }
 
+export class ApproveAssessmentDto {
+  /** Approve a data edit although the record changed after it was submitted (the reviewer saw the warning). */
+  @IsOptional() @IsBoolean() force?: boolean;
+}
+
 export class RejectAssessmentDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString() @MinLength(3, { message: 'Give a reason for the rejection (at least 3 characters).' }) @MaxLength(2000) reason!: string;
+  @IsString()
+  @MinLength(3, { message: 'Give a reason for the rejection (at least 3 characters).' })
+  @MaxLength(2000)
+  reason!: string;
 }
 
 export const ASSESSMENT_STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'] as const;
@@ -64,4 +121,9 @@ export class AssessmentQueryDto {
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() mine = false;
   @IsOptional() @IsIn(ASSESSABLE_TYPES) entityType?: AssessableType;
   @IsOptional() @IsUUID() entityId?: string;
+  @IsOptional() @IsIn(ASSESSMENT_KINDS) kind?: AssessmentKindKey;
+}
+
+export class AssessmentCountsQueryDto {
+  @IsOptional() @IsIn(ASSESSMENT_KINDS) kind?: AssessmentKindKey;
 }

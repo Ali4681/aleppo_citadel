@@ -2,25 +2,93 @@ import { OutageService } from './outage.service.js';
 import type { Actor } from '../../access/access.js';
 
 const point = (x: number) => ({ type: 'Point', coordinates: [x, 0] });
-const line = (a: number, b: number) => ({ type: 'LineString', coordinates: [[a, 0], [b, 0]] });
+const line = (a: number, b: number) => ({
+  type: 'LineString',
+  coordinates: [
+    [a, 0],
+    [b, 0],
+  ],
+});
 const network = { utilityType: 'WATER', source: 'simulated' };
-const node = (id: string, x: number, extra: Record<string, unknown> = {}) => ({ id, externalId: id, nodeKind: 'JUNCTION', status: 'ACTIVE', condition: 'UNKNOWN', district: null, geometry: point(x), source: 'simulated', network, ...extra });
-const segment = (id: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({ id, externalId: id, fromNodeId: from, toNodeId: to, status: 'ACTIVE', condition: 'UNKNOWN', district: null, lengthMeters: 100, geometry: line(0, 1), source: 'simulated', network, ...extra });
-const actor = { id: 'a', email: 'a@x', name: 'a', roles: [], permissions: ['networks.view', 'utilities.all'], allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard' } as unknown as Actor;
+const node = (id: string, x: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  externalId: id,
+  nodeKind: 'JUNCTION',
+  status: 'ACTIVE',
+  condition: 'UNKNOWN',
+  district: null,
+  geometry: point(x),
+  source: 'simulated',
+  network,
+  ...extra,
+});
+const segment = (id: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  externalId: id,
+  fromNodeId: from,
+  toNodeId: to,
+  status: 'ACTIVE',
+  condition: 'UNKNOWN',
+  district: null,
+  lengthMeters: 100,
+  geometry: line(0, 1),
+  source: 'simulated',
+  network,
+  ...extra,
+});
+const actor = {
+  id: 'a',
+  email: 'a@x',
+  name: 'a',
+  roles: [],
+  permissions: ['networks.view', 'utilities.all'],
+  allAreas: true,
+  districts: [],
+  mustChangePassword: false,
+  landing: 'dashboard',
+} as unknown as Actor;
 
 describe('OutageService', () => {
   // tank — a — b ×(maintenance) c — d   and   a — p (PLANNED) — e,  island x — y without a source.
   const nodes = [
-    node('tank', 0, { nodeKind: 'TANK' }), node('a', 1), node('b', 2), node('c', 3), node('d', 4),
-    node('p', 5, { status: 'PLANNED' }), node('e', 6), node('x', 7), node('y', 8),
+    node('tank', 0, { nodeKind: 'TANK' }),
+    node('a', 1),
+    node('b', 2),
+    node('c', 3),
+    node('d', 4),
+    node('p', 5, { status: 'PLANNED' }),
+    node('e', 6),
+    node('x', 7),
+    node('y', 8),
   ];
   const segments = [
-    segment('s1', 'tank', 'a'), segment('s2', 'a', 'b'), segment('s3', 'b', 'c', { status: 'UNDER_MAINTENANCE' }), segment('s4', 'c', 'd'),
-    segment('s5', 'a', 'p'), segment('s6', 'p', 'e'), segment('s7', 'a', 'e', { status: 'PLANNED' }), segment('s8', 'x', 'y'),
+    segment('s1', 'tank', 'a'),
+    segment('s2', 'a', 'b'),
+    segment('s3', 'b', 'c', { status: 'UNDER_MAINTENANCE' }),
+    segment('s4', 'c', 'd'),
+    segment('s5', 'a', 'p'),
+    segment('s6', 'p', 'e'),
+    segment('s7', 'a', 'e', { status: 'PLANNED' }),
+    segment('s8', 'x', 'y'),
   ];
   // Each building is a small square beside one node (a, d, y), so the service links it to that node.
-  const square = (x: number) => ({ type: 'Polygon', coordinates: [[[x + 0.0001, -0.0001], [x + 0.0003, -0.0001], [x + 0.0003, 0.0001], [x + 0.0001, 0.0001], [x + 0.0001, -0.0001]]] });
-  const buildings = [{ id: 'B-a', x: 1 }, { id: 'B-d', x: 4 }, { id: 'B-y', x: 8 }];
+  const square = (x: number) => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x + 0.0001, -0.0001],
+        [x + 0.0003, -0.0001],
+        [x + 0.0003, 0.0001],
+        [x + 0.0001, 0.0001],
+        [x + 0.0001, -0.0001],
+      ],
+    ],
+  });
+  const buildings = [
+    { id: 'B-a', x: 1 },
+    { id: 'B-d', x: 4 },
+    { id: 'B-y', x: 8 },
+  ];
   let version = 'v1';
   const prisma = {
     $queryRawUnsafe: async () => [{ network: 'v1', buildings: version }],
@@ -59,11 +127,15 @@ describe('OutageService', () => {
   });
 
   it('links a building added while the server runs, with no restart or link rebuild', async () => {
-    buildings.push({ id: 'B-c', x: 3 }); version = 'v2';
+    buildings.push({ id: 'B-c', x: 3 });
+    version = 'v2';
     try {
       const result = await service['compute']('WATER', actor, null);
       expect(result.affectedBuildings.map((building) => building.id).sort()).toEqual(['B-c', 'B-d']);
-    } finally { buildings.pop(); version = 'v3'; }
+    } finally {
+      buildings.pop();
+      version = 'v3';
+    }
   });
 
   it("gives each building's status: available, cut off with the cause, or not covered", async () => {

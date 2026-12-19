@@ -34,9 +34,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const language = await requestLanguage();
   return (
     <html lang={language} dir={directionOf(language)} className={`${plexArabic.variable} ${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       {/* Browser extensions can inject body attributes before hydration. */}
-      <body suppressHydrationWarning><I18nProvider language={language}>{children}</I18nProvider></body>
+      <body suppressHydrationWarning>
+        <I18nProvider language={language}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

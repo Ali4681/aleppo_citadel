@@ -16,7 +16,14 @@ import { useI18n } from '@/i18n/react';
 import type { MessageKey } from '@/i18n/translate';
 import { formatDate, formatDateTime } from '@/i18n/format';
 
-type Profile = ConsoleUser & { neighborhoods?: { id: string; name: string; nameEn: string | null }[]; isActive: boolean; lastLoginAt: string | null; passwordChangedAt: string | null; createdAt: string; updatedAt: string };
+type Profile = ConsoleUser & {
+  neighborhoods?: { id: string; name: string; nameEn: string | null }[];
+  isActive: boolean;
+  lastLoginAt: string | null;
+  passwordChangedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 type AccountForm = { name: string; email: string; currentPassword: string };
 type PasswordForm = { currentPassword: string; newPassword: string; confirmPassword: string };
 type Errors<T> = Partial<Record<keyof T, string>>;
@@ -35,11 +42,15 @@ const FIELD_ERRORS: Record<string, { field: string; key: MessageKey }> = {
 };
 
 function Field({ id, label, help, error, children }: { id: string; label: string; help?: string; error?: string; children: ReactNode }) {
-  return <div className={ui.field}>
-    <label htmlFor={id}>{label}</label>
-    {children}
-    <small id={`${id}-help`} data-error={error ? '' : undefined}>{error || help || ''}</small>
-  </div>;
+  return (
+    <div className={ui.field}>
+      <label htmlFor={id}>{label}</label>
+      {children}
+      <small id={`${id}-help`} data-error={error ? '' : undefined}>
+        {error || help || ''}
+      </small>
+    </div>
+  );
 }
 
 export default function ProfilePage({ request, user, notify, updateSession }: PageProps) {
@@ -58,10 +69,16 @@ export default function ProfilePage({ request, user, notify, updateSession }: Pa
 
   const load = useCallback(() => {
     setLoadError('');
-    request<Profile>('/me').then((me) => { setProfile(me); setAccount({ name: me.name, email: me.email, currentPassword: '' }); })
+    request<Profile>('/me')
+      .then((me) => {
+        setProfile(me);
+        setAccount({ name: me.name, email: me.email, currentPassword: '' });
+      })
       .catch((reason) => setLoadError(reason instanceof Error ? reason.message : t('admin.error.server')));
   }, [request, t]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   // "Change password" in the account menu lands here with ?part=security: show that section and put the cursor in it.
   useEffect(() => {
@@ -93,126 +110,328 @@ export default function ProfilePage({ request, user, notify, updateSession }: Pa
     return true;
   };
   const ACCOUNT_IDS = { name: 'profile-name', email: 'profile-email', currentPassword: 'profile-account-password' } as const;
-  const PASSWORD_IDS = { currentPassword: 'profile-current-password', newPassword: 'profile-new-password', confirmPassword: 'profile-confirm-password' } as const;
+  const PASSWORD_IDS = {
+    currentPassword: 'profile-current-password',
+    newPassword: 'profile-new-password',
+    confirmPassword: 'profile-confirm-password',
+  } as const;
 
   const saveAccount = async (event: FormEvent) => {
     event.preventDefault();
-    const found: Errors<AccountForm> = { name: checkAccount('name', account), email: checkAccount('email', account), currentPassword: checkAccount('currentPassword', account) };
+    const found: Errors<AccountForm> = {
+      name: checkAccount('name', account),
+      email: checkAccount('email', account),
+      currentPassword: checkAccount('currentPassword', account),
+    };
     setAccountErrors(found);
     const first = (['name', 'email', 'currentPassword'] as const).find((key) => found[key]);
-    if (first) { document.getElementById(ACCOUNT_IDS[first])?.focus(); return; }
-    setAccountBusy(true); setAccountError('');
+    if (first) {
+      document.getElementById(ACCOUNT_IDS[first])?.focus();
+      return;
+    }
+    setAccountBusy(true);
+    setAccountError('');
     try {
       const body: Record<string, string> = {};
       if (account.name.trim() !== profile!.name) body.name = account.name.trim();
-      if (emailChanged) { body.email = account.email.trim(); body.currentPassword = account.currentPassword; }
+      if (emailChanged) {
+        body.email = account.email.trim();
+        body.currentPassword = account.currentPassword;
+      }
       const saved = await request<Profile>('/me', { method: 'PATCH', body: JSON.stringify(body) });
-      setProfile(saved); setAccount({ name: saved.name, email: saved.email, currentPassword: '' });
+      setProfile(saved);
+      setAccount({ name: saved.name, email: saved.email, currentPassword: '' });
       if (user) updateSession({ ...user, name: saved.name, email: saved.email });
       notify(t('console.profile.saved'));
     } catch (reason) {
       if (!placeApiError<AccountForm>(reason, setAccountErrors, ACCOUNT_IDS)) setAccountError(reason instanceof Error ? reason.message : t('admin.error.save'));
-    } finally { setAccountBusy(false); }
+    } finally {
+      setAccountBusy(false);
+    }
   };
 
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
-    const found: Errors<PasswordForm> = { currentPassword: checkPassword('currentPassword', password), newPassword: checkPassword('newPassword', password), confirmPassword: checkPassword('confirmPassword', password) };
+    const found: Errors<PasswordForm> = {
+      currentPassword: checkPassword('currentPassword', password),
+      newPassword: checkPassword('newPassword', password),
+      confirmPassword: checkPassword('confirmPassword', password),
+    };
     setPasswordErrors(found);
     const first = (Object.keys(PASSWORD_IDS) as (keyof PasswordForm)[]).find((key) => found[key]);
-    if (first) { document.getElementById(PASSWORD_IDS[first])?.focus(); return; }
-    setPasswordBusy(true); setPasswordError('');
+    if (first) {
+      document.getElementById(PASSWORD_IDS[first])?.focus();
+      return;
+    }
+    setPasswordBusy(true);
+    setPasswordError('');
     try {
-      const result = await request<{ accessToken: string; user: ConsoleUser; profile: Profile }>('/me/change-password', { method: 'POST', body: JSON.stringify(password) });
+      const result = await request<{ accessToken: string; user: ConsoleUser; profile: Profile }>('/me/change-password', {
+        method: 'POST',
+        body: JSON.stringify(password),
+      });
       updateSession(result.user, result.accessToken);
       setProfile(result.profile);
       setPassword({ currentPassword: '', newPassword: '', confirmPassword: '' });
       notify(t('console.profile.passwordChanged'));
     } catch (reason) {
-      if (!placeApiError<PasswordForm>(reason, setPasswordErrors, PASSWORD_IDS)) setPasswordError(reason instanceof Error ? reason.message : t('admin.error.changePassword'));
-    } finally { setPasswordBusy(false); }
+      if (!placeApiError<PasswordForm>(reason, setPasswordErrors, PASSWORD_IDS))
+        setPasswordError(reason instanceof Error ? reason.message : t('admin.error.changePassword'));
+    } finally {
+      setPasswordBusy(false);
+    }
   };
 
-  const input = <T,>(form: T, setForm: (update: (old: T) => T) => void, errors: Errors<T>, setErrors: (update: (old: Errors<T>) => Errors<T>) => void, key: keyof T & string, check: (key: keyof T, form: T) => string) => ({
+  const input = <T,>(
+    form: T,
+    setForm: (update: (old: T) => T) => void,
+    errors: Errors<T>,
+    setErrors: (update: (old: Errors<T>) => Errors<T>) => void,
+    key: keyof T & string,
+    check: (key: keyof T, form: T) => string,
+  ) => ({
     value: String(form[key] ?? ''),
     'aria-invalid': errors[key] ? true : undefined,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => { const value = event.target.value; setForm((old) => ({ ...old, [key]: value })); if (errors[key]) setErrors((old) => ({ ...old, [key]: '' })); },
-    onBlur: () => { if (String(form[key] ?? '')) setErrors((old) => ({ ...old, [key]: check(key, form) })); },
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
+      setForm((old) => ({ ...old, [key]: value }));
+      if (errors[key]) setErrors((old) => ({ ...old, [key]: '' }));
+    },
+    onBlur: () => {
+      if (String(form[key] ?? '')) setErrors((old) => ({ ...old, [key]: check(key, form) }));
+    },
   });
 
-  if (loadError) return <div className={styles.page}>
-    <header className={styles.header}><h1>{t('console.profile.title')}</h1><p>{t('console.profile.description')}</p></header>
-    <Banner tone="danger" action={<button type="button" className={button('secondary', 'sm')} onClick={load}>{t('admin.retry')}</button>}>{loadError}</Banner>
-  </div>;
-
-  return <div className={styles.page}>
-    <header className={styles.header}><h1>{t('console.profile.title')}</h1><p>{t('console.profile.description')}</p></header>
-
-    <section className={styles.identity} aria-label={t('console.profile.summary')} aria-busy={!profile}>
-      <span className={styles.avatar} aria-hidden="true">{profile ? initials(profile) : ''}</span>
-      <div className={styles.identityText}>
-        {profile ? <>
-          <strong>{displayName(profile)}</strong>
-          <bdi dir="ltr" className={styles.email}>{profile.email}</bdi>
-        </> : <><Skeleton width={160} height={20} /><Skeleton width={200} /></>}
+  if (loadError)
+    return (
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <h1>{t('console.profile.title')}</h1>
+          <p>{t('console.profile.description')}</p>
+        </header>
+        <Banner
+          tone="danger"
+          action={
+            <button type="button" className={button('secondary', 'sm')} onClick={load}>
+              {t('admin.retry')}
+            </button>
+          }
+        >
+          {loadError}
+        </Banner>
       </div>
-      {profile && <dl className={styles.facts}>
-        <div><dt>{t('admin.users.role')}</dt><dd>{(profile.roles ?? []).map((role) => <Badge key={role.key} tone={role.key === 'system_admin' ? 'accent' : 'neutral'}>{language === 'en' ? role.nameEn : role.nameAr}</Badge>)}</dd></div>
-        <div><dt>{t('access.users.neighborhoods')}</dt><dd>{profile.allAreas ? t('access.users.allAreas') : profile.neighborhoods?.length ? profile.neighborhoods.map((area) => (language === 'en' && area.nameEn) || area.name).join(language === 'en' ? ', ' : '، ') : t('access.users.noAreas')}</dd></div>
-        <div><dt>{t('admin.users.lastLogin')}</dt><dd>{profile.lastLoginAt ? <time dateTime={profile.lastLoginAt}>{formatDateTime(profile.lastLoginAt)}</time> : t('admin.users.neverSignedIn')}</dd></div>
-        <div><dt>{t('console.users.created')}</dt><dd><time dateTime={profile.createdAt}>{formatDate(profile.createdAt)}</time></dd></div>
-      </dl>}
-    </section>
+    );
 
-    <section className={styles.section} aria-labelledby="profile-account-title">
-      <div className={styles.sectionIntro}>
-        <h2 id="profile-account-title">{t('console.profile.account')}</h2>
-        <p>{t('console.profile.accountNote')}</p>
-      </div>
-      <form className={styles.card} onSubmit={saveAccount} noValidate aria-busy={accountBusy}>
-        <Field id="profile-name" label={t('admin.users.name')} error={accountErrors.name}>
-          <input id="profile-name" className={ui.input} autoComplete="name" disabled={!profile} aria-describedby="profile-name-help" {...input(account, setAccount, accountErrors, setAccountErrors, 'name', checkAccount)} />
-        </Field>
-        <Field id="profile-email" label={t('admin.login.email')} error={accountErrors.email}>
-          <input id="profile-email" className={ui.input} type="email" dir="ltr" autoComplete="email" spellCheck={false} disabled={!profile} aria-describedby="profile-email-help" {...input(account, setAccount, accountErrors, setAccountErrors, 'email', checkAccount)} />
-        </Field>
-        {emailChanged && <Field id="profile-account-password" label={t('admin.password.current')} help={t('console.profile.emailPasswordHelp')} error={accountErrors.currentPassword}>
-          <input id="profile-account-password" className={ui.input} type="password" dir="ltr" autoComplete="current-password" aria-describedby="profile-account-password-help" {...input(account, setAccount, accountErrors, setAccountErrors, 'currentPassword', checkAccount)} />
-        </Field>}
-        <div className={ui.field}>
-          <span className={ui.fieldLabel}>{t('admin.users.role')}</span>
-          <p className={styles.readOnly}>{profile ? roleNames(profile.roles, language) || t('access.role.none') : <Skeleton width={120} />}<small>{t('console.profile.roleNote')}</small></p>
-        </div>
-        {accountError && <Banner tone="danger" onDismiss={() => setAccountError('')}>{accountError}</Banner>}
-        <div className={styles.actions}>
-          {accountDirty && <button type="button" className={button('ghost')} disabled={accountBusy} onClick={() => { if (profile) setAccount({ name: profile.name, email: profile.email, currentPassword: '' }); setAccountErrors({}); setAccountError(''); }}>{t('console.profile.discard')}</button>}
-          <button type="submit" className={button('primary')} disabled={!accountDirty || accountBusy}>{accountBusy ? t('common.saving') : t('admin.form.saveChanges')}</button>
-        </div>
-      </form>
-    </section>
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1>{t('console.profile.title')}</h1>
+        <p>{t('console.profile.description')}</p>
+      </header>
 
-    <section ref={securityRef} className={styles.section} aria-labelledby="profile-security-title">
-      <div className={styles.sectionIntro}>
-        <h2 id="profile-security-title">{t('console.profile.security')}</h2>
-        <p>{profile?.passwordChangedAt ? t('console.profile.passwordChangedAt', { date: formatDate(profile.passwordChangedAt) }) : t('console.profile.passwordNeverChanged')}</p>
-      </div>
-      <form className={styles.card} onSubmit={changePassword} noValidate aria-busy={passwordBusy}>
-        <input type="text" name="username" autoComplete="username" value={profile?.email ?? ''} readOnly hidden />
-        <Field id="profile-current-password" label={t('admin.password.current')} error={passwordErrors.currentPassword}>
-          <input id="profile-current-password" className={ui.input} type="password" dir="ltr" autoComplete="current-password" aria-describedby="profile-current-password-help" {...input(password, setPassword, passwordErrors, setPasswordErrors, 'currentPassword', checkPassword)} />
-        </Field>
-        <Field id="profile-new-password" label={t('admin.password.new')} help={t('access.password.hint', { min: PASSWORD_MIN })} error={passwordErrors.newPassword}>
-          <input id="profile-new-password" className={ui.input} type="password" dir="ltr" autoComplete="new-password" aria-describedby="profile-new-password-help" {...input(password, setPassword, passwordErrors, setPasswordErrors, 'newPassword', checkPassword)} />
-        </Field>
-        <Field id="profile-confirm-password" label={t('console.profile.confirmPassword')} error={passwordErrors.confirmPassword}>
-          <input id="profile-confirm-password" className={ui.input} type="password" dir="ltr" autoComplete="new-password" aria-describedby="profile-confirm-password-help" {...input(password, setPassword, passwordErrors, setPasswordErrors, 'confirmPassword', checkPassword)} />
-        </Field>
-        <p className={cx(ui.muted, styles.note)}><Icon name="info" />{t('console.profile.sessionsNote')}</p>
-        {passwordError && <Banner tone="danger" onDismiss={() => setPasswordError('')}>{passwordError}</Banner>}
-        <div className={styles.actions}>
-          <button type="submit" className={button('primary')} disabled={passwordBusy || !profile}>{passwordBusy ? t('common.saving') : t('admin.password.change')}</button>
+      <section className={styles.identity} aria-label={t('console.profile.summary')} aria-busy={!profile}>
+        <span className={styles.avatar} aria-hidden="true">
+          {profile ? initials(profile) : ''}
+        </span>
+        <div className={styles.identityText}>
+          {profile ? (
+            <>
+              <strong>{displayName(profile)}</strong>
+              <bdi dir="ltr" className={styles.email}>
+                {profile.email}
+              </bdi>
+            </>
+          ) : (
+            <>
+              <Skeleton width={160} height={20} />
+              <Skeleton width={200} />
+            </>
+          )}
         </div>
-      </form>
-    </section>
-  </div>;
+        {profile && (
+          <dl className={styles.facts}>
+            <div>
+              <dt>{t('admin.users.role')}</dt>
+              <dd>
+                {(profile.roles ?? []).map((role) => (
+                  <Badge key={role.key} tone={role.key === 'system_admin' ? 'accent' : 'neutral'}>
+                    {language === 'en' ? role.nameEn : role.nameAr}
+                  </Badge>
+                ))}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('access.users.neighborhoods')}</dt>
+              <dd>
+                {profile.allAreas
+                  ? t('access.users.allAreas')
+                  : profile.neighborhoods?.length
+                    ? profile.neighborhoods.map((area) => (language === 'en' && area.nameEn) || area.name).join(language === 'en' ? ', ' : '، ')
+                    : t('access.users.noAreas')}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('admin.users.lastLogin')}</dt>
+              <dd>
+                {profile.lastLoginAt ? <time dateTime={profile.lastLoginAt}>{formatDateTime(profile.lastLoginAt)}</time> : t('admin.users.neverSignedIn')}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('console.users.created')}</dt>
+              <dd>
+                <time dateTime={profile.createdAt}>{formatDate(profile.createdAt)}</time>
+              </dd>
+            </div>
+          </dl>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="profile-account-title">
+        <div className={styles.sectionIntro}>
+          <h2 id="profile-account-title">{t('console.profile.account')}</h2>
+          <p>{t('console.profile.accountNote')}</p>
+        </div>
+        <form className={styles.card} onSubmit={saveAccount} noValidate aria-busy={accountBusy}>
+          <Field id="profile-name" label={t('admin.users.name')} error={accountErrors.name}>
+            <input
+              id="profile-name"
+              className={ui.input}
+              autoComplete="name"
+              disabled={!profile}
+              aria-describedby="profile-name-help"
+              {...input(account, setAccount, accountErrors, setAccountErrors, 'name', checkAccount)}
+            />
+          </Field>
+          <Field id="profile-email" label={t('admin.login.email')} error={accountErrors.email}>
+            <input
+              id="profile-email"
+              className={ui.input}
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              spellCheck={false}
+              disabled={!profile}
+              aria-describedby="profile-email-help"
+              {...input(account, setAccount, accountErrors, setAccountErrors, 'email', checkAccount)}
+            />
+          </Field>
+          {emailChanged && (
+            <Field
+              id="profile-account-password"
+              label={t('admin.password.current')}
+              help={t('console.profile.emailPasswordHelp')}
+              error={accountErrors.currentPassword}
+            >
+              <input
+                id="profile-account-password"
+                className={ui.input}
+                type="password"
+                dir="ltr"
+                autoComplete="current-password"
+                aria-describedby="profile-account-password-help"
+                {...input(account, setAccount, accountErrors, setAccountErrors, 'currentPassword', checkAccount)}
+              />
+            </Field>
+          )}
+          <div className={ui.field}>
+            <span className={ui.fieldLabel}>{t('admin.users.role')}</span>
+            <p className={styles.readOnly}>
+              {profile ? roleNames(profile.roles, language) || t('access.role.none') : <Skeleton width={120} />}
+              <small>{t('console.profile.roleNote')}</small>
+            </p>
+          </div>
+          {accountError && (
+            <Banner tone="danger" onDismiss={() => setAccountError('')}>
+              {accountError}
+            </Banner>
+          )}
+          <div className={styles.actions}>
+            {accountDirty && (
+              <button
+                type="button"
+                className={button('ghost')}
+                disabled={accountBusy}
+                onClick={() => {
+                  if (profile) setAccount({ name: profile.name, email: profile.email, currentPassword: '' });
+                  setAccountErrors({});
+                  setAccountError('');
+                }}
+              >
+                {t('console.profile.discard')}
+              </button>
+            )}
+            <button type="submit" className={button('primary')} disabled={!accountDirty || accountBusy}>
+              {accountBusy ? t('common.saving') : t('admin.form.saveChanges')}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section ref={securityRef} className={styles.section} aria-labelledby="profile-security-title">
+        <div className={styles.sectionIntro}>
+          <h2 id="profile-security-title">{t('console.profile.security')}</h2>
+          <p>
+            {profile?.passwordChangedAt
+              ? t('console.profile.passwordChangedAt', { date: formatDate(profile.passwordChangedAt) })
+              : t('console.profile.passwordNeverChanged')}
+          </p>
+        </div>
+        <form className={styles.card} onSubmit={changePassword} noValidate aria-busy={passwordBusy}>
+          <input type="text" name="username" autoComplete="username" value={profile?.email ?? ''} readOnly hidden />
+          <Field id="profile-current-password" label={t('admin.password.current')} error={passwordErrors.currentPassword}>
+            <input
+              id="profile-current-password"
+              className={ui.input}
+              type="password"
+              dir="ltr"
+              autoComplete="current-password"
+              aria-describedby="profile-current-password-help"
+              {...input(password, setPassword, passwordErrors, setPasswordErrors, 'currentPassword', checkPassword)}
+            />
+          </Field>
+          <Field
+            id="profile-new-password"
+            label={t('admin.password.new')}
+            help={t('access.password.hint', { min: PASSWORD_MIN })}
+            error={passwordErrors.newPassword}
+          >
+            <input
+              id="profile-new-password"
+              className={ui.input}
+              type="password"
+              dir="ltr"
+              autoComplete="new-password"
+              aria-describedby="profile-new-password-help"
+              {...input(password, setPassword, passwordErrors, setPasswordErrors, 'newPassword', checkPassword)}
+            />
+          </Field>
+          <Field id="profile-confirm-password" label={t('console.profile.confirmPassword')} error={passwordErrors.confirmPassword}>
+            <input
+              id="profile-confirm-password"
+              className={ui.input}
+              type="password"
+              dir="ltr"
+              autoComplete="new-password"
+              aria-describedby="profile-confirm-password-help"
+              {...input(password, setPassword, passwordErrors, setPasswordErrors, 'confirmPassword', checkPassword)}
+            />
+          </Field>
+          <p className={cx(ui.muted, styles.note)}>
+            <Icon name="info" />
+            {t('console.profile.sessionsNote')}
+          </p>
+          {passwordError && (
+            <Banner tone="danger" onDismiss={() => setPasswordError('')}>
+              {passwordError}
+            </Banner>
+          )}
+          <div className={styles.actions}>
+            <button type="submit" className={button('primary')} disabled={passwordBusy || !profile}>
+              {passwordBusy ? t('common.saving') : t('admin.password.change')}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
 }

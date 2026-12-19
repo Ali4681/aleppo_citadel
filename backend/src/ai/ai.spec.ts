@@ -22,7 +22,16 @@ describe('damage classes', () => {
       { probabilities: { intact: 0.1, partial: 0.2, severe: 0.7 }, modelVersion: 'v1' },
       { probabilities: null },
     ]);
-    expect(suggestion).toEqual({ label: 'severe', confidence: 0.4, probabilities: { intact: 0.35, partial: 0.25, severe: 0.4 }, severeProbability: 0.4, confident: false, threshold: 0.8, modelVersion: 'v1', photos: 2 });
+    expect(suggestion).toEqual({
+      label: 'severe',
+      confidence: 0.4,
+      probabilities: { intact: 0.35, partial: 0.25, severe: 0.4 },
+      severeProbability: 0.4,
+      confident: false,
+      threshold: 0.8,
+      modelVersion: 'v1',
+      photos: 2,
+    });
     expect(combine([{ probabilities: null }])).toBeNull();
   });
 
@@ -30,7 +39,11 @@ describe('damage classes', () => {
     const sure = combine([{ probabilities: { intact: 0.05, partial: 0.1, severe: 0.85 } }]);
     expect(sure).toMatchObject({ label: 'severe', confident: true, severeProbability: 0.85 });
     expect(combine([{ probabilities: { intact: 0.05, partial: 0.1, severe: 0.85 } }], 0.9)?.confident).toBe(false);
-    expect(combine([{ probabilities: { intact: 0.1, partial: 0.8, severe: 0.1 } }])).toMatchObject({ label: 'partial', confident: true, severeProbability: 0.1 });
+    expect(combine([{ probabilities: { intact: 0.1, partial: 0.8, severe: 0.1 } }])).toMatchObject({
+      label: 'partial',
+      confident: true,
+      severeProbability: 0.1,
+    });
   });
 
   it('flags an override only when the final class differs from a confident AI label', () => {
@@ -44,10 +57,24 @@ describe('damage classes', () => {
 
   it('reads the snake_case model_config.json written by the export script', () => {
     const config = parseModelConfig({
-      model_version: 'damage-effb0-fp32', model_file: 'damage.onnx', classes: ['intact', 'partial', 'severe'], input_name: 'input',
-      output_names: ['logits', 'cam'], input_size: 224, resize_shorter: 255, confidence_threshold: 0.8, test_metrics: { accuracy: 0.729 },
+      model_version: 'damage-effb0-fp32',
+      model_file: 'damage.onnx',
+      classes: ['intact', 'partial', 'severe'],
+      input_name: 'input',
+      output_names: ['logits', 'cam'],
+      input_size: 224,
+      resize_shorter: 255,
+      confidence_threshold: 0.8,
+      test_metrics: { accuracy: 0.729 },
     });
-    expect(config).toMatchObject({ modelVersion: 'damage-effb0-fp32', modelFile: 'damage.onnx', inputName: 'input', outputs: { logits: 'logits', cam: 'cam' }, confidenceThreshold: 0.8, metrics: { accuracy: 0.729 } });
+    expect(config).toMatchObject({
+      modelVersion: 'damage-effb0-fp32',
+      modelFile: 'damage.onnx',
+      inputName: 'input',
+      outputs: { logits: 'logits', cam: 'cam' },
+      confidenceThreshold: 0.8,
+      metrics: { accuracy: 0.729 },
+    });
     expect(parseModelConfig({ model_version: 'x' })).toMatchObject({ modelFile: 'damage.onnx', confidenceThreshold: 0.8 });
     expect(() => parseModelConfig({ model_version: 'x', confidence_threshold: 2 })).toThrow();
     expect(() => parseModelConfig({})).toThrow();
@@ -61,7 +88,8 @@ describe('photo links', () => {
   it('verifies its own signature and refuses tampering, other photos, other kinds and expired links', () => {
     const now = Date.UTC(2026, 11, 5, 10, 30);
     const url = new URL(storage.link(id, 'heatmap', now), 'http://x');
-    const exp = url.searchParams.get('exp')!, sig = url.searchParams.get('sig')!;
+    const exp = url.searchParams.get('exp')!,
+      sig = url.searchParams.get('sig')!;
     expect(storage.verify(id, 'heatmap', exp, sig, now)).toBe(true);
     expect(storage.verify(id, 'image', exp, sig, now)).toBe(false);
     expect(storage.verify('22222222-2222-4222-8222-222222222222', 'heatmap', exp, sig, now)).toBe(false);
@@ -76,16 +104,23 @@ describe('photo links', () => {
 });
 
 describe('preprocessing and heatmap', () => {
-  const config = { inputSize: 224, resizeShorter: 255, mean: [0.485, 0.456, 0.406] as [number, number, number], std: [0.229, 0.224, 0.225] as [number, number, number] };
+  const config = {
+    inputSize: 224,
+    resizeShorter: 255,
+    mean: [0.485, 0.456, 0.406] as [number, number, number],
+    std: [0.229, 0.224, 0.225] as [number, number, number],
+  };
 
   it('resizes the shorter side, centre-crops to 224 and normalises into NCHW', async () => {
-    const image = await sharp({ create: { width: 800, height: 400, channels: 3, background: { r: 255, g: 0, b: 0 } } }).jpeg().toBuffer();
+    const image = await sharp({ create: { width: 800, height: 400, channels: 3, background: { r: 255, g: 0, b: 0 } } })
+      .jpeg()
+      .toBuffer();
     const { tensor, width, height, crop } = await preprocess(image, config);
     expect(tensor).toHaveLength(3 * 224 * 224);
     expect([width, height]).toEqual([800, 400]);
     expect(tensor[0]).toBeCloseTo((1 - 0.485) / 0.229, 1);
     expect(tensor[224 * 224]).toBeCloseTo((0 - 0.456) / 0.224, 1);
-    expect(crop.size).toBeCloseTo(224 * 400 / 255, 3);
+    expect(crop.size).toBeCloseTo((224 * 400) / 255, 3);
     expect(crop.left + crop.size / 2).toBeCloseTo(400, 0);
   });
 
@@ -115,7 +150,14 @@ describe('preprocessing and heatmap', () => {
     process.env.AI_MODEL_DIR = 'does-not-exist';
     const ai = new AiService();
     await ai.onModuleInit();
-    expect(ai.status()).toEqual({ available: false, modelVersion: null, classes: ['intact', 'partial', 'severe'], confidenceThreshold: 0.8, heatmap: false, metrics: null });
+    expect(ai.status()).toEqual({
+      available: false,
+      modelVersion: null,
+      classes: ['intact', 'partial', 'severe'],
+      confidenceThreshold: 0.8,
+      heatmap: false,
+      metrics: null,
+    });
     expect(await ai.classify(Buffer.from('x'))).toBeNull();
     delete process.env.AI_MODEL_DIR;
   });

@@ -12,11 +12,29 @@ import { formatMoney } from '@/i18n/format';
 export function Money({ amount, currency, compact, className }: { amount: number | string; currency: string; compact?: boolean; className?: string }) {
   const text = formatMoney(amount, currency, { compact });
   const full = compact ? formatMoney(amount, currency) : undefined;
-  return <bdi className={cx(styles.amount, className)} title={full && full !== text ? full : undefined}>{text}</bdi>;
+  return (
+    <bdi className={cx(styles.amount, className)} title={full && full !== text ? full : undefined}>
+      {text}
+    </bdi>
+  );
 }
 
-export function MoneyRange({ low, high, currency, compact, className }: { low: number; high: number; currency: string; compact?: boolean; className?: string }) {
-  return <span className={cx(styles.range, className)}>
-    <Money amount={low} currency={currency} compact={compact} /> – <Money amount={high} currency={currency} compact={compact} />
-  </span>;
+export function MoneyRange({
+  low,
+  high,
+  currency,
+  compact,
+  className,
+}: {
+  low: number;
+  high: number;
+  currency: string;
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={cx(styles.range, className)}>
+      <Money amount={low} currency={currency} compact={compact} /> – <Money amount={high} currency={currency} compact={compact} />
+    </span>
+  );
 }

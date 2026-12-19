@@ -35,7 +35,9 @@ export class PhotoStorageService {
   }
 
   async removeAssessment(assessmentId: string) {
-    await rm(this.absolute(`assessments/${assessmentId}`), { recursive: true, force: true }).catch((error: unknown) => this.logger.warn(`Could not delete the photos of ${assessmentId}: ${String(error)}`));
+    await rm(this.absolute(`assessments/${assessmentId}`), { recursive: true, force: true }).catch((error: unknown) =>
+      this.logger.warn(`Could not delete the photos of ${assessmentId}: ${String(error)}`),
+    );
   }
 
   /** The absolute path of a stored file; refuses anything that would leave the upload root. */
@@ -50,7 +52,7 @@ export class PhotoStorageService {
   /** A link relative to the API base (…/api/v1), e.g. /files/assessment-photos/<id>/image?exp=…&sig=… */
   link(photoId: string, kind: PhotoFileKind, now = Date.now()) {
     const hour = 3_600_000;
-    const exp = Math.ceil(now / hour) * hour / 1000 + LINK_SECONDS;
+    const exp = (Math.ceil(now / hour) * hour) / 1000 + LINK_SECONDS;
     return `/files/assessment-photos/${photoId}/${kind}?exp=${exp}&sig=${this.sign(photoId, kind, exp)}`;
   }
 

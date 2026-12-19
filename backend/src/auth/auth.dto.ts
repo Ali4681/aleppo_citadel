@@ -1,4 +1,14 @@
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, registerDecorator, type ValidationArguments, type ValidationOptions } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  registerDecorator,
+  type ValidationArguments,
+  type ValidationOptions,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 import { IsStrongPassword } from './password-policy.js';
 
@@ -17,10 +27,15 @@ export const UNREADABLE_NAME_MESSAGE = 'The name arrived without readable letter
 
 /** The value must equal another property of the same object (a password and its confirmation). */
 export function EqualsProperty(property: string, options?: ValidationOptions) {
-  return (target: object, propertyName: string) => registerDecorator({
-    name: 'equalsProperty', target: target.constructor, propertyName, constraints: [property], options,
-    validator: { validate: (value: unknown, args: ValidationArguments) => value === (args.object as Record<string, unknown>)[args.constraints[0] as string] },
-  });
+  return (target: object, propertyName: string) =>
+    registerDecorator({
+      name: 'equalsProperty',
+      target: target.constructor,
+      propertyName,
+      constraints: [property],
+      options,
+      validator: { validate: (value: unknown, args: ValidationArguments) => value === (args.object as Record<string, unknown>)[args.constraints[0] as string] },
+    });
 }
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);

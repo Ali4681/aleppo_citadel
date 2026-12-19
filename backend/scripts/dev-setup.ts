@@ -3,7 +3,7 @@
  * missing, in order:
  *
  *   1. migrations     prisma migrate deploy, only when a migration folder is not applied yet
- *   2. access         permissions, the eleven system roles and the one-time grants (prisma/seed-access.ts)
+ *   2. access         permissions, the twelve system roles and the one-time grants (prisma/seed-access.ts)
  *   3. settings       default settings: telecom coverage grid, model parameters, thresholds (prisma/seed-settings.ts)
  *   4. map            the buildings and roads of the existing map (scripts/import-existing-map.ts), once
  *   5. networks       the sample utility networks with their sources (prisma/seed-networks.ts), when missing
@@ -23,7 +23,10 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // A hung step must not keep the server from starting.
-setTimeout(() => { console.log('[setup] setup: still running after 120 s; starting the server anyway'); process.exit(0); }, 120_000).unref();
+setTimeout(() => {
+  console.log('[setup] setup: still running after 120 s; starting the server anyway');
+  process.exit(0);
+}, 120_000).unref();
 const started = performance.now();
 const log = (step: string, message: string) => console.log(`[setup] ${step}: ${message}`);
 const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
@@ -37,20 +40,36 @@ function run(command: string) {
 
 async function step(name: string, action: () => Promise<string>) {
   const from = performance.now();
-  try { log(name, `${await action()} (${seconds(from)})`); }
-  catch (error) { log(name, `FAILED, continuing: ${(error as Error).message.split('\n').slice(0, 6).join(' | ')}`); }
+  try {
+    log(name, `${await action()} (${seconds(from)})`);
+  } catch (error) {
+    log(name, `FAILED, continuing: ${(error as Error).message.split('\n').slice(0, 6).join(' | ')}`);
+  }
 }
 
 async function main() {
-  if (!process.env.DATABASE_URL) { log('setup', 'DATABASE_URL is missing; skipped (configure backend/.env)'); return; }
+  if (!process.env.DATABASE_URL) {
+    log('setup', 'DATABASE_URL is missing; skipped (configure backend/.env)');
+    return;
+  }
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   try {
     await step('migrations', async () => {
-      const folders = readdirSync(resolve(ROOT, 'prisma/migrations'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+      const folders = readdirSync(resolve(ROOT, 'prisma/migrations'), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
       let applied = new Set<string>();
       try {
-        applied = new Set((await prisma.$queryRawUnsafe<{ migration_name: string }[]>(`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)).map((row) => row.migration_name));
-      } catch { /* no table yet: a fresh database */ }
+        applied = new Set(
+          (
+            await prisma.$queryRawUnsafe<{ migration_name: string }[]>(
+              `SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`,
+            )
+          ).map((row) => row.migration_name),
+        );
+      } catch {
+        /* no table yet: a fresh database */
+      }
       const missing = folders.filter((name) => !applied.has(name));
       if (!missing.length) return '0 applied, up to date';
       run('npx prisma migrate deploy');
@@ -61,7 +80,9 @@ async function main() {
       const { seedAccess } = await import('../prisma/seed-access.js');
       const result = await seedAccess(prisma);
       const added = result.permissionsAdded + result.rolesAdded.length + result.grantsApplied.length;
-      return added ? `${result.permissionsAdded} permissions, ${result.rolesAdded.length} roles${result.rolesAdded.length ? ` (${result.rolesAdded.join(', ')})` : ''}, ${result.grantsApplied.length} grants added` : '0 added, already present';
+      return added
+        ? `${result.permissionsAdded} permissions, ${result.rolesAdded.length} roles${result.rolesAdded.length ? ` (${result.rolesAdded.join(', ')})` : ''}, ${result.grantsApplied.length} grants added`
+        : '0 added, already present';
     });
 
     await step('settings', async () => {
@@ -85,16 +106,21 @@ async function main() {
         prisma.networkSegment.count({ where: { source: SAMPLE, externalId: { startsWith: 'SIM-TIE:' } } }),
       ]);
       if (networks >= NETWORK_KINDS.length && sources > 0 && ties > 0) return '0 added, already present';
-      const before = await prisma.networkSegment.count({ where: { source: SAMPLE } }) + await prisma.networkNode.count({ where: { source: SAMPLE } });
+      const before = (await prisma.networkSegment.count({ where: { source: SAMPLE } })) + (await prisma.networkNode.count({ where: { source: SAMPLE } }));
       run('npx tsx prisma/seed-networks.ts');
-      const after = await prisma.networkSegment.count({ where: { source: SAMPLE } }) + await prisma.networkNode.count({ where: { source: SAMPLE } });
+      const after = (await prisma.networkSegment.count({ where: { source: SAMPLE } })) + (await prisma.networkNode.count({ where: { source: SAMPLE } }));
       return `${after - before} nodes and segments added`;
     });
 
     await step('operators', async () => {
       const { seedOperators } = await import('../prisma/seed-operators.js');
       const result = await seedOperators(prisma);
-      const extra = [result.adopted.length ? `${result.adopted.length} adopted (${result.adopted.join(', ')})` : '', result.skipped.length ? `${result.skipped.length} skipped, code in use (${result.skipped.join(', ')})` : ''].filter(Boolean).join(', ');
+      const extra = [
+        result.adopted.length ? `${result.adopted.length} adopted (${result.adopted.join(', ')})` : '',
+        result.skipped.length ? `${result.skipped.length} skipped, code in use (${result.skipped.join(', ')})` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
       if (!result.added.length) return `0 added, already present${extra ? ` (${extra})` : ''}`;
       return `${result.added.length} added (${result.added.join(', ')})${extra ? `, ${extra}` : ''}`;
     });
@@ -120,5 +146,9 @@ async function main() {
 
 const SYSTEM_ACCOUNTS = (result: { alreadyPresent: number }) => `${result.alreadyPresent} present, the missing ones were not added`;
 
-try { await main(); } catch (error) { log('setup', `FAILED, starting anyway: ${(error as Error).message}`); }
+try {
+  await main();
+} catch (error) {
+  log('setup', `FAILED, starting anyway: ${(error as Error).message}`);
+}
 process.exit(0);

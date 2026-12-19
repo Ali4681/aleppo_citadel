@@ -12,13 +12,27 @@ import type { Permission } from './catalog.js';
 
 @Controller()
 class ProbeController {
-  @Get('open') @Public() open() { return 'open'; }
-  @Get('none') none() { return 'none'; }
-  @Get('signed-in') @SignedIn() signedIn() { return 'signed-in'; }
-  @Get('password') @SignedIn({ duringPasswordChange: true }) password() { return 'password'; }
-  @Get('export') @Requires('export') exportData() { return 'export'; }
-  @Get('both') @Requires('export', 'audit.view') both() { return 'both'; }
-  @Get('either') @RequiresAny('costs.edit', 'heritage.edit') either() { return 'either'; }
+  @Get('open') @Public() open() {
+    return 'open';
+  }
+  @Get('none') none() {
+    return 'none';
+  }
+  @Get('signed-in') @SignedIn() signedIn() {
+    return 'signed-in';
+  }
+  @Get('password') @SignedIn({ duringPasswordChange: true }) password() {
+    return 'password';
+  }
+  @Get('export') @Requires('export') exportData() {
+    return 'export';
+  }
+  @Get('both') @Requires('export', 'audit.view') both() {
+    return 'both';
+  }
+  @Get('either') @RequiresAny('costs.edit', 'heritage.edit') either() {
+    return 'either';
+  }
 }
 
 /** The global guard decides by permission keys loaded from the database, never by role names. */
@@ -27,24 +41,49 @@ describe('AccessGuard', () => {
   let auth: AuthService;
   let actor: (Actor & { tokenVersion: number }) | null;
   const as = (permissions: Permission[], extra: Partial<Actor> = {}) => {
-    actor = { id: 'u1', email: 'u1@aleppo.local', name: 'U1', roles: [{ id: 'r', key: 'any_custom_role', nameAr: '', nameEn: '', landing: 'dashboard' }], permissions, allAreas: true, districts: [], mustChangePassword: false, landing: 'dashboard', tokenVersion: 3, ...extra };
+    actor = {
+      id: 'u1',
+      email: 'u1@aleppo.local',
+      name: 'U1',
+      roles: [{ id: 'r', key: 'any_custom_role', nameAr: '', nameEn: '', landing: 'dashboard' }],
+      permissions,
+      allAreas: true,
+      districts: [],
+      mustChangePassword: false,
+      landing: 'dashboard',
+      tokenVersion: 3,
+      ...extra,
+    };
     return auth.issueToken({ id: 'u1', email: 'u1@aleppo.local' }, 3);
   };
-  const get = (path: string, token?: string) => { const call = request(app.getHttpServer()).get(path); return token ? call.set('Authorization', `Bearer ${token}`) : call; };
+  const get = (path: string, token?: string) => {
+    const call = request(app.getHttpServer()).get(path);
+    return token ? call.set('Authorization', `Bearer ${token}`) : call;
+  };
 
   beforeEach(async () => {
     process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-bytes-long';
-    delete process.env.ADMIN_EMAIL; delete process.env.ADMIN_PASSWORD;
+    delete process.env.ADMIN_EMAIL;
+    delete process.env.ADMIN_PASSWORD;
     actor = null;
     const moduleRef = await Test.createTestingModule({
       controllers: [ProbeController],
-      providers: [AuthService, AccessGuard, { provide: APP_GUARD, useExisting: AccessGuard }, { provide: AccessService, useValue: { load: async () => actor } }, { provide: SecurityLogService, useValue: { record: vi.fn() } }, { provide: PrismaService, useValue: {} }],
+      providers: [
+        AuthService,
+        AccessGuard,
+        { provide: APP_GUARD, useExisting: AccessGuard },
+        { provide: AccessService, useValue: { load: async () => actor } },
+        { provide: SecurityLogService, useValue: { record: vi.fn() } },
+        { provide: PrismaService, useValue: {} },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     auth = moduleRef.get(AuthService);
   });
-  afterEach(async () => { await app.close(); });
+  afterEach(async () => {
+    await app.close();
+  });
 
   it('opens only @Public routes without a token', async () => {
     await get('/open').expect(200);
@@ -66,7 +105,9 @@ describe('AccessGuard', () => {
   });
 
   it('follows the permissions, not the role name: a custom role with the permission passes', async () => {
-    await get('/export', as(['export'], { roles: [{ id: 'x', key: 'system_admin', nameAr: '', nameEn: '', landing: 'dashboard' }], permissions: [] })).expect(403);
+    await get('/export', as(['export'], { roles: [{ id: 'x', key: 'system_admin', nameAr: '', nameEn: '', landing: 'dashboard' }], permissions: [] })).expect(
+      403,
+    );
     await get('/export', as(['export'], { roles: [{ id: 'y', key: 'archivist', nameAr: '', nameEn: '', landing: 'dashboard' }] })).expect(200);
   });
 

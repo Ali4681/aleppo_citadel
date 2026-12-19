@@ -11,21 +11,55 @@ export type EditableKind = Exclude<Kind, 'audit' | 'users'>;
 export type Section = 'overview' | 'map' | Kind;
 
 export type Asset = Record<string, unknown> & {
-  id?: string; name?: string | null; nameAr?: string | null; externalId?: string | null; status?: string; condition?: string;
-  utilityType?: string; updatedAt?: string; createdAt?: string; deletedAt?: string | null; damagePercent?: number | null;
+  id?: string;
+  name?: string | null;
+  nameAr?: string | null;
+  externalId?: string | null;
+  status?: string;
+  condition?: string;
+  utilityType?: string;
+  updatedAt?: string;
+  createdAt?: string;
+  deletedAt?: string | null;
+  damagePercent?: number | null;
 };
 export type PageMeta = { page: number; limit: number; total: number; pages: number };
 export type PageResult<T = Asset> = { data: T[]; meta?: PageMeta };
 export type Facets = { quick: Record<string, number>; deleted: number; total: number; filled: Record<string, number> };
-export type User = { id: string; name: string; email: string; role: 'ADMIN' | 'EDITOR' | string; isActive?: boolean; lastLoginAt?: string | null; createdAt?: string };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'EDITOR' | string;
+  isActive?: boolean;
+  lastLoginAt?: string | null;
+  createdAt?: string;
+};
 export type AuditEvent = {
-  id: string; action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE'; entityType: string; entityId: string | null; actor: string | null; actorName: string | null;
-  before: Record<string, unknown> | null; after: Record<string, unknown> | null; createdAt: string;
-  building?: { name?: string | null; nameAr?: string | null; externalId?: string | null } | null; road?: { name?: string | null; nameAr?: string | null } | null;
+  id: string;
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE';
+  entityType: string;
+  entityId: string | null;
+  actor: string | null;
+  actorName: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  createdAt: string;
+  building?: { name?: string | null; nameAr?: string | null; externalId?: string | null } | null;
+  road?: { name?: string | null; nameAr?: string | null } | null;
 };
 export type DamageTone = 'none' | 'light' | 'moderate' | 'heavy' | 'severe' | 'destroyed';
 export type Overview = {
-  buildings: { total: number; assessed: number; unassessed: number; damaged: number; heritage: number; averageDamage: number | null; distribution: Record<DamageTone, number>; costs: { currency: string; total: number; buildings: number }[] };
+  buildings: {
+    total: number;
+    assessed: number;
+    unassessed: number;
+    damaged: number;
+    heritage: number;
+    averageDamage: number | null;
+    distribution: Record<DamageTone, number>;
+    costs: { currency: string; total: number; buildings: number }[];
+  };
   roads: { total: number; attention: number };
   networks: { total: number; nodes: number; segments: number };
   mostDamaged: (Asset & { damagePercent: number; repairCost: number | null; costCurrency: string | null })[];
@@ -40,7 +74,14 @@ export const USER_KEY = 'aleppo-assets-user';
 type Translate = (key: MessageKey, params?: MessageParams) => string;
 
 export class ApiError extends Error {
-  constructor(message: string, readonly detail: string, readonly status = 0) { super(message); this.name = 'ApiError'; }
+  constructor(
+    message: string,
+    readonly detail: string,
+    readonly status = 0,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
 }
 
 /** What support needs, copied by "Copy error details": never rendered on screen. */
@@ -54,7 +95,11 @@ export function createRequest(token: string, t: Translate, onUnauthorized: () =>
   return async function request<T>(path: string, init: RequestInit = {}, fallback: MessageKey = 'admin.error.request'): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(`${apiBase}${path}`, { ...init, headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }, cache: 'no-store' });
+      response = await fetch(`${apiBase}${path}`, {
+        ...init,
+        headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+        cache: 'no-store',
+      });
     } catch (reason) {
       throw new ApiError(t('admin.error.offline'), `${init.method || 'GET'} ${path}: ${reason instanceof Error ? reason.message : String(reason)}`);
     }
@@ -62,7 +107,11 @@ export function createRequest(token: string, t: Translate, onUnauthorized: () =>
     if (response.status === 401 && token) onUnauthorized();
     if (!response.ok) {
       const raw = Array.isArray(body.message) ? body.message.join(' · ') : String(body.message || '');
-      throw new ApiError(apiErrorMessage(t, raw, fallback, undefined, body), `${init.method || 'GET'} ${path} → HTTP ${response.status}${raw ? `: ${raw}` : ''}`, response.status);
+      throw new ApiError(
+        apiErrorMessage(t, raw, fallback, undefined, body),
+        `${init.method || 'GET'} ${path} → HTTP ${response.status}${raw ? `: ${raw}` : ''}`,
+        response.status,
+      );
     }
     return body as T;
   };

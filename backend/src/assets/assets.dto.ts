@@ -122,7 +122,10 @@ export class GeometryDto {
 
 /** An assessment photo, sent inline as a data URL (JPEG, PNG or WebP, at most about 2 MB). */
 export class PhotoDto {
-  @IsString() @MaxLength(2_800_000) @Matches(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, { message: 'A photo must be a JPEG, PNG or WebP image.' }) dataUrl!: string;
+  @IsString()
+  @MaxLength(2_800_000)
+  @Matches(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, { message: 'A photo must be a JPEG, PNG or WebP image.' })
+  dataUrl!: string;
   @IsOptional() @IsString() @MaxLength(160) name?: string;
   @IsOptional() @IsDateString() addedAt?: string;
 }
@@ -174,6 +177,8 @@ export class CreateRoadDto extends BaseAssetDto {
   @IsOptional() @IsString() @MaxLength(120) addressFrom?: string;
   @IsOptional() @IsString() @MaxLength(120) addressTo?: string;
   @IsOptional() @IsDateString() lastInspectedAt?: string;
+  /** Internal note (notes.view), like a building's. */
+  @IsOptional() @IsString() @MaxLength(4000) editorNote?: string;
 }
 
 export class UpdateRoadDto extends PartialType(CreateRoadDto) {}

@@ -15,13 +15,27 @@ export const THEME_PREFERENCES: ThemePreference[] = ['light', 'dark', 'system'];
 export function applyTheme(storageKey: string) {
   const root = document.documentElement;
   let stored: string | null = null;
-  try { stored = localStorage.getItem(storageKey); } catch { /* storage disabled */ }
+  try {
+    stored = localStorage.getItem(storageKey);
+  } catch {
+    /* storage disabled */
+  }
   // The map embedded in the field app (/embed/map?theme=light|dark) follows the app, never a saved choice.
-  if (location.pathname.indexOf('/embed') === 0) { const forced = new URLSearchParams(location.search).get('theme'); if (forced === 'light' || forced === 'dark') stored = forced; }
+  if (location.pathname.indexOf('/embed') === 0) {
+    const forced = new URLSearchParams(location.search).get('theme');
+    if (forced === 'light' || forced === 'dark') stored = forced;
+  }
   const preference = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : location.pathname.indexOf('/admin') === 0 ? 'light' : 'system';
   let theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
   // A map framed by the admin console takes the console's theme unless a choice was saved.
-  try { if (!stored && window.parent !== window) { const framed = window.parent.document.documentElement.getAttribute('data-theme'); if (framed === 'light' || framed === 'dark') theme = framed; } } catch { /* cross-origin parent */ }
+  try {
+    if (!stored && window.parent !== window) {
+      const framed = window.parent.document.documentElement.getAttribute('data-theme');
+      if (framed === 'light' || framed === 'dark') theme = framed;
+    }
+  } catch {
+    /* cross-origin parent */
+  }
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-theme-preference', preference);
   root.style.colorScheme = theme;
@@ -33,7 +47,11 @@ export function applyTheme(storageKey: string) {
  */
 export function applyConsoleLayout() {
   if (location.pathname.indexOf('/admin') !== 0) return;
-  try { if (localStorage.getItem('console.sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar', 'collapsed'); } catch { /* storage disabled */ }
+  try {
+    if (localStorage.getItem('console.sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar', 'collapsed');
+  } catch {
+    /* storage disabled */
+  }
 }
 
 /** Inline script for <head>: runs synchronously while the HTML is parsed, so there is no flash of the wrong theme. */
@@ -48,28 +66,44 @@ export const getThemePreference = (): ThemePreference => {
   return value === 'light' || value === 'dark' ? value : 'system';
 };
 
-function refresh() { applyTheme(THEME_STORAGE_KEY); listeners.forEach((listener) => listener()); }
+function refresh() {
+  applyTheme(THEME_STORAGE_KEY);
+  listeners.forEach((listener) => listener());
+}
 
 function start() {
   if (started || typeof window === 'undefined') return;
   started = true;
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getThemePreference() === 'system') refresh(); });
-  window.addEventListener('storage', (event) => { if (event.key === THEME_STORAGE_KEY) refresh(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (getThemePreference() === 'system') refresh();
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === THEME_STORAGE_KEY) refresh();
+  });
 }
 
 export function subscribeTheme(listener: () => void): () => void {
   start();
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Applies the theme again without saving anything (the embedded map changes ?theme= and calls this). */
-export function reapplyTheme() { start(); refresh(); }
+export function reapplyTheme() {
+  start();
+  refresh();
+}
 
 /** Saves the choice and applies it with a short colour cross-fade (skipped under prefers-reduced-motion). */
 export function setThemePreference(preference: ThemePreference) {
   start();
-  try { localStorage.setItem(THEME_STORAGE_KEY, preference); } catch { /* the choice still applies to this page */ }
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    /* the choice still applies to this page */
+  }
   const root = document.documentElement;
   root.classList.add('theme-transition');
   refresh();

@@ -19,7 +19,7 @@ const resolve = (params?: BoundParams): MessageParams | undefined =>
   params && Object.fromEntries(Object.entries(params).map(([name, value]) => [name, typeof value === 'object' ? t(value.$t) : value]));
 const readParams = (element: HTMLElement): BoundParams | undefined => {
   const raw = element.dataset.i18nArgs;
-  return raw ? JSON.parse(raw) as BoundParams : undefined;
+  return raw ? (JSON.parse(raw) as BoundParams) : undefined;
 };
 
 export function text<T extends HTMLElement>(element: T, key: MessageKey, params?: BoundParams): T {
@@ -60,7 +60,8 @@ export function applyTranslations(root: ParentNode) {
   }
   for (const element of [...self, ...root.querySelectorAll<HTMLElement>('[data-i18n-attr]')]) {
     if (!element.dataset.i18nAttr) continue;
-    for (const [name, [key, params]] of Object.entries(JSON.parse(element.dataset.i18nAttr) as AttrBinding)) element.setAttribute(name, t(key, resolve(params)));
+    for (const [name, [key, params]] of Object.entries(JSON.parse(element.dataset.i18nAttr) as AttrBinding))
+      element.setAttribute(name, t(key, resolve(params)));
   }
 }
 

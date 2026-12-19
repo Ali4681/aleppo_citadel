@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { areaScope, can, canAny, demandUtility, inScope, utilityScope, type Actor, type RequestActor } from '../access/access.js';
@@ -45,7 +39,15 @@ export function geometry(value: unknown, allowed: GeometryKind[]): { shape: Geom
     if (!Array.isArray(node)) throw new BadRequestException('geometry.coordinates has an invalid GeoJSON structure.');
     if (node.length >= 2 && node.every((part) => typeof part === 'number')) {
       const [longitude, latitude, ...rest] = node as number[];
-      if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90 || rest.some((part) => !Number.isFinite(part))) {
+      if (
+        !Number.isFinite(longitude) ||
+        !Number.isFinite(latitude) ||
+        longitude < -180 ||
+        longitude > 180 ||
+        latitude < -90 ||
+        latitude > 90 ||
+        rest.some((part) => !Number.isFinite(part))
+      ) {
         throw new BadRequestException('GeoJSON coordinates must be finite WGS84 longitude/latitude values in [longitude, latitude] order.');
       }
       positions.push(node as number[]);
@@ -67,22 +69,42 @@ export function geometry(value: unknown, allowed: GeometryKind[]): { shape: Geom
         if (!Array.isArray(ring) || ring.length < 4) throw new BadRequestException('Polygon rings need at least four positions.');
         const first = ring[0] as number[];
         const last = ring[ring.length - 1] as number[];
-        if (!Array.isArray(first) || !Array.isArray(last) || first[0] !== last[0] || first[1] !== last[1]) throw new BadRequestException('Polygon rings must be closed.');
+        if (!Array.isArray(first) || !Array.isArray(last) || first[0] !== last[0] || first[1] !== last[1])
+          throw new BadRequestException('Polygon rings must be closed.');
       }
     }
   }
-  if ((candidate.type === 'MultiLineString') && (!Array.isArray(coords) || coords.some((line) => !Array.isArray(line) || line.length < 2))) {
+  if (candidate.type === 'MultiLineString' && (!Array.isArray(coords) || coords.some((line) => !Array.isArray(line) || line.length < 2))) {
     throw new BadRequestException('Each MultiLineString part must contain at least two positions.');
   }
   const longitudes = positions.map(([longitude]) => longitude);
   const latitudes = positions.map(([, latitude]) => latitude);
   return {
     shape: { type: candidate.type as GeometryKind, coordinates: coords },
-    bounds: { minLongitude: Math.min(...longitudes), minLatitude: Math.min(...latitudes), maxLongitude: Math.max(...longitudes), maxLatitude: Math.max(...latitudes) },
+    bounds: {
+      minLongitude: Math.min(...longitudes),
+      minLatitude: Math.min(...latitudes),
+      maxLongitude: Math.max(...longitudes),
+      maxLatitude: Math.max(...latitudes),
+    },
   };
 }
 
-const decimalKeys = new Set(['heightMeters', 'footprintAreaSqm', 'widthMeters', 'elevationM', 'diameterMm', 'lengthMeters', 'depthMeters', 'slopePercent', 'pressureBar', 'capacity', 'voltageKv', 'bandwidthMbps', 'repairCost']);
+const decimalKeys = new Set([
+  'heightMeters',
+  'footprintAreaSqm',
+  'widthMeters',
+  'elevationM',
+  'diameterMm',
+  'lengthMeters',
+  'depthMeters',
+  'slopePercent',
+  'pressureBar',
+  'capacity',
+  'voltageKv',
+  'bandwidthMbps',
+  'repairCost',
+]);
 const dateKeys = new Set(['inspectionDate', 'nextInspectionDate', 'lastInspectedAt', 'installDate']);
 
 export function transformData(input: Record<string, unknown>, geometryTypes?: GeometryKind[]) {
@@ -96,8 +118,7 @@ export function transformData(input: Record<string, unknown>, geometryTypes?: Ge
       data.minLatitude = new Prisma.Decimal(checked.bounds.minLatitude);
       data.maxLongitude = new Prisma.Decimal(checked.bounds.maxLongitude);
       data.maxLatitude = new Prisma.Decimal(checked.bounds.maxLatitude);
-    }
-    else if (decimalKeys.has(key)) data[key] = value === null ? null : new Prisma.Decimal(value as number);
+    } else if (decimalKeys.has(key)) data[key] = value === null ? null : new Prisma.Decimal(value as number);
     else if (dateKeys.has(key)) data[key] = value === null ? null : new Date(value as string);
     else data[key] = value;
   }
@@ -120,7 +141,13 @@ const NEEDS_ATTENTION: Where = { OR: [{ status: { in: ['DAMAGED', 'DESTROYED'] }
 
 /** Quick-filter tabs per list. A value that is not listed for a kind is ignored. */
 const QUICK_FILTERS: Record<ListKind, Partial<Record<QuickFilter, Where>>> = {
-  buildings: { damaged: { damagePercent: { gt: 0 } }, severe: { damagePercent: { gte: 75 } }, destroyed: { damagePercent: 100 }, unassessed: { damagePercent: null }, heritage: { heritageProtected: true } },
+  buildings: {
+    damaged: { damagePercent: { gt: 0 } },
+    severe: { damagePercent: { gte: 75 } },
+    destroyed: { damagePercent: 100 },
+    unassessed: { damagePercent: null },
+    heritage: { heritageProtected: true },
+  },
   roads: { attention: NEEDS_ATTENTION, maintenance: { status: 'UNDER_MAINTENANCE' } },
   networks: { active: { status: 'ACTIVE' }, attention: { status: { in: ['DAMAGED', 'DESTROYED', 'UNDER_MAINTENANCE'] } }, planned: { status: 'PLANNED' } },
 };
@@ -133,16 +160,44 @@ const SEARCH_FIELDS: Record<ListKind, string[]> = {
 
 /** Sortable columns per list; `nullable` columns sort empty values last in both directions. */
 const SORTABLE: Record<ListKind, Partial<Record<SortKey, { nullable: boolean }>>> = {
-  buildings: { updatedAt: { nullable: false }, name: { nullable: true }, nameAr: { nullable: true }, damagePercent: { nullable: true }, repairCost: { nullable: true }, district: { nullable: true } },
-  roads: { updatedAt: { nullable: false }, name: { nullable: true }, nameAr: { nullable: true }, district: { nullable: true }, lengthMeters: { nullable: true } },
+  buildings: {
+    updatedAt: { nullable: false },
+    name: { nullable: true },
+    nameAr: { nullable: true },
+    damagePercent: { nullable: true },
+    repairCost: { nullable: true },
+    district: { nullable: true },
+  },
+  roads: {
+    updatedAt: { nullable: false },
+    name: { nullable: true },
+    nameAr: { nullable: true },
+    district: { nullable: true },
+    lengthMeters: { nullable: true },
+  },
   networks: { updatedAt: { nullable: false }, name: { nullable: false }, nameAr: { nullable: true }, district: { nullable: true } },
 };
 
 /** Columns the admin tables can show, counted when they carry real information (not empty, not UNKNOWN). */
 const notBlank = (field: string): Where => ({ AND: [{ [field]: { not: null } }, { NOT: { [field]: '' } }] });
 const INFORMATIVE: Record<ListKind, Record<string, Where>> = {
-  buildings: { district: notBlank('district'), address: notBlank('address'), status: { status: { not: 'UNKNOWN' } }, condition: { condition: { not: 'UNKNOWN' } }, damagePercent: { damagePercent: { not: null } }, repairCost: { repairCost: { not: null } }, inspectionDate: { inspectionDate: { not: null } } },
-  roads: { district: notBlank('district'), status: { status: { not: 'UNKNOWN' } }, condition: { condition: { not: 'UNKNOWN' } }, surface: { surface: { not: 'UNKNOWN' } }, lengthMeters: { lengthMeters: { not: null } }, lastInspectedAt: { lastInspectedAt: { not: null } } },
+  buildings: {
+    district: notBlank('district'),
+    address: notBlank('address'),
+    status: { status: { not: 'UNKNOWN' } },
+    condition: { condition: { not: 'UNKNOWN' } },
+    damagePercent: { damagePercent: { not: null } },
+    repairCost: { repairCost: { not: null } },
+    inspectionDate: { inspectionDate: { not: null } },
+  },
+  roads: {
+    district: notBlank('district'),
+    status: { status: { not: 'UNKNOWN' } },
+    condition: { condition: { not: 'UNKNOWN' } },
+    surface: { surface: { not: 'UNKNOWN' } },
+    lengthMeters: { lengthMeters: { not: null } },
+    lastInspectedAt: { lastInspectedAt: { not: null } },
+  },
   networks: { district: notBlank('district'), status: { status: { not: 'UNKNOWN' } }, operator: notBlank('operator') },
 };
 
@@ -154,7 +209,9 @@ function searchClause(kind: ListKind, search?: string): Where | null {
 /** Filters, search and the quick tab are ANDed so that their OR clauses never overwrite each other. */
 function listWhere(kind: ListKind, query: PageQueryDto): Where {
   const where = filterQuery(query);
-  const clauses = [searchClause(kind, query.search), query.quick ? QUICK_FILTERS[kind][query.quick] ?? null : null].filter((clause): clause is Where => clause !== null);
+  const clauses = [searchClause(kind, query.search), query.quick ? (QUICK_FILTERS[kind][query.quick] ?? null) : null].filter(
+    (clause): clause is Where => clause !== null,
+  );
   return clauses.length ? { ...where, AND: clauses } : where;
 }
 
@@ -198,7 +255,8 @@ export function partWhere(actor: Actor): Where[] {
  * utility company only the networks of its own type.
  */
 export function networkScope(actor: Actor): Where | null {
-  const scope = areaScope(actor), utility = utilityWhere(actor);
+  const scope = areaScope(actor),
+    utility = utilityWhere(actor);
   const inside = { district: { in: scope ?? [] } };
   const area = scope ? { OR: [inside, { segments: { some: { ...inside, deletedAt: null } } }, { nodes: { some: { ...inside, deletedAt: null } } }] } : null;
   if (area && utility) return { AND: [area, utility] };
@@ -232,29 +290,81 @@ export function assertBuildingFields(actor: Actor, body: Record<string, unknown>
   if (can(actor, 'buildings.edit')) return;
   const allowed = new Set<string>([...(can(actor, 'costs.edit') ? COST_FIELDS : []), ...(can(actor, 'heritage.edit') ? HERITAGE_FIELDS : [])]);
   const refused = Object.keys(body).filter((key) => body[key] !== undefined && !allowed.has(key));
-  if (refused.length) throw new ForbiddenException({ message: `Your role cannot edit these fields: ${refused.join(', ')}.`, code: 'FIELD_FORBIDDEN', fields: refused });
+  if (refused.length)
+    throw new ForbiddenException({ message: `Your role cannot edit these fields: ${refused.join(', ')}.`, code: 'FIELD_FORBIDDEN', fields: refused });
 }
 
-type DashboardStats ={ total: number; assessed: number; damaged: number; severe: number; destroyed: number; heritage: number; withDistrict: number; withUse: number; withCost: number; averageDamage: number | null };
+type DashboardStats = {
+  total: number;
+  assessed: number;
+  damaged: number;
+  severe: number;
+  destroyed: number;
+  heritage: number;
+  withDistrict: number;
+  withUse: number;
+  withCost: number;
+  averageDamage: number | null;
+};
 type DashboardGroup = { key: string; total: number; assessed: number; damaged: number; averageDamage: number | null };
-type DashboardBuilding = { id: string; name: string | null; nameAr: string | null; externalId: string | null; district: string | null; use: string; damagePercent: number; repairCost: number | null; costCurrency: string | null; updatedAt: Date; longitude: number | null; latitude: number | null };
+type DashboardBuilding = {
+  id: string;
+  name: string | null;
+  nameAr: string | null;
+  externalId: string | null;
+  district: string | null;
+  use: string;
+  damagePercent: number;
+  repairCost: number | null;
+  costCurrency: string | null;
+  updatedAt: Date;
+  longitude: number | null;
+  latitude: number | null;
+};
 
 @Injectable()
 export class AssetsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private page<T>(rows: Promise<T[]>, count: Promise<number>, query: PageQueryDto) {
-    return Promise.all([rows, count]).then(([data, total]) => ({ data, meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } }));
+    return Promise.all([rows, count]).then(([data, total]) => ({
+      data,
+      meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) },
+    }));
   }
 
   /** One change-log entry, with who acted, their roles, and the record before and after. */
-  async audit(model: 'building' | 'road' | 'network' | 'networkNode' | 'networkSegment', id: string, action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'SUBMIT' | 'APPROVE' | 'REJECT', before: unknown, after: unknown, actor: RequestActor, tx?: Prisma.TransactionClient) {
-    const eventData = { action, entityType: model, entityId: id, before: before as Prisma.InputJsonValue | undefined, after: after as Prisma.InputJsonValue | undefined, actor: actor.actor, actorId: actor.actorId, actorRole: actor.actorRole, ipAddress: actor.ipAddress, userAgent: actor.userAgent };
-    await (tx ?? this.prisma).auditEvent.create({ data: { ...eventData, ...(model === 'building' ? { buildingId: id } : model === 'road' ? { roadId: id } : model === 'networkSegment' ? { networkSegmentId: id } : {}) } });
+  async audit(
+    model: 'building' | 'road' | 'network' | 'networkNode' | 'networkSegment',
+    id: string,
+    action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'SUBMIT' | 'APPROVE' | 'REJECT',
+    before: unknown,
+    after: unknown,
+    actor: RequestActor,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const eventData = {
+      action,
+      entityType: model,
+      entityId: id,
+      before: before as Prisma.InputJsonValue | undefined,
+      after: after as Prisma.InputJsonValue | undefined,
+      actor: actor.actor,
+      actorId: actor.actorId,
+      actorRole: actor.actorRole,
+      ipAddress: actor.ipAddress,
+      userAgent: actor.userAgent,
+    };
+    await (tx ?? this.prisma).auditEvent.create({
+      data: {
+        ...eventData,
+        ...(model === 'building' ? { buildingId: id } : model === 'road' ? { roadId: id } : model === 'networkSegment' ? { networkSegmentId: id } : {}),
+      },
+    });
   }
 
   private async requireActiveNetwork(networkId: string, actor?: Actor) {
-    const network = await this.prisma.utilityNetwork.findFirst({ where: { id: networkId, deletedAt: null, ...(actor ? networkScope(actor) ?? {} : {}) } });
+    const network = await this.prisma.utilityNetwork.findFirst({ where: { id: networkId, deletedAt: null, ...(actor ? (networkScope(actor) ?? {}) : {}) } });
     if (!network) throw new NotFoundException('Utility network not found.');
     return network;
   }
@@ -268,18 +378,26 @@ export class AssetsService {
 
   /** Deleted records are listed only for roles that may restore them. */
   private deletedAllowed(query: PageQueryDto, actor: Actor) {
-    if (query.includeDeleted && !can(actor, 'records.delete')) throw new ForbiddenException({ message: 'Your role cannot see deleted records.', code: 'FORBIDDEN' });
+    if (query.includeDeleted && !can(actor, 'records.delete'))
+      throw new ForbiddenException({ message: 'Your role cannot see deleted records.', code: 'FORBIDDEN' });
   }
 
   /** A new or moved record must stay inside the actor's neighbourhoods. */
   private assertDistrict(actor: Actor, district: string | null | undefined) {
-    if (district !== undefined && !inScope(actor, district)) throw new ForbiddenException({ message: 'This neighbourhood is outside your assigned areas.', code: 'AREA_FORBIDDEN' });
+    if (district !== undefined && !inScope(actor, district))
+      throw new ForbiddenException({ message: 'This neighbourhood is outside your assigned areas.', code: 'AREA_FORBIDDEN' });
   }
 
   listBuildings(query: PageQueryDto, actor: Actor) {
     this.deletedAllowed(query, actor);
     const where = scoped(listWhere('buildings', query), actor);
-    const rows = this.prisma.building.findMany({ where, orderBy: listOrder('buildings', query) as Prisma.BuildingOrderByWithRelationInput[], skip: (query.page - 1) * query.limit, take: query.limit })
+    const rows = this.prisma.building
+      .findMany({
+        where,
+        orderBy: listOrder('buildings', query) as Prisma.BuildingOrderByWithRelationInput[],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      })
       .then((found) => found.map((row) => withoutHiddenNotes(row, actor)));
     return this.page(rows, this.prisma.building.count({ where }), query);
   }
@@ -289,7 +407,14 @@ export class AssetsService {
   }
 
   async getBuildingByExternalId(externalId: string, actor: Actor) {
-    return withoutHiddenNotes(requireInScope(await this.prisma.building.findFirst({ where: { externalId, deletedAt: null } }), actor, 'Mapped building is not registered in the city database.'), actor);
+    return withoutHiddenNotes(
+      requireInScope(
+        await this.prisma.building.findFirst({ where: { externalId, deletedAt: null } }),
+        actor,
+        'Mapped building is not registered in the city database.',
+      ),
+      actor,
+    );
   }
 
   async createBuilding(dto: CreateBuildingDto, actor: Actor, request: RequestActor) {
@@ -342,11 +467,34 @@ export class AssetsService {
   listRoads(query: PageQueryDto, actor: Actor) {
     this.deletedAllowed(query, actor);
     const where = scoped(listWhere('roads', query), actor);
-    return this.page(this.prisma.road.findMany({ where, orderBy: listOrder('roads', query) as Prisma.RoadOrderByWithRelationInput[], skip: (query.page - 1) * query.limit, take: query.limit }), this.prisma.road.count({ where }), query);
+    return this.page(
+      this.prisma.road
+        .findMany({
+          where,
+          orderBy: listOrder('roads', query) as Prisma.RoadOrderByWithRelationInput[],
+          skip: (query.page - 1) * query.limit,
+          take: query.limit,
+        })
+        .then((found) => found.map((row) => withoutHiddenNotes(row, actor))),
+      this.prisma.road.count({ where }),
+      query,
+    );
   }
 
   async getRoad(id: string, actor: Actor) {
-    return requireInScope(await this.prisma.road.findFirst({ where: { id, deletedAt: null } }), actor, 'Road not found.');
+    return withoutHiddenNotes(requireInScope(await this.prisma.road.findFirst({ where: { id, deletedAt: null } }), actor, 'Road not found.'), actor);
+  }
+
+  /** A road by its external ID (way/123), as the 3D map knows it (data editors start editing its line there). */
+  async getRoadByExternalId(externalId: string, actor: Actor) {
+    return withoutHiddenNotes(
+      requireInScope(
+        await this.prisma.road.findFirst({ where: { externalId, deletedAt: null } }),
+        actor,
+        'Mapped road is not registered in the city database.',
+      ),
+      actor,
+    );
   }
 
   async createRoad(dto: CreateRoadDto, actor: Actor, request: RequestActor) {
@@ -399,7 +547,17 @@ export class AssetsService {
     const base = listWhere('networks', { ...query, condition: undefined } as PageQueryDto); // networks have no condition column
     const limit = networkScope(actor);
     const where = limit ? { AND: [base, limit] } : base;
-    return this.page(this.prisma.utilityNetwork.findMany({ where, include: { _count: { select: { nodes: { where: { deletedAt: null } }, segments: { where: { deletedAt: null } } } } }, orderBy: listOrder('networks', query) as Prisma.UtilityNetworkOrderByWithRelationInput[], skip: (query.page - 1) * query.limit, take: query.limit }), this.prisma.utilityNetwork.count({ where }), query);
+    return this.page(
+      this.prisma.utilityNetwork.findMany({
+        where,
+        include: { _count: { select: { nodes: { where: { deletedAt: null } }, segments: { where: { deletedAt: null } } } } },
+        orderBy: listOrder('networks', query) as Prisma.UtilityNetworkOrderByWithRelationInput[],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.utilityNetwork.count({ where }),
+      query,
+    );
   }
 
   /**
@@ -408,7 +566,9 @@ export class AssetsService {
    * Every count is limited to the actor's neighbourhoods.
    */
   async facets(kind: ListKind, actor: Actor, search?: string) {
-    const model = (kind === 'buildings' ? this.prisma.building : kind === 'roads' ? this.prisma.road : this.prisma.utilityNetwork) as unknown as { count: (args: { where: Where }) => Promise<number> };
+    const model = (kind === 'buildings' ? this.prisma.building : kind === 'roads' ? this.prisma.road : this.prisma.utilityNetwork) as unknown as {
+      count: (args: { where: Where }) => Promise<number>;
+    };
     const limit = kind === 'networks' ? networkScope(actor) : areaScope(actor) ? { district: { in: areaScope(actor) } } : null;
     const searched = searchClause(kind, search);
     const scopedWhere = (extra: Where[] = [], deleted = false): Where => {
@@ -433,7 +593,10 @@ export class AssetsService {
   }
 
   async getNetwork(id: string, actor: Actor) {
-    const item = await this.prisma.utilityNetwork.findFirst({ where: { id, deletedAt: null, ...networkScope(actor) }, include: { _count: { select: { nodes: { where: { deletedAt: null } }, segments: { where: { deletedAt: null } } } } } });
+    const item = await this.prisma.utilityNetwork.findFirst({
+      where: { id, deletedAt: null, ...networkScope(actor) },
+      include: { _count: { select: { nodes: { where: { deletedAt: null } }, segments: { where: { deletedAt: null } } } } },
+    });
     if (!item) throw new NotFoundException('Utility network not found.');
     return item;
   }
@@ -442,7 +605,9 @@ export class AssetsService {
     demandUtility(actor, dto.utilityType);
     this.assertDistrict(actor, dto.district ?? null);
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.utilityNetwork.create({ data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.UtilityNetworkCreateInput });
+      const item = await tx.utilityNetwork.create({
+        data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.UtilityNetworkCreateInput,
+      });
       await this.audit('network', item.id, 'CREATE', undefined, item, request, tx);
       return item;
     });
@@ -454,7 +619,10 @@ export class AssetsService {
     if (dto.utilityType) demandUtility(actor, dto.utilityType);
     this.assertDistrict(actor, dto.district);
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.utilityNetwork.update({ where: { id }, data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.UtilityNetworkUpdateInput });
+      const item = await tx.utilityNetwork.update({
+        where: { id },
+        data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.UtilityNetworkUpdateInput,
+      });
       await this.audit('network', id, 'UPDATE', before, item, request, tx);
       return item;
     });
@@ -487,26 +655,57 @@ export class AssetsService {
 
   listNodes(query: PageQueryDto, actor: Actor, networkId?: string) {
     this.deletedAllowed(query, actor);
-    const where = partScoped({ ...filterQuery(query), network: { is: { deletedAt: null } }, ...(networkId ? { networkId } : {}), ...(query.search ? { OR: ['name', 'externalId'].map((field) => ({ [field]: { contains: query.search, mode: 'insensitive' } })) } : {}) }, actor);
-    return this.page(this.prisma.networkNode.findMany({ where, include: { network: true }, orderBy: { updatedAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit }), this.prisma.networkNode.count({ where }), query);
+    const where = partScoped(
+      {
+        ...filterQuery(query),
+        network: { is: { deletedAt: null } },
+        ...(networkId ? { networkId } : {}),
+        ...(query.search ? { OR: ['name', 'externalId'].map((field) => ({ [field]: { contains: query.search, mode: 'insensitive' } })) } : {}),
+      },
+      actor,
+    );
+    return this.page(
+      this.prisma.networkNode.findMany({
+        where,
+        include: { network: true },
+        orderBy: { updatedAt: 'desc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.networkNode.count({ where }),
+      query,
+    );
   }
 
   async getNode(id: string, actor: Actor) {
-    return requireInScope(await this.prisma.networkNode.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) }, include: { network: true, fromSegments: { where: { deletedAt: null } }, toSegments: { where: { deletedAt: null } } } }), actor, 'Network node not found.');
+    return requireInScope(
+      await this.prisma.networkNode.findFirst({
+        where: { id, deletedAt: null, AND: partWhere(actor) },
+        include: { network: true, fromSegments: { where: { deletedAt: null } }, toSegments: { where: { deletedAt: null } } },
+      }),
+      actor,
+      'Network node not found.',
+    );
   }
 
   async createNode(dto: CreateNetworkNodeDto, actor: Actor, request: RequestActor) {
     this.assertDistrict(actor, dto.district ?? null);
     await this.requireActiveNetwork(dto.networkId, actor);
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.networkNode.create({ data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.NetworkNodeUncheckedCreateInput });
+      const item = await tx.networkNode.create({
+        data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.NetworkNodeUncheckedCreateInput,
+      });
       await this.audit('networkNode', item.id, 'CREATE', undefined, item, request, tx);
       return item;
     });
   }
 
   async updateNode(id: string, dto: UpdateNetworkNodeDto, actor: Actor, request: RequestActor) {
-    const item = requireInScope(await this.prisma.networkNode.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }), actor, 'Network node not found.');
+    const item = requireInScope(
+      await this.prisma.networkNode.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }),
+      actor,
+      'Network node not found.',
+    );
     this.assertDistrict(actor, dto.district);
     if (dto.networkId && dto.networkId !== item.networkId) {
       await this.requireActiveNetwork(dto.networkId, actor);
@@ -517,14 +716,21 @@ export class AssetsService {
       if (fromCount || toCount) throw new ConflictException('Disconnect this node from its active segments before moving it to another network.');
     }
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.networkNode.update({ where: { id }, data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.NetworkNodeUncheckedUpdateInput });
+      const updated = await tx.networkNode.update({
+        where: { id },
+        data: transformData(dto as unknown as Record<string, unknown>, ['Point']) as Prisma.NetworkNodeUncheckedUpdateInput,
+      });
       await this.audit('networkNode', id, 'UPDATE', item, updated, request, tx);
       return updated;
     });
   }
 
   async deleteNode(id: string, actor: Actor, request: RequestActor) {
-    const item = requireInScope(await this.prisma.networkNode.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }), actor, 'Network node not found.');
+    const item = requireInScope(
+      await this.prisma.networkNode.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }),
+      actor,
+      'Network node not found.',
+    );
     const [fromCount, toCount] = await Promise.all([
       this.prisma.networkSegment.count({ where: { fromNodeId: id, deletedAt: null } }),
       this.prisma.networkSegment.count({ where: { toNodeId: id, deletedAt: null } }),
@@ -538,7 +744,11 @@ export class AssetsService {
   }
 
   async restoreNode(id: string, actor: Actor, request: RequestActor) {
-    const before = requireInScope(await this.prisma.networkNode.findFirst({ where: { id, deletedAt: { not: null }, network: { is: { deletedAt: null } }, AND: partWhere(actor) } }), actor, 'Deleted network node not found or its network is archived.');
+    const before = requireInScope(
+      await this.prisma.networkNode.findFirst({ where: { id, deletedAt: { not: null }, network: { is: { deletedAt: null } }, AND: partWhere(actor) } }),
+      actor,
+      'Deleted network node not found or its network is archived.',
+    );
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.networkNode.update({ where: { id }, data: { deletedAt: null } });
       await this.audit('networkNode', id, 'RESTORE', before, item, request, tx);
@@ -548,12 +758,37 @@ export class AssetsService {
 
   listSegments(query: PageQueryDto, actor: Actor, networkId?: string) {
     this.deletedAllowed(query, actor);
-    const where = partScoped({ ...filterQuery(query), network: { is: { deletedAt: null } }, ...(networkId ? { networkId } : {}), ...(query.search ? { OR: ['name', 'externalId', 'material'].map((field) => ({ [field]: { contains: query.search, mode: 'insensitive' } })) } : {}) }, actor);
-    return this.page(this.prisma.networkSegment.findMany({ where, include: { network: true, fromNode: true, toNode: true }, orderBy: { updatedAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit }), this.prisma.networkSegment.count({ where }), query);
+    const where = partScoped(
+      {
+        ...filterQuery(query),
+        network: { is: { deletedAt: null } },
+        ...(networkId ? { networkId } : {}),
+        ...(query.search ? { OR: ['name', 'externalId', 'material'].map((field) => ({ [field]: { contains: query.search, mode: 'insensitive' } })) } : {}),
+      },
+      actor,
+    );
+    return this.page(
+      this.prisma.networkSegment.findMany({
+        where,
+        include: { network: true, fromNode: true, toNode: true },
+        orderBy: { updatedAt: 'desc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.networkSegment.count({ where }),
+      query,
+    );
   }
 
   async getSegment(id: string, actor: Actor) {
-    return requireInScope(await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: null, network: { is: { deletedAt: null } }, AND: partWhere(actor) }, include: { network: true, fromNode: true, toNode: true } }), actor, 'Network segment not found.');
+    return requireInScope(
+      await this.prisma.networkSegment.findFirst({
+        where: { id, deletedAt: null, network: { is: { deletedAt: null } }, AND: partWhere(actor) },
+        include: { network: true, fromNode: true, toNode: true },
+      }),
+      actor,
+      'Network segment not found.',
+    );
   }
 
   async createSegment(dto: CreateNetworkSegmentDto, actor: Actor, request: RequestActor) {
@@ -561,26 +796,39 @@ export class AssetsService {
     await this.requireActiveNetwork(dto.networkId, actor);
     await this.requireNetworkNodes(dto.networkId, [dto.fromNodeId, dto.toNodeId]);
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.networkSegment.create({ data: transformData(dto as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.NetworkSegmentUncheckedCreateInput });
+      const item = await tx.networkSegment.create({
+        data: transformData(dto as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.NetworkSegmentUncheckedCreateInput,
+      });
       await this.audit('networkSegment', item.id, 'CREATE', undefined, item, request, tx);
       return item;
     });
   }
 
   async updateSegment(id: string, dto: UpdateNetworkSegmentDto, actor: Actor, request: RequestActor) {
-    const before = requireInScope(await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }), actor, 'Network segment not found.');
+    const before = requireInScope(
+      await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }),
+      actor,
+      'Network segment not found.',
+    );
     this.assertDistrict(actor, dto.district);
     if (dto.networkId && dto.networkId !== before.networkId) await this.requireActiveNetwork(dto.networkId, actor);
     await this.requireNetworkNodes(dto.networkId ?? before.networkId, [dto.fromNodeId, dto.toNodeId]);
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.networkSegment.update({ where: { id }, data: transformData(dto as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.NetworkSegmentUncheckedUpdateInput });
+      const item = await tx.networkSegment.update({
+        where: { id },
+        data: transformData(dto as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.NetworkSegmentUncheckedUpdateInput,
+      });
       await this.audit('networkSegment', id, 'UPDATE', before, item, request, tx);
       return item;
     });
   }
 
   async deleteSegment(id: string, actor: Actor, request: RequestActor) {
-    const before = requireInScope(await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }), actor, 'Network segment not found.');
+    const before = requireInScope(
+      await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: null, AND: partWhere(actor) } }),
+      actor,
+      'Network segment not found.',
+    );
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.networkSegment.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit('networkSegment', id, 'DELETE', before, item, request, tx);
@@ -589,7 +837,11 @@ export class AssetsService {
   }
 
   async restoreSegment(id: string, actor: Actor, request: RequestActor) {
-    const before = requireInScope(await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: { not: null }, network: { is: { deletedAt: null } }, AND: partWhere(actor) } }), actor, 'Deleted network segment not found or its network is archived.');
+    const before = requireInScope(
+      await this.prisma.networkSegment.findFirst({ where: { id, deletedAt: { not: null }, network: { is: { deletedAt: null } }, AND: partWhere(actor) } }),
+      actor,
+      'Deleted network segment not found or its network is archived.',
+    );
     await this.requireNetworkNodes(before.networkId, [before.fromNodeId ?? undefined, before.toNodeId ?? undefined]);
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.networkSegment.update({ where: { id }, data: { deletedAt: null } });
@@ -604,15 +856,29 @@ export class AssetsService {
     const attention = { OR: [{ status: { in: ['DAMAGED', 'DESTROYED'] } }, { condition: { in: ['POOR', 'CRITICAL'] } }] };
     const network = networkScope(actor);
     // Each kind only for the roles that read it (a utility company: its own network parts only).
-    const seesBuildings = can(actor, 'buildings.view'), seesRoads = can(actor, 'roads.view'), seesNetworks = can(actor, 'networks.view');
+    const seesBuildings = can(actor, 'buildings.view'),
+      seesRoads = can(actor, 'roads.view'),
+      seesNetworks = can(actor, 'networks.view');
     const zero = Promise.resolve(0);
     const [buildings, roads, networks, nodes, segments, damagedBuildings, damagedRoads, damagedSegments] = await Promise.all([
-      seesBuildings ? this.prisma.building.count({ where: scoped(live, actor) }) : zero, seesRoads ? this.prisma.road.count({ where: scoped(live, actor) }) : zero,
+      seesBuildings ? this.prisma.building.count({ where: scoped(live, actor) }) : zero,
+      seesRoads ? this.prisma.road.count({ where: scoped(live, actor) }) : zero,
       seesNetworks ? this.prisma.utilityNetwork.count({ where: network ? { AND: [live, network] } : live }) : zero,
-      seesNetworks ? this.prisma.networkNode.count({ where: partScoped(live, actor) }) : zero, seesNetworks ? this.prisma.networkSegment.count({ where: partScoped(live, actor) }) : zero,
-      seesBuildings ? this.prisma.building.count({ where: scoped({ ...live, ...attention }, actor) }) : zero, seesRoads ? this.prisma.road.count({ where: scoped({ ...live, ...attention }, actor) }) : zero, seesNetworks ? this.prisma.networkSegment.count({ where: partScoped({ ...live, ...attention }, actor) }) : zero,
+      seesNetworks ? this.prisma.networkNode.count({ where: partScoped(live, actor) }) : zero,
+      seesNetworks ? this.prisma.networkSegment.count({ where: partScoped(live, actor) }) : zero,
+      seesBuildings ? this.prisma.building.count({ where: scoped({ ...live, ...attention }, actor) }) : zero,
+      seesRoads ? this.prisma.road.count({ where: scoped({ ...live, ...attention }, actor) }) : zero,
+      seesNetworks ? this.prisma.networkSegment.count({ where: partScoped({ ...live, ...attention }, actor) }) : zero,
     ]);
-    return { buildings, roads, networks, nodes, segments, total: buildings + roads + nodes + segments, damaged: damagedBuildings + damagedRoads + damagedSegments };
+    return {
+      buildings,
+      roads,
+      networks,
+      nodes,
+      segments,
+      total: buildings + roads + nodes + segments,
+      damaged: damagedBuildings + damagedRoads + damagedSegments,
+    };
   }
 
   /**
@@ -628,7 +894,13 @@ export class AssetsService {
     if (!can(actor, 'security.view')) clauses.push({ entityType: { notIn: [...ADMIN_ENTITY_TYPES] } });
     const term = query.search?.trim();
     if (term) {
-      const named = { OR: [{ name: { contains: term, mode: 'insensitive' as const } }, { nameAr: { contains: term, mode: 'insensitive' as const } }, { externalId: { contains: term, mode: 'insensitive' as const } }] };
+      const named = {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' as const } },
+          { nameAr: { contains: term, mode: 'insensitive' as const } },
+          { externalId: { contains: term, mode: 'insensitive' as const } },
+        ],
+      };
       clauses.push({ OR: [{ actor: { contains: term, mode: 'insensitive' } }, { building: { is: named } }, { road: { is: named } }] });
     }
     if (query.actor) clauses.push({ actor: query.actor });
@@ -640,13 +912,24 @@ export class AssetsService {
     const where: Prisma.AuditEventWhereInput = clauses.length ? { AND: clauses } : {};
     const named = { select: { id: true, name: true, nameAr: true, externalId: true, deletedAt: true } };
     const [rows, total] = await Promise.all([
-      this.prisma.auditEvent.findMany({ where, include: { building: named, road: named, networkSegment: { select: { id: true, name: true, network: { select: { name: true, nameAr: true } } } } }, orderBy: { createdAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.prisma.auditEvent.findMany({
+        where,
+        include: { building: named, road: named, networkSegment: { select: { id: true, name: true, network: { select: { name: true, nameAr: true } } } } },
+        orderBy: { createdAt: 'desc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
       this.prisma.auditEvent.count({ where }),
     ]);
     const names = await this.actorNames(rows.map((row) => row.actor));
     const notes = can(actor, 'notes.view');
     // IP address and user agent stay in the database; the change log shows who changed what, and when.
-    const data = rows.map(({ ipAddress: _ip, userAgent: _agent, ...row }) => ({ ...row, before: notes ? row.before : stripNote(row.before), after: notes ? row.after : stripNote(row.after), actorName: row.actor ? names.get(row.actor) ?? null : null }));
+    const data = rows.map(({ ipAddress: _ip, userAgent: _agent, ...row }) => ({
+      ...row,
+      before: notes ? row.before : stripNote(row.before),
+      after: notes ? row.after : stripNote(row.after),
+      actorName: row.actor ? (names.get(row.actor) ?? null) : null,
+    }));
     return { data, meta: { page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) } };
   }
 
@@ -698,8 +981,12 @@ export class AssetsService {
     const types = utilityScope(actor) as string[];
     const limitedTypes = types.length < ALL_UTILITY_TYPES.length;
     const netUtility = limitedTypes ? Prisma.sql`AND n."utilityType"::text = ANY(${types}::text[])` : Prisma.empty;
-    const partUtility = limitedTypes ? Prisma.sql`AND "networkId" IN (SELECT id FROM "UtilityNetwork" WHERE "utilityType"::text = ANY(${types}::text[]))` : Prisma.empty;
-    const networkInArea = scope ? Prisma.sql`AND (btrim(n.district) = ANY(${scope}::text[]) OR EXISTS (SELECT 1 FROM "NetworkSegment" s WHERE s."networkId" = n.id AND s."deletedAt" IS NULL AND btrim(s.district) = ANY(${scope}::text[])) OR EXISTS (SELECT 1 FROM "NetworkNode" o WHERE o."networkId" = n.id AND o."deletedAt" IS NULL AND btrim(o.district) = ANY(${scope}::text[])))` : Prisma.empty;
+    const partUtility = limitedTypes
+      ? Prisma.sql`AND "networkId" IN (SELECT id FROM "UtilityNetwork" WHERE "utilityType"::text = ANY(${types}::text[]))`
+      : Prisma.empty;
+    const networkInArea = scope
+      ? Prisma.sql`AND (btrim(n.district) = ANY(${scope}::text[]) OR EXISTS (SELECT 1 FROM "NetworkSegment" s WHERE s."networkId" = n.id AND s."deletedAt" IS NULL AND btrim(s.district) = ANY(${scope}::text[])) OR EXISTS (SELECT 1 FROM "NetworkNode" o WHERE o."networkId" = n.id AND o."deletedAt" IS NULL AND btrim(o.district) = ANY(${scope}::text[])))`
+      : Prisma.empty;
     const [[stats], levels, districts, uses, costs, mostDamaged, [counts], [lastEvent], [bounds], networkTypes, pendingReview] = await Promise.all([
       this.prisma.$queryRaw<DashboardStats[]>`
         SELECT count(*)::int AS total,
@@ -763,9 +1050,24 @@ export class AssetsService {
 
     let footprint: { bounds: [number, number, number, number]; columns: number; rows: number; cells: number[]; max: number } | null = null;
     let damagedPoints: { id: string; longitude: number; latitude: number; damagePercent: number }[] = [];
-    if (bounds?.west != null && bounds.east != null && bounds.south != null && bounds.north != null && bounds.east > bounds.west && bounds.north > bounds.south) {
+    if (
+      bounds?.west != null &&
+      bounds.east != null &&
+      bounds.south != null &&
+      bounds.north != null &&
+      bounds.east > bounds.west &&
+      bounds.north > bounds.south
+    ) {
       const columns = 96;
-      const rows = Math.max(24, Math.min(96, Math.round(columns * (bounds.north - bounds.south) / ((bounds.east - bounds.west) * Math.cos(((bounds.north + bounds.south) / 2) * Math.PI / 180)))));
+      const rows = Math.max(
+        24,
+        Math.min(
+          96,
+          Math.round(
+            (columns * (bounds.north - bounds.south)) / ((bounds.east - bounds.west) * Math.cos((((bounds.north + bounds.south) / 2) * Math.PI) / 180)),
+          ),
+        ),
+      );
       const [cells, points] = await Promise.all([
         this.prisma.$queryRaw<{ col: number; row: number; count: number }[]>`
           WITH c AS (SELECT (("minLongitude" + "maxLongitude") / 2)::float8 AS lon, (("minLatitude" + "maxLatitude") / 2)::float8 AS lat FROM ${B} WHERE ${live})
@@ -778,7 +1080,8 @@ export class AssetsService {
       ]);
       const grid = Array.from({ length: columns * rows }, () => 0);
       for (const cell of cells) {
-        const col = Math.min(columns - 1, Math.max(0, Number(cell.col))), row = Math.min(rows - 1, Math.max(0, Number(cell.row)));
+        const col = Math.min(columns - 1, Math.max(0, Number(cell.col))),
+          row = Math.min(rows - 1, Math.max(0, Number(cell.row)));
         grid[row * columns + col] += cell.count;
       }
       footprint = { bounds: [bounds.west, bounds.south, bounds.east, bounds.north], columns, rows, cells: grid, max: Math.max(0, ...grid) };
@@ -788,23 +1091,56 @@ export class AssetsService {
     let recentChanges: unknown[] | null = null;
     if (canAny(actor, 'audit.view', 'audit.view_own')) {
       const own = can(actor, 'audit.view') ? {} : { actorId: actor.id };
-      const events = await this.prisma.auditEvent.findMany({ where: { entityType: { notIn: ['initial_map_import', ...ADMIN_ENTITY_TYPES] }, ...own }, select: { id: true, action: true, entityType: true, entityId: true, actor: true, actorRole: true, before: true, after: true, createdAt: true, building: { select: { name: true, nameAr: true, externalId: true } }, road: { select: { name: true, nameAr: true } } }, orderBy: { createdAt: 'desc' }, take: 10 });
+      const events = await this.prisma.auditEvent.findMany({
+        where: { entityType: { notIn: ['initial_map_import', ...ADMIN_ENTITY_TYPES] }, ...own },
+        select: {
+          id: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          actor: true,
+          actorRole: true,
+          before: true,
+          after: true,
+          createdAt: true,
+          building: { select: { name: true, nameAr: true, externalId: true } },
+          road: { select: { name: true, nameAr: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      });
       const names = await this.actorNames(events.map((event) => event.actor));
       const notes = can(actor, 'notes.view');
-      recentChanges = events.map((event) => ({ ...event, before: notes ? event.before : stripNote(event.before), after: notes ? event.after : stripNote(event.after), actorName: event.actor ? names.get(event.actor) ?? null : null }));
+      recentChanges = events.map((event) => ({
+        ...event,
+        before: notes ? event.before : stripNote(event.before),
+        after: notes ? event.after : stripNote(event.after),
+        actorName: event.actor ? (names.get(event.actor) ?? null) : null,
+      }));
     }
 
     const distribution = Object.fromEntries(DAMAGE_BINS.map((bin) => [bin.tone, levels.find((level) => level.tone === bin.tone)?.count ?? 0]));
     // Building figures (damage, costs, heritage, uses) only for roles that read buildings; roads only with roads.view;
     // the network figures follow the utility scope above. A utility company gets its networks and the footprint.
-    const seesBuildings = can(actor, 'buildings.view'), seesRoads = can(actor, 'roads.view'), seesNetworks = can(actor, 'networks.view');
+    const seesBuildings = can(actor, 'buildings.view'),
+      seesRoads = can(actor, 'roads.view'),
+      seesNetworks = can(actor, 'networks.view');
     return {
-      buildings: !seesBuildings ? null : {
-        total: stats.total, assessed: stats.assessed, unassessed: stats.total - stats.assessed, damaged: stats.damaged, severe: stats.severe,
-        destroyed: stats.destroyed, heritage: stats.heritage, averageDamage: stats.averageDamage, distribution,
-        coverage: { district: stats.withDistrict, use: stats.withUse, cost: stats.withCost },
-        costs,
-      },
+      buildings: !seesBuildings
+        ? null
+        : {
+            total: stats.total,
+            assessed: stats.assessed,
+            unassessed: stats.total - stats.assessed,
+            damaged: stats.damaged,
+            severe: stats.severe,
+            destroyed: stats.destroyed,
+            heritage: stats.heritage,
+            averageDamage: stats.averageDamage,
+            distribution,
+            coverage: { district: stats.withDistrict, use: stats.withUse, cost: stats.withCost },
+            costs,
+          },
       byDistrict: seesBuildings ? districts : [],
       byUse: seesBuildings ? uses : [],
       roads: seesRoads ? { total: counts.roads, attention: counts.roadsAttention } : null,
@@ -825,12 +1161,23 @@ export class AssetsService {
   async costWorklist(actor: Actor, page = 1, limit = 25) {
     const where = scoped({ deletedAt: null, damagePercent: { gt: 0 }, repairCost: null }, actor);
     const [rows, total, totals] = await Promise.all([
-      this.prisma.building.findMany({ where, orderBy: [{ damagePercent: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit }),
+      this.prisma.building.findMany({
+        where,
+        orderBy: [{ damagePercent: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
       this.prisma.building.count({ where }),
-      this.prisma.building.groupBy({ by: ['costCurrency'], where: scoped({ deletedAt: null, repairCost: { not: null } }, actor), _sum: { repairCost: true }, _count: { _all: true } }),
+      this.prisma.building.groupBy({
+        by: ['costCurrency'],
+        where: scoped({ deletedAt: null, repairCost: { not: null } }, actor),
+        _sum: { repairCost: true },
+        _count: { _all: true },
+      }),
     ]);
     return {
-      data: rows.map((row) => withoutHiddenNotes(row, actor)), meta: { page, limit, total, pages: Math.ceil(total / limit) },
+      data: rows.map((row) => withoutHiddenNotes(row, actor)),
+      meta: { page, limit, total, pages: Math.ceil(total / limit) },
       costs: totals.map((row) => ({ currency: row.costCurrency ?? 'USD', total: Number(row._sum.repairCost ?? 0), buildings: row._count._all })),
     };
   }
@@ -845,7 +1192,11 @@ export class AssetsService {
       this.prisma.building.count({ where: scoped({ deletedAt: null, heritageProtected: true }, actor) }),
       this.prisma.building.count({ where: scoped({ deletedAt: null, heritageProtected: true, ...missing }, actor) }),
     ]);
-    return { data: rows.map((row) => withoutHiddenNotes(row, actor)), meta: { page, limit, total, pages: Math.ceil(total / limit) }, counts: { protected: protectedCount, missing: missingCount } };
+    return {
+      data: rows.map((row) => withoutHiddenNotes(row, actor)),
+      meta: { page, limit, total, pages: Math.ceil(total / limit) },
+      counts: { protected: protectedCount, missing: missingCount },
+    };
   }
 
   private csv(columns: string[], rows: Record<string, unknown>[]) {
@@ -871,7 +1222,32 @@ export class AssetsService {
              round(((("minLongitude" + "maxLongitude") / 2))::numeric, 7)::float8 AS longitude, round(((("minLatitude" + "maxLatitude") / 2))::numeric, 7)::float8 AS latitude,
              "editorNote", to_char("updatedAt", 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "updatedAt"
       FROM "Building" WHERE "deletedAt" IS NULL ${scope ? Prisma.sql`AND btrim(district) = ANY(${scope}::text[])` : Prisma.empty} ORDER BY "externalId" NULLS LAST, id`;
-    const columns = ['id', 'externalId', 'nameAr', 'name', 'use', 'status', 'condition', 'district', 'address', 'damagePercent', 'repairCost', 'costCurrency', 'heritageProtected', 'material', 'levels', 'heightMeters', 'footprintAreaSqm', 'constructionYear', 'inspectionDate', 'nextInspectionDate', 'longitude', 'latitude', ...(notes ? ['editorNote'] : []), 'updatedAt'];
+    const columns = [
+      'id',
+      'externalId',
+      'nameAr',
+      'name',
+      'use',
+      'status',
+      'condition',
+      'district',
+      'address',
+      'damagePercent',
+      'repairCost',
+      'costCurrency',
+      'heritageProtected',
+      'material',
+      'levels',
+      'heightMeters',
+      'footprintAreaSqm',
+      'constructionYear',
+      'inspectionDate',
+      'nextInspectionDate',
+      'longitude',
+      'latitude',
+      ...(notes ? ['editorNote'] : []),
+      'updatedAt',
+    ];
     return this.csv(columns, rows);
   }
 
@@ -891,17 +1267,57 @@ export class AssetsService {
   async geojson(actor: Actor) {
     const live = { deletedAt: null };
     const [buildings, roads, nodes, segments] = await Promise.all([
-      this.prisma.building.findMany({ where: scoped(live, actor), select: { id: true, externalId: true, name: true, nameAr: true, use: true, status: true, condition: true, district: true, damagePercent: true, repairCost: true, costCurrency: true, heritageProtected: true, geometry: true } }),
-      this.prisma.road.findMany({ where: scoped(live, actor), select: { id: true, externalId: true, name: true, nameAr: true, roadClass: true, status: true, condition: true, district: true, geometry: true } }),
+      this.prisma.building.findMany({
+        where: scoped(live, actor),
+        select: {
+          id: true,
+          externalId: true,
+          name: true,
+          nameAr: true,
+          use: true,
+          status: true,
+          condition: true,
+          district: true,
+          damagePercent: true,
+          repairCost: true,
+          costCurrency: true,
+          heritageProtected: true,
+          geometry: true,
+        },
+      }),
+      this.prisma.road.findMany({
+        where: scoped(live, actor),
+        select: { id: true, externalId: true, name: true, nameAr: true, roadClass: true, status: true, condition: true, district: true, geometry: true },
+      }),
       this.prisma.networkNode.findMany({ where: partScoped(live, actor), include: { network: { select: { utilityType: true, name: true, source: true } } } }),
-      this.prisma.networkSegment.findMany({ where: partScoped(live, actor), include: { network: { select: { utilityType: true, name: true, source: true } } } }),
+      this.prisma.networkSegment.findMany({
+        where: partScoped(live, actor),
+        include: { network: { select: { utilityType: true, name: true, source: true } } },
+      }),
     ]);
     const feature = (kind: string, item: { id: string; geometry: unknown; [key: string]: unknown }) => {
       const { id, geometry: shape, network, minLongitude: _a, minLatitude: _b, maxLongitude: _c, maxLatitude: _d, ...properties } = item;
       const net = network as { utilityType: string; name: string; source: string | null } | undefined;
-      return { type: 'Feature', id, geometry: shape, properties: { kind, ...properties, ...(net ? { utilityType: net.utilityType, networkName: net.name, sampleData: (properties.source ?? net.source) === 'simulated' } : {}) } };
+      return {
+        type: 'Feature',
+        id,
+        geometry: shape,
+        properties: {
+          kind,
+          ...properties,
+          ...(net ? { utilityType: net.utilityType, networkName: net.name, sampleData: (properties.source ?? net.source) === 'simulated' } : {}),
+        },
+      };
     };
-    return { type: 'FeatureCollection', features: [...buildings.map((item) => feature('building', item)), ...roads.map((item) => feature('road', item)), ...nodes.map((item) => feature('network-node', item)), ...segments.map((item) => feature('network-segment', item))] };
+    return {
+      type: 'FeatureCollection',
+      features: [
+        ...buildings.map((item) => feature('building', item)),
+        ...roads.map((item) => feature('road', item)),
+        ...nodes.map((item) => feature('network-node', item)),
+        ...segments.map((item) => feature('network-segment', item)),
+      ],
+    };
   }
 
   /**
@@ -914,19 +1330,114 @@ export class AssetsService {
     const pending = includePending && can(actor, 'assessments.approve');
     const overlaps = { maxLongitude: { gte: minLon }, minLongitude: { lte: maxLon }, maxLatitude: { gte: minLat }, minLatitude: { lte: maxLat } };
     const mapManagedOnly = { OR: [{ source: null }, { source: { not: importedMapSource } }] };
-    const pendingIds = pending ? (await this.prisma.assessment.findMany({ where: scoped({ status: 'SUBMITTED', entityType: 'building' }, actor), select: { buildingId: true } })).map((row) => row.buildingId).filter((id): id is string => Boolean(id)) : [];
+    // Pending damage only: a pending data edit (shape or data) is shown to its author alone, never on everyone's map.
+    const pendingIds = pending
+      ? (
+          await this.prisma.assessment.findMany({
+            where: scoped({ status: 'SUBMITTED', entityType: 'building', kind: 'DAMAGE' }, actor),
+            select: { buildingId: true },
+          })
+        )
+          .map((row) => row.buildingId)
+          .filter((id): id is string => Boolean(id))
+      : [];
     // Roles that do not read buildings (utility companies) get no building overlay: no damage, costs or notes.
-    const seesBuildings = can(actor, 'buildings.view'), seesRoads = can(actor, 'roads.view');
+    const seesBuildings = can(actor, 'buildings.view'),
+      seesRoads = can(actor, 'roads.view');
+    // Imported records whose data or shape was changed by an approved data edit are sent too, so the map draws the
+    // approved shape instead of the one in the local files.
+    const edited = await this.prisma.assessment.findMany({
+      where: { kind: 'DATA_EDIT', status: 'APPROVED', entityType: { in: ['building', 'road'] } },
+      select: { entityType: true, entityId: true },
+      distinct: ['entityType', 'entityId'],
+    });
+    const editedBuildings = edited.filter((row) => row.entityType === 'building').map((row) => row.entityId),
+      editedRoads = edited.filter((row) => row.entityType === 'road').map((row) => row.entityId);
     const [buildingIds, roadIds] = await Promise.all([
-      !seesBuildings ? [] :
-      // Imported buildings are already drawn from local files; send them only when an editor changed how they look (colour, note, damage).
-      this.prisma.building.findMany({ where: scoped({ ...overlaps, deletedAt: null, OR: [...mapManagedOnly.OR, { displayColor: { not: null } }, { editorNote: { not: null } }, { damagePercent: { gt: 0 } }, { repairCost: { not: null } }, ...(pendingIds.length ? [{ id: { in: pendingIds } }] : [])] }, actor), select: { id: true }, orderBy: { id: 'asc' }, take: 5000 }),
-      !seesRoads ? [] : this.prisma.road.findMany({ where: scoped({ ...overlaps, deletedAt: null, ...mapManagedOnly }, actor), select: { id: true }, orderBy: { id: 'asc' }, take: 5000 }),
+      !seesBuildings
+        ? []
+        : // Imported buildings are already drawn from local files; send them only when an editor changed how they look (colour, note, damage).
+          this.prisma.building.findMany({
+            where: scoped(
+              {
+                ...overlaps,
+                deletedAt: null,
+                OR: [
+                  ...mapManagedOnly.OR,
+                  { displayColor: { not: null } },
+                  { editorNote: { not: null } },
+                  { damagePercent: { gt: 0 } },
+                  { repairCost: { not: null } },
+                  ...(pendingIds.length ? [{ id: { in: pendingIds } }] : []),
+                  ...(editedBuildings.length ? [{ id: { in: editedBuildings } }] : []),
+                ],
+              },
+              actor,
+            ),
+            select: { id: true },
+            orderBy: { id: 'asc' },
+            take: 5000,
+          }),
+      !seesRoads
+        ? []
+        : this.prisma.road.findMany({
+            where: scoped({ ...overlaps, deletedAt: null, OR: [...mapManagedOnly.OR, ...(editedRoads.length ? [{ id: { in: editedRoads } }] : [])] }, actor),
+            select: { id: true },
+            orderBy: { id: 'asc' },
+            take: 5000,
+          }),
     ]);
     const [buildings, roads, submitted] = await Promise.all([
-      buildingIds.length ? this.prisma.building.findMany({ where: { id: { in: buildingIds.map(({ id }) => id) }, deletedAt: null }, select: { id: true, externalId: true, name: true, nameAr: true, use: true, status: true, condition: true, levels: true, heightMeters: true, district: true, displayColor: true, editorNote: true, damagePercent: true, repairCost: true, costCurrency: true, geometry: true } }) : [],
-      roadIds.length ? this.prisma.road.findMany({ where: { id: { in: roadIds.map(({ id }) => id) }, deletedAt: null }, select: { id: true, externalId: true, name: true, nameAr: true, roadClass: true, surface: true, status: true, condition: true, district: true, geometry: true } }) : [],
-      pendingIds.length ? this.prisma.assessment.findMany({ where: { status: 'SUBMITTED', buildingId: { in: pendingIds } }, orderBy: { submittedAt: 'asc' }, select: { buildingId: true, changes: true } }) : [],
+      buildingIds.length
+        ? this.prisma.building.findMany({
+            where: { id: { in: buildingIds.map(({ id }) => id) }, deletedAt: null },
+            select: {
+              id: true,
+              externalId: true,
+              name: true,
+              nameAr: true,
+              use: true,
+              status: true,
+              condition: true,
+              levels: true,
+              heightMeters: true,
+              district: true,
+              displayColor: true,
+              editorNote: true,
+              damagePercent: true,
+              repairCost: true,
+              costCurrency: true,
+              geometry: true,
+            },
+          })
+        : [],
+      roadIds.length
+        ? this.prisma.road.findMany({
+            where: { id: { in: roadIds.map(({ id }) => id) }, deletedAt: null },
+            select: {
+              id: true,
+              externalId: true,
+              name: true,
+              nameAr: true,
+              roadClass: true,
+              surface: true,
+              status: true,
+              condition: true,
+              district: true,
+              lanes: true,
+              widthMeters: true,
+              oneWay: true,
+              geometry: true,
+            },
+          })
+        : [],
+      pendingIds.length
+        ? this.prisma.assessment.findMany({
+            where: { status: 'SUBMITTED', kind: 'DAMAGE', buildingId: { in: pendingIds } },
+            orderBy: { submittedAt: 'asc' },
+            select: { buildingId: true, changes: true },
+          })
+        : [],
     ]);
     const pendingChanges = new Map(submitted.map((row) => [row.buildingId!, row.changes as Record<string, unknown>]));
     const notes = can(actor, 'notes.view');
@@ -936,13 +1447,28 @@ export class AssetsService {
       features: [
         ...buildings.map((approved) => {
           const changes = pendingChanges.get(approved.id);
-          const item = changes ? { ...approved, ...pick(changes, ['damagePercent', 'status', 'condition', 'geometry']) } as typeof approved : approved;
+          const item = changes ? ({ ...approved, ...pick(changes, ['damagePercent', 'status', 'condition', 'geometry']) } as typeof approved) : approved;
           const editorNote = notes ? item.editorNote : null;
           return {
-            type: 'Feature', id: item.externalId ?? item.id, geometry: item.geometry,
+            type: 'Feature',
+            id: item.externalId ?? item.id,
+            geometry: item.geometry,
             properties: {
-              assetId: item.id, pending: Boolean(changes),
-              kind: 'building', source: 'city-assets-database', name: item.name, nameAr: item.nameAr, district: item.district, status: item.status, condition: item.condition, displayColor: item.displayColor, editorNote, damagePercent: item.damagePercent, repairCost: item.repairCost == null ? null : Number(item.repairCost), costCurrency: item.costCurrency,
+              assetId: item.id,
+              pending: Boolean(changes),
+              edited: editedBuildings.includes(item.id),
+              kind: 'building',
+              source: 'city-assets-database',
+              name: item.name,
+              nameAr: item.nameAr,
+              district: item.district,
+              status: item.status,
+              condition: item.condition,
+              displayColor: item.displayColor,
+              editorNote,
+              damagePercent: item.damagePercent,
+              repairCost: item.repairCost == null ? null : Number(item.repairCost),
+              costCurrency: item.costCurrency,
               tags: {
                 ...(item.displayColor ? { 'building:colour': item.displayColor } : {}),
                 ...(editorNote ? { 'editor:note': editorNote } : {}),
@@ -958,9 +1484,19 @@ export class AssetsService {
           };
         }),
         ...roads.map((item) => ({
-          type: 'Feature', id: item.externalId ?? item.id, geometry: item.geometry,
+          type: 'Feature',
+          id: item.externalId ?? item.id,
+          geometry: item.geometry,
           properties: {
-            kind: 'road', source: 'city-assets-database', name: item.name, nameAr: item.nameAr, district: item.district, status: item.status, condition: item.condition,
+            kind: 'road',
+            assetId: item.id,
+            edited: editedRoads.includes(item.id),
+            source: 'city-assets-database',
+            name: item.name,
+            nameAr: item.nameAr,
+            district: item.district,
+            status: item.status,
+            condition: item.condition,
             tags: {
               osm_id: item.externalId ?? item.id,
               highway: item.roadClass.toLowerCase(),
@@ -989,8 +1525,19 @@ export const ADMIN_ENTITY_TYPES = ['user', 'role', 'neighborhood', 'settings'] a
 
 /** minLongitude,minLatitude,maxLongitude,maxLatitude in WGS84, at most one degree on each side. */
 export function parseBbox(rawBbox: string) {
-  const bbox = String(rawBbox ?? '').split(',').map(Number);
-  if (bbox.length !== 4 || bbox.some((value) => !Number.isFinite(value)) || bbox[0] < -180 || bbox[2] > 180 || bbox[1] < -90 || bbox[3] > 90 || bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) {
+  const bbox = String(rawBbox ?? '')
+    .split(',')
+    .map(Number);
+  if (
+    bbox.length !== 4 ||
+    bbox.some((value) => !Number.isFinite(value)) ||
+    bbox[0] < -180 ||
+    bbox[2] > 180 ||
+    bbox[1] < -90 ||
+    bbox[3] > 90 ||
+    bbox[0] >= bbox[2] ||
+    bbox[1] >= bbox[3]
+  ) {
     throw new BadRequestException('bbox must be minLongitude,minLatitude,maxLongitude,maxLatitude in WGS84.');
   }
   if (bbox[2] - bbox[0] > 1 || bbox[3] - bbox[1] > 1) throw new BadRequestException('Map requests are limited to a 1 degree by 1 degree area.');

@@ -34,28 +34,45 @@ export const DEFAULT_CONFIDENCE_THRESHOLD = 0.8;
 
 export type Suggestion = {
   /** The most likely of the three classes and its probability. */
-  label: string; confidence: number; probabilities: Record<string, number>;
+  label: string;
+  confidence: number;
+  probabilities: Record<string, number>;
   /** P(severe): the main line in the app and dashboard ("Severe" when it is the most likely class). */
   severeProbability: number;
   /** The top-class probability reached the threshold: only then is a level pre-selected. */
-  confident: boolean; threshold: number;
-  modelVersion: string | null; photos: number;
+  confident: boolean;
+  threshold: number;
+  modelVersion: string | null;
+  photos: number;
 };
 
 /**
  * One suggestion from several photos: the class probabilities are averaged, then the most likely class wins. Photos
  * without a result (no model when they were uploaded) are left out; null when none has one.
  */
-export function combine(results: { probabilities: Record<string, number> | null | undefined; modelVersion?: string | null }[], threshold = DEFAULT_CONFIDENCE_THRESHOLD): Suggestion | null {
-  const scored = results.filter((result): result is { probabilities: Record<string, number>; modelVersion?: string | null } => Boolean(result.probabilities && Object.keys(result.probabilities).length));
+export function combine(
+  results: { probabilities: Record<string, number> | null | undefined; modelVersion?: string | null }[],
+  threshold = DEFAULT_CONFIDENCE_THRESHOLD,
+): Suggestion | null {
+  const scored = results.filter((result): result is { probabilities: Record<string, number>; modelVersion?: string | null } =>
+    Boolean(result.probabilities && Object.keys(result.probabilities).length),
+  );
   if (!scored.length) return null;
   const classes = Object.keys(scored[0].probabilities);
-  const probabilities = Object.fromEntries(classes.map((name) => [name, round(scored.reduce((total, result) => total + (result.probabilities[name] ?? 0), 0) / scored.length)]));
+  const probabilities = Object.fromEntries(
+    classes.map((name) => [name, round(scored.reduce((total, result) => total + (result.probabilities[name] ?? 0), 0) / scored.length)]),
+  );
   const label = classes.reduce((best, name) => (probabilities[name] > probabilities[best] ? name : best), classes[0]);
   const versions = [...new Set(scored.map((result) => result.modelVersion).filter(Boolean))];
   return {
-    label, confidence: probabilities[label], probabilities, severeProbability: probabilities.severe ?? 0,
-    confident: probabilities[label] >= threshold, threshold, modelVersion: versions.join(', ') || null, photos: scored.length,
+    label,
+    confidence: probabilities[label],
+    probabilities,
+    severeProbability: probabilities.severe ?? 0,
+    confident: probabilities[label] >= threshold,
+    threshold,
+    modelVersion: versions.join(', ') || null,
+    photos: scored.length,
   };
 }
 

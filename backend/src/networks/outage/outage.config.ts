@@ -17,7 +17,13 @@ export const SOURCE_KINDS: Record<UtilityType, readonly NetworkNodeKind[]> = {
 };
 
 /** Flow runs away from the sources, except in drainage networks, where it runs toward them. */
-export const FLOWS_TO_SOURCE: Record<UtilityType, boolean> = { WATER: false, WASTEWATER: true, STORMWATER: true, ELECTRICITY: false, TELECOMMUNICATIONS: false };
+export const FLOWS_TO_SOURCE: Record<UtilityType, boolean> = {
+  WATER: false,
+  WASTEWATER: true,
+  STORMWATER: true,
+  ELECTRICITY: false,
+  TELECOMMUNICATIONS: false,
+};
 
 /**
  * A segment or node is out of service when its status is one of these (AssetStatus). UNDER_MAINTENANCE counts: the

@@ -4,9 +4,24 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { roleKeys, type Actor } from '../access/access.js';
 
 export const SECURITY_EVENT_TYPES = [
-  'LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'ACCOUNT_LOCKED', 'LOGIN_BLOCKED', 'PASSWORD_CHANGED', 'PASSWORD_RESET', 'ACCOUNT_UNLOCKED',
-  'USER_CREATED', 'USER_UPDATED', 'USER_SUSPENDED', 'USER_REACTIVATED', 'ROLE_CREATED', 'ROLE_UPDATED', 'ROLE_DELETED',
-  'NEIGHBORHOOD_CREATED', 'NEIGHBORHOOD_UPDATED', 'NEIGHBORHOOD_DELETED', 'SETTINGS_UPDATED',
+  'LOGIN_SUCCEEDED',
+  'LOGIN_FAILED',
+  'ACCOUNT_LOCKED',
+  'LOGIN_BLOCKED',
+  'PASSWORD_CHANGED',
+  'PASSWORD_RESET',
+  'ACCOUNT_UNLOCKED',
+  'USER_CREATED',
+  'USER_UPDATED',
+  'USER_SUSPENDED',
+  'USER_REACTIVATED',
+  'ROLE_CREATED',
+  'ROLE_UPDATED',
+  'ROLE_DELETED',
+  'NEIGHBORHOOD_CREATED',
+  'NEIGHBORHOOD_UPDATED',
+  'NEIGHBORHOOD_DELETED',
+  'SETTINGS_UPDATED',
 ] as const;
 export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number];
 
@@ -18,12 +33,29 @@ export class SecurityLogService {
   private readonly logger = new Logger(SecurityLogService.name);
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(type: SecurityEventType, entry: { actor?: Actor | null; actorId?: string | null; actorEmail?: string | null; targetId?: string | null; email?: string | null; details?: Record<string, unknown> } & SecurityContext, tx?: Prisma.TransactionClient) {
+  async record(
+    type: SecurityEventType,
+    entry: {
+      actor?: Actor | null;
+      actorId?: string | null;
+      actorEmail?: string | null;
+      targetId?: string | null;
+      email?: string | null;
+      details?: Record<string, unknown>;
+    } & SecurityContext,
+    tx?: Prisma.TransactionClient,
+  ) {
     try {
       await (tx ?? this.prisma).securityEvent.create({
         data: {
-          type, actorId: entry.actor?.id ?? entry.actorId ?? null, actorEmail: entry.actor?.email ?? entry.actorEmail ?? null, actorRole: entry.actor ? roleKeys(entry.actor) : null,
-          targetId: entry.targetId ?? null, email: entry.email ?? null, ipAddress: entry.ipAddress ?? null, userAgent: entry.userAgent?.slice(0, 400) ?? null,
+          type,
+          actorId: entry.actor?.id ?? entry.actorId ?? null,
+          actorEmail: entry.actor?.email ?? entry.actorEmail ?? null,
+          actorRole: entry.actor ? roleKeys(entry.actor) : null,
+          targetId: entry.targetId ?? null,
+          email: entry.email ?? null,
+          ipAddress: entry.ipAddress ?? null,
+          userAgent: entry.userAgent?.slice(0, 400) ?? null,
           details: (entry.details ?? undefined) as Prisma.InputJsonValue | undefined,
         },
       });
@@ -37,7 +69,10 @@ export class SecurityLogService {
     const clauses: Prisma.SecurityEventWhereInput[] = [];
     if (query.type) clauses.push({ type: query.type });
     const term = query.search?.trim();
-    if (term) clauses.push({ OR: [{ email: { contains: term, mode: 'insensitive' } }, { actorEmail: { contains: term, mode: 'insensitive' } }, { ipAddress: { contains: term } }] });
+    if (term)
+      clauses.push({
+        OR: [{ email: { contains: term, mode: 'insensitive' } }, { actorEmail: { contains: term, mode: 'insensitive' } }, { ipAddress: { contains: term } }],
+      });
     if (query.from) clauses.push({ createdAt: { gte: new Date(`${query.from.slice(0, 10)}T00:00:00+03:00`) } });
     if (query.to) clauses.push({ createdAt: { lte: new Date(`${query.to.slice(0, 10)}T23:59:59.999+03:00`) } });
     const where: Prisma.SecurityEventWhereInput = clauses.length ? { AND: clauses } : {};

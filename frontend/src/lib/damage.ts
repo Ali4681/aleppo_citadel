@@ -3,7 +3,7 @@
  * Used by the 3D map, its legend, and the admin slider, meter and badge so they always match.
  * Lightness falls at every step, so the order survives deuteranopia and protanopia.
  */
-import type { MessageKey } from "@/i18n/translate";
+import type { MessageKey } from '@/i18n/translate';
 
 export type DamageTone = 'none' | 'light' | 'moderate' | 'heavy' | 'severe' | 'destroyed';
 
@@ -19,7 +19,14 @@ export const DAMAGE_LEVELS: readonly DamageLevel[] = [
 ];
 
 /** Level names live in the message packs (damage.level.*); identical colours in every theme and language. */
-export const DAMAGE_LABEL: Record<DamageTone, MessageKey> = { none: "damage.level.none", light: "damage.level.light", moderate: "damage.level.moderate", heavy: "damage.level.heavy", severe: "damage.level.severe", destroyed: "damage.level.destroyed" };
+export const DAMAGE_LABEL: Record<DamageTone, MessageKey> = {
+  none: 'damage.level.none',
+  light: 'damage.level.light',
+  moderate: 'damage.level.moderate',
+  heavy: 'damage.level.heavy',
+  severe: 'damage.level.severe',
+  destroyed: 'damage.level.destroyed',
+};
 
 /** Colour of buildings that old source data (OSM) tags as ruined or damaged, without a recorded percentage. */
 export const HISTORIC_DAMAGE_COLOR = '#5B5F66';
@@ -37,7 +44,13 @@ export function damageLevel(percent: number): DamageLevel {
 }
 
 /** Gradient anchors: 1% is the palest red and 100% the darkest; shades in between are blended. */
-export const DAMAGE_STOPS: readonly (readonly [number, string])[] = [[1, '#F4A6A0'], [25, '#E8675C'], [50, '#CC2F2A'], [75, '#961B1B'], [100, '#5C0B0B']];
+export const DAMAGE_STOPS: readonly (readonly [number, string])[] = [
+  [1, '#F4A6A0'],
+  [25, '#E8675C'],
+  [50, '#CC2F2A'],
+  [75, '#961B1B'],
+  [100, '#5C0B0B'],
+];
 
 const hexToRgb = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
 
@@ -46,9 +59,22 @@ export function damageShade(percent: number): string {
   const p = Math.min(100, Math.max(DAMAGE_STOPS[0][0], percent));
   let index = 1;
   while (index < DAMAGE_STOPS.length - 1 && p > DAMAGE_STOPS[index][0]) index++;
-  const [fromAt, fromHex] = DAMAGE_STOPS[index - 1], [toAt, toHex] = DAMAGE_STOPS[index];
-  const t = (p - fromAt) / (toAt - fromAt), from = hexToRgb(fromHex), to = hexToRgb(toHex);
-  return '#' + from.map((channel, i) => Math.round(channel + (to[i] - channel) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const [fromAt, fromHex] = DAMAGE_STOPS[index - 1],
+    [toAt, toHex] = DAMAGE_STOPS[index];
+  const t = (p - fromAt) / (toAt - fromAt),
+    from = hexToRgb(fromHex),
+    to = hexToRgb(toHex);
+  return (
+    '#' +
+    from
+      .map((channel, i) =>
+        Math.round(channel + (to[i] - channel) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+      .toUpperCase()
+  );
 }
 
 /** CSS gradient of the whole scale; `side` is where 1% sits (right for Arabic, left for English). */

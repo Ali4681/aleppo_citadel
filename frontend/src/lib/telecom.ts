@@ -18,8 +18,19 @@ export type LevelName = 'none' | 'weak' | 'good' | 'excellent';
 
 /** A telecom operator (backend presentOperator). `logo` is a data URL served by our API, or null. */
 export type Operator = {
-  id: string; nameEn: string; nameAr: string; code: string; color: OperatorColor; status: OperatorStatus; sortOrder: number; notes: string | null;
-  logo: string | null; createdBy?: string | null; updatedBy?: string | null; updatedAt?: string; deletedAt: string | null;
+  id: string;
+  nameEn: string;
+  nameAr: string;
+  code: string;
+  color: OperatorColor;
+  status: OperatorStatus;
+  sortOrder: number;
+  notes: string | null;
+  logo: string | null;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  updatedAt?: string;
+  deletedAt: string | null;
   towers?: { total: number; active: number };
 };
 export type OperatorList = { data: Operator[] };
@@ -27,7 +38,8 @@ export type OperatorList = { data: Operator[] };
 export const OPERATOR_COLORS = ['blue', 'orange', 'teal', 'cyan', 'brown', 'slate', 'navy'] as const;
 export type OperatorColor = (typeof OPERATOR_COLORS)[number];
 export const operatorColorToken = (color: string) => `--operator-${(OPERATOR_COLORS as readonly string[]).includes(color) ? color : 'slate'}`;
-export const operatorName = (operator: Pick<Operator, 'nameEn' | 'nameAr'> | null | undefined, language: string) => (!operator ? '' : language === 'ar' ? operator.nameAr || operator.nameEn : operator.nameEn || operator.nameAr);
+export const operatorName = (operator: Pick<Operator, 'nameEn' | 'nameAr'> | null | undefined, language: string) =>
+  !operator ? '' : language === 'ar' ? operator.nameAr || operator.nameEn : operator.nameEn || operator.nameAr;
 /** Operators that may be picked for a new tower or a filter chip: active and not deleted. */
 export const pickable = (operators: readonly Operator[]) => operators.filter((operator) => operator.status === 'ACTIVE' && !operator.deletedAt);
 
@@ -36,12 +48,24 @@ export const STATUSES: TowerStatus[] = ['ACTIVE', 'DOWN', 'MAINTENANCE', 'PLANNE
 export const LEVELS: LevelName[] = ['excellent', 'good', 'weak', 'none'];
 
 export type Tower = {
-  id: string; name: string; nameAr: string | null; operatorId: string; status: TowerStatus;
-  longitude: number; latitude: number; groundElevationM: number | null; antennaHeightM: number;
+  id: string;
+  name: string;
+  nameAr: string | null;
+  operatorId: string;
+  status: TowerStatus;
+  longitude: number;
+  latitude: number;
+  groundElevationM: number | null;
+  antennaHeightM: number;
   technologies: { technology: Technology; eirpDbm: number; bandMhz: number }[];
   sectors: { azimuthDeg: number; beamwidthDeg: number }[];
-  district: string | null; notes: string | null; source: string;
-  createdBy?: string | null; updatedBy?: string | null; updatedAt?: string; deletedAt: string | null;
+  district: string | null;
+  notes: string | null;
+  source: string;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  updatedAt?: string;
+  deletedAt: string | null;
 };
 /** counts: towers per operator id (of the filtered list). */
 export type TowerList = { data: Tower[]; counts: Record<string, number>; total: number };
@@ -49,8 +73,13 @@ export type TowerList = { data: Tower[]; counts: Record<string, number>; total: 
 export type Thresholds = Record<Technology, { metric: string; model: string; excellent: number; good: number; weak: number }>;
 export type CoverageGrid = { west: number; south: number; east: number; north: number; columns: number; rows: number; cellM: number };
 export type CoverageResponse = {
-  estimate: true; computing: boolean; computedAt: string; grid: CoverageGrid; thresholds: Thresholds;
-  towers: { active: number; total: number }; rasters: Record<string, string>;
+  estimate: true;
+  computing: boolean;
+  computedAt: string;
+  grid: CoverageGrid;
+  thresholds: Thresholds;
+  towers: { active: number; total: number };
+  rasters: Record<string, string>;
   /** The operator ids with coverage (ACTIVE operators), in their order; "ALL" is the strongest of them. */
   operators: string[];
 };
@@ -59,7 +88,9 @@ export type LevelCounts = Record<LevelName, number>;
 export type CountTable = Record<OperatorChoice, Record<TechnologyChoice, LevelCounts>>;
 export type WhatIfResponse = CoverageResponse & {
   towersOff: { id: string; name: string; operatorId: string; wasActive: boolean }[];
-  before: CountTable; after: CountTable; drops: Record<OperatorChoice, Record<TechnologyChoice, { dropped: number; lostCoverage: number }>>;
+  before: CountTable;
+  after: CountTable;
+  drops: Record<OperatorChoice, Record<TechnologyChoice, { dropped: number; lostCoverage: number }>>;
   /** The view the list below was made for, and the buildings (in the person's areas) whose level drops in it. */
   view: { operator: OperatorChoice; technology: TechnologyChoice };
   droppedBuildings: { id: string; externalId: string | null; from: LevelName; to: LevelName }[];
@@ -68,22 +99,31 @@ export type WhatIfResponse = CoverageResponse & {
 export const SAMPLE_NOTE = 'Simulated tower for demonstration; not a real site.'; // i18n-ignore
 /** Default radio values per technology for a new tower (the sample towers use the same). */
 export const RADIO_DEFAULTS: Record<Technology, { eirpDbm: number; bandMhz: number }> = {
-  '2G': { eirpDbm: 57, bandMhz: 900 }, '3G': { eirpDbm: 58, bandMhz: 2100 }, '4G': { eirpDbm: 61, bandMhz: 1800 }, '5G': { eirpDbm: 72, bandMhz: 3500 },
+  '2G': { eirpDbm: 57, bandMhz: 900 },
+  '3G': { eirpDbm: 58, bandMhz: 2100 },
+  '4G': { eirpDbm: 61, bandMhz: 1800 },
+  '5G': { eirpDbm: 72, bandMhz: 3500 },
 };
 
 /** "4G · 5G": technologies in order, for a badge (shown in a left-to-right <bdi>). */
-export const technologyLabel = (tower: Pick<Tower, 'technologies'>) => TECHNOLOGIES.filter((technology) => tower.technologies.some((entry) => entry.technology === technology)).join(' · ');
-export const towerName = (tower: Pick<Tower, 'name' | 'nameAr'>, language: string) => (language === 'ar' ? tower.nameAr || tower.name : tower.name || tower.nameAr || '');
+export const technologyLabel = (tower: Pick<Tower, 'technologies'>) =>
+  TECHNOLOGIES.filter((technology) => tower.technologies.some((entry) => entry.technology === technology)).join(' · ');
+export const towerName = (tower: Pick<Tower, 'name' | 'nameAr'>, language: string) =>
+  language === 'ar' ? tower.nameAr || tower.name : tower.name || tower.nameAr || '';
 
 export const NO_SIGNAL = -128;
 export function decodeRaster(base64: string): Int8Array {
-  const binary = atob(base64), out = new Int8Array(binary.length);
+  const binary = atob(base64),
+    out = new Int8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) out[i] = (binary.charCodeAt(i) << 24) >> 24;
   return out;
 }
 export type DecodedCoverage = { grid: CoverageGrid; thresholds: Thresholds; rasters: Map<string, Int8Array>; operators: string[] };
 export const decodeCoverage = (response: Pick<CoverageResponse, 'grid' | 'thresholds' | 'rasters' | 'operators'>): DecodedCoverage => ({
-  grid: response.grid, thresholds: response.thresholds, operators: response.operators ?? [], rasters: new Map(Object.entries(response.rasters).map(([key, value]) => [key, decodeRaster(value)])),
+  grid: response.grid,
+  thresholds: response.thresholds,
+  operators: response.operators ?? [],
+  rasters: new Map(Object.entries(response.rasters).map(([key, value]) => [key, decodeRaster(value)])),
 });
 
 /** 3 excellent, 2 good, 1 weak, 0 none, for one cell and a choice (ALL = strongest operator, BEST = best level). */
@@ -93,7 +133,10 @@ export function levelAt(coverage: DecodedCoverage, cell: number, operator: Opera
   let best: 0 | 1 | 2 | 3 = 0;
   for (const tech of technologies) {
     let signal = NO_SIGNAL;
-    for (const op of operators) { const raster = coverage.rasters.get(`${op}:${tech}`); if (raster && raster[cell] > signal) signal = raster[cell]; }
+    for (const op of operators) {
+      const raster = coverage.rasters.get(`${op}:${tech}`);
+      if (raster && raster[cell] > signal) signal = raster[cell];
+    }
     if (signal <= NO_SIGNAL) continue;
     const t = coverage.thresholds[tech];
     const level = signal >= t.excellent ? 3 : signal >= t.good ? 2 : signal >= t.weak ? 1 : 0;

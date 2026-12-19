@@ -1,0 +1,162 @@
+/* Data edits: shape preview (current solid, proposed dashed), counts and conflict warning. Tokens only (tokens.css). */
+.preview {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.preview svg {
+  /* A map: north up, never mirrored (the scale label stays to the right of its bar in Arabic too). */
+  direction: ltr;
+  inline-size: min(100%, 280px);
+  block-size: auto;
+  background: var(--color-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.current,
+.proposed {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.current {
+  fill: color-mix(in srgb, var(--color-text-muted) 14%, transparent);
+  stroke: var(--color-text-muted);
+}
+.proposed {
+  fill: color-mix(in srgb, var(--color-info) 12%, transparent);
+  stroke: var(--color-info);
+  stroke-dasharray: 6 4;
+}
+.currentLine,
+.proposedLine {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.currentLine {
+  stroke: var(--color-text-muted);
+}
+.proposedLine {
+  stroke: var(--color-info);
+  stroke-dasharray: 7 5;
+}
+.scaleBar {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+.scaleText {
+  fill: var(--color-text-muted);
+  font: var(--weight-regular) 10px/1 var(--font-ui);
+}
+.preview figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-13);
+  color: var(--color-text-muted);
+}
+.legendCurrent,
+.legendProposed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.legendCurrent::before,
+.legendProposed::before {
+  content: '';
+  inline-size: 18px;
+  block-size: 0;
+  border-block-start: 2px solid var(--color-text-muted);
+}
+.legendProposed::before {
+  border-block-start: 2px dashed var(--color-info);
+}
+.delta {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.count {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.count:hover {
+  background: var(--color-hover);
+}
+.count:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.count[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.count span {
+  font-size: var(--text-13);
+  color: var(--color-text-muted);
+}
+.count strong {
+  font-size: var(--text-24);
+  line-height: var(--leading-32);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-14);
+}
+.diff th,
+.diff td {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+.diff thead th {
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+.diff del {
+  color: var(--color-text-muted);
+}
+.diff ins {
+  text-decoration: none;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+.conflict {
+  color: var(--color-warning);
+  font-size: var(--text-12);
+}
+.detail {
+  display: grid;
+  gap: var(--space-4);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sectionTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-14);
+  font-weight: var(--weight-medium);
+}

@@ -13,14 +13,25 @@ import { ProfileService } from './profile.service.js';
 export class MeController {
   constructor(private readonly profile: ProfileService) {}
 
-  @Get() @SignedIn({ duringPasswordChange: true }) @ApiOperation({ summary: 'Get your own profile' })
-  get(@CurrentActor() actor: Actor) { return this.profile.get(actor.id); }
+  @Get()
+  @SignedIn({ duringPasswordChange: true })
+  @ApiOperation({ summary: 'Get your own profile' })
+  get(@CurrentActor() actor: Actor) {
+    return this.profile.get(actor.id);
+  }
 
-  @Patch() @SignedIn() @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Patch()
+  @SignedIn()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Update your own name or e-mail (the e-mail needs your current password); roles cannot be changed here' })
-  update(@CurrentActor() actor: Actor, @Body() dto: UpdateProfileDto) { return this.profile.update(actor.id, dto); }
+  update(@CurrentActor() actor: Actor, @Body() dto: UpdateProfileDto) {
+    return this.profile.update(actor.id, dto);
+  }
 
-  @Post('change-password') @SignedIn({ duringPasswordChange: true }) @HttpCode(200) @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('change-password')
+  @SignedIn({ duringPasswordChange: true })
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Change your password; every other session signs out and this one receives a new access token' })
   changePassword(@CurrentActor() actor: Actor, @Body() dto: ChangeOwnPasswordDto, @Req() request: Request, @Ip() ip: string) {
     return this.profile.changePassword(actor, dto, { ipAddress: ip, userAgent: request.get('user-agent') });

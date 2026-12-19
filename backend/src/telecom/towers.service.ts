@@ -11,13 +11,25 @@ type TowerRow = Prisma.TelecomTowerGetPayload<object>;
 /** A tower in the API's shape (numbers, not decimals). */
 export function presentTower(row: TowerRow) {
   return {
-    id: row.id, name: row.name, nameAr: row.nameAr, operatorId: row.operatorId, status: row.status,
-    longitude: Number(row.longitude), latitude: Number(row.latitude),
-    groundElevationM: row.groundElevationM == null ? null : Number(row.groundElevationM), antennaHeightM: Number(row.antennaHeightM),
+    id: row.id,
+    name: row.name,
+    nameAr: row.nameAr,
+    operatorId: row.operatorId,
+    status: row.status,
+    longitude: Number(row.longitude),
+    latitude: Number(row.latitude),
+    groundElevationM: row.groundElevationM == null ? null : Number(row.groundElevationM),
+    antennaHeightM: Number(row.antennaHeightM),
     technologies: row.technologies as { technology: string; eirpDbm: number; bandMhz: number }[],
     sectors: row.sectors as { azimuthDeg: number; beamwidthDeg: number }[],
-    district: row.district, notes: row.notes, source: row.source,
-    createdBy: row.createdBy, updatedBy: row.updatedBy, createdAt: row.createdAt, updatedAt: row.updatedAt, deletedAt: row.deletedAt,
+    district: row.district,
+    notes: row.notes,
+    source: row.source,
+    createdBy: row.createdBy,
+    updatedBy: row.updatedBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
   };
 }
 
@@ -29,15 +41,43 @@ export function presentTower(row: TowerRow) {
  */
 @Injectable()
 export class TowersService {
-  constructor(private readonly prisma: PrismaService, private readonly coverage: CoverageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly coverage: CoverageService,
+  ) {}
 
   private demandEdit(actor: Actor, remove = false) {
     demandTowers(actor);
-    if (!can(actor, 'towers.edit') || (remove && !can(actor, 'records.delete'))) throw new ForbiddenException({ message: 'Your role does not allow this action.', code: 'FORBIDDEN', permission: remove ? 'records.delete' : 'towers.edit' });
+    if (!can(actor, 'towers.edit') || (remove && !can(actor, 'records.delete')))
+      throw new ForbiddenException({
+        message: 'Your role does not allow this action.',
+        code: 'FORBIDDEN',
+        permission: remove ? 'records.delete' : 'towers.edit',
+      });
   }
 
-  private async audit(id: string, action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE', before: unknown, after: unknown, actor: RequestActor, tx: Prisma.TransactionClient) {
-    await tx.auditEvent.create({ data: { action, entityType: 'tower', entityId: id, before: before as Prisma.InputJsonValue | undefined, after: after as Prisma.InputJsonValue | undefined, actor: actor.actor, actorId: actor.actorId, actorRole: actor.actorRole, ipAddress: actor.ipAddress, userAgent: actor.userAgent } });
+  private async audit(
+    id: string,
+    action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE',
+    before: unknown,
+    after: unknown,
+    actor: RequestActor,
+    tx: Prisma.TransactionClient,
+  ) {
+    await tx.auditEvent.create({
+      data: {
+        action,
+        entityType: 'tower',
+        entityId: id,
+        before: before as Prisma.InputJsonValue | undefined,
+        after: after as Prisma.InputJsonValue | undefined,
+        actor: actor.actor,
+        actorId: actor.actorId,
+        actorRole: actor.actorRole,
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+      },
+    });
   }
 
   /** The neighbourhood a point falls in: from the imported boundaries, else that of the nearest building (within 300 m). */
@@ -55,7 +95,9 @@ export class TowersService {
       ...(query.status?.length ? { status: { in: query.status } } : {}),
     };
     const rows = (await this.prisma.telecomTower.findMany({ where, orderBy: [{ operator: { sortOrder: 'asc' } }, { name: 'asc' }] })).map(presentTower);
-    const data = query.technology?.length ? rows.filter((tower) => tower.technologies.some((entry) => query.technology!.includes(entry.technology as never))) : rows;
+    const data = query.technology?.length
+      ? rows.filter((tower) => tower.technologies.some((entry) => query.technology!.includes(entry.technology as never)))
+      : rows;
     const counts: Record<string, number> = {};
     for (const tower of data) counts[tower.operatorId] = (counts[tower.operatorId] ?? 0) + 1;
     return { data, counts, total: data.length };
@@ -71,16 +113,19 @@ export class TowersService {
   private validate(dto: Partial<CreateTowerDto>) {
     if (dto.technologies) {
       const seen = new Set(dto.technologies.map((entry) => entry.technology));
-      if (seen.size !== dto.technologies.length) throw new BadRequestException({ message: 'Each technology may appear once.', code: 'TOWER_INVALID', field: 'technologies' });
+      if (seen.size !== dto.technologies.length)
+        throw new BadRequestException({ message: 'Each technology may appear once.', code: 'TOWER_INVALID', field: 'technologies' });
     }
-    if (dto.sectors && dto.sectors.length > 3) throw new BadRequestException({ message: 'A tower has at most three sectors.', code: 'TOWER_INVALID', field: 'sectors' });
+    if (dto.sectors && dto.sectors.length > 3)
+      throw new BadRequestException({ message: 'A tower has at most three sectors.', code: 'TOWER_INVALID', field: 'sectors' });
   }
 
   /** A tower may be added to, or moved to, an operator that exists, is not deleted and is ACTIVE. */
   private async checkOperator(operatorId: string | undefined, current?: string) {
     if (operatorId === undefined || operatorId === current) return;
     const operator = await this.prisma.telecomOperator.findFirst({ where: { id: operatorId, deletedAt: null }, select: { status: true } });
-    if (!operator || operator.status !== 'ACTIVE') throw new BadRequestException({ message: 'Choose an active operator.', code: 'TOWER_INVALID', field: 'operatorId' });
+    if (!operator || operator.status !== 'ACTIVE')
+      throw new BadRequestException({ message: 'Choose an active operator.', code: 'TOWER_INVALID', field: 'operatorId' });
   }
 
   private data(dto: Partial<CreateTowerDto>) {
@@ -93,8 +138,18 @@ export class TowersService {
       ...(dto.latitude !== undefined ? { latitude: round(dto.latitude, 8) } : {}),
       ...(dto.groundElevationM !== undefined ? { groundElevationM: dto.groundElevationM == null ? null : round(dto.groundElevationM, 2) } : {}),
       ...(dto.antennaHeightM !== undefined ? { antennaHeightM: round(dto.antennaHeightM, 2) } : {}),
-      ...(dto.technologies !== undefined ? { technologies: dto.technologies.map((entry) => ({ technology: entry.technology, eirpDbm: round(entry.eirpDbm, 1), bandMhz: round(entry.bandMhz, 1) })) } : {}),
-      ...(dto.sectors !== undefined ? { sectors: dto.sectors.map((sector) => ({ azimuthDeg: round(sector.azimuthDeg % 360, 1), beamwidthDeg: round(sector.beamwidthDeg, 1) })) } : {}),
+      ...(dto.technologies !== undefined
+        ? {
+            technologies: dto.technologies.map((entry) => ({
+              technology: entry.technology,
+              eirpDbm: round(entry.eirpDbm, 1),
+              bandMhz: round(entry.bandMhz, 1),
+            })),
+          }
+        : {}),
+      ...(dto.sectors !== undefined
+        ? { sectors: dto.sectors.map((sector) => ({ azimuthDeg: round(sector.azimuthDeg % 360, 1), beamwidthDeg: round(sector.beamwidthDeg, 1) })) }
+        : {}),
       ...(dto.status !== undefined ? { status: dto.status } : {}),
       ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
     };
@@ -103,8 +158,9 @@ export class TowersService {
   /** A limited user may only place towers inside their neighbourhoods. */
   private async districtFor(dto: Partial<CreateTowerDto>, actor: Actor, current?: { longitude: number; latitude: number; district: string | null }) {
     const moved = dto.longitude !== undefined || dto.latitude !== undefined;
-    let district = dto.district !== undefined ? dto.district?.trim() || null : current?.district ?? null;
-    if (dto.district === undefined && moved) district = await this.locate(dto.longitude ?? current!.longitude, dto.latitude ?? current!.latitude) ?? current?.district ?? null;
+    let district = dto.district !== undefined ? dto.district?.trim() || null : (current?.district ?? null);
+    if (dto.district === undefined && moved)
+      district = (await this.locate(dto.longitude ?? current!.longitude, dto.latitude ?? current!.latitude)) ?? current?.district ?? null;
     if (!inScope(actor, district)) throw new ForbiddenException({ message: 'This place is outside your neighbourhoods.', code: 'OUT_OF_AREA' });
     return district;
   }
@@ -115,7 +171,24 @@ export class TowersService {
     await this.checkOperator(dto.operatorId);
     const district = await this.districtFor(dto, actor);
     const item = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.telecomTower.create({ data: { ...this.data(dto), name: dto.name.trim(), operatorId: dto.operatorId, longitude: dto.longitude, latitude: dto.latitude, antennaHeightM: dto.antennaHeightM, technologies: this.data(dto).technologies!, sectors: this.data(dto).sectors!, district, source: 'manual', createdById: actor.id, createdBy: actor.email, updatedById: actor.id, updatedBy: actor.email } });
+      const row = await tx.telecomTower.create({
+        data: {
+          ...this.data(dto),
+          name: dto.name.trim(),
+          operatorId: dto.operatorId,
+          longitude: dto.longitude,
+          latitude: dto.latitude,
+          antennaHeightM: dto.antennaHeightM,
+          technologies: this.data(dto).technologies!,
+          sectors: this.data(dto).sectors!,
+          district,
+          source: 'manual',
+          createdById: actor.id,
+          createdBy: actor.email,
+          updatedById: actor.id,
+          updatedBy: actor.email,
+        },
+      });
       await this.audit(row.id, 'CREATE', undefined, presentTower(row), request, tx);
       return presentTower(row);
     });
@@ -130,7 +203,11 @@ export class TowersService {
       const before = await tx.telecomTower.findFirst({ where: { id, deletedAt: null, ...districtWhere(actor) } });
       if (!before) throw new NotFoundException('Tower not found.');
       await this.checkOperator(dto.operatorId, before.operatorId);
-      const district = await this.districtFor(dto, actor, { longitude: Number(before.longitude), latitude: Number(before.latitude), district: before.district });
+      const district = await this.districtFor(dto, actor, {
+        longitude: Number(before.longitude),
+        latitude: Number(before.latitude),
+        district: before.district,
+      });
       const row = await tx.telecomTower.update({ where: { id }, data: { ...this.data(dto), district, updatedById: actor.id, updatedBy: actor.email } });
       await this.audit(id, 'UPDATE', presentTower(before), presentTower(row), request, tx);
       return presentTower(row);
@@ -167,10 +244,19 @@ export class TowersService {
 
   /** Dashboard: towers per operator id and status (the actor's neighbourhoods). */
   async summary(actor: Actor) {
-    const rows = await this.prisma.telecomTower.groupBy({ by: ['operatorId', 'status'], where: { deletedAt: null, ...districtWhere(actor) }, _count: { _all: true } });
-    return Object.fromEntries([...new Set(rows.map((row) => row.operatorId))].map((operator) => {
-      const mine = rows.filter((row) => row.operatorId === operator);
-      return [operator, { total: mine.reduce((sum, row) => sum + row._count._all, 0), byStatus: Object.fromEntries(mine.map((row) => [row.status, row._count._all])) }];
-    }));
+    const rows = await this.prisma.telecomTower.groupBy({
+      by: ['operatorId', 'status'],
+      where: { deletedAt: null, ...districtWhere(actor) },
+      _count: { _all: true },
+    });
+    return Object.fromEntries(
+      [...new Set(rows.map((row) => row.operatorId))].map((operator) => {
+        const mine = rows.filter((row) => row.operatorId === operator);
+        return [
+          operator,
+          { total: mine.reduce((sum, row) => sum + row._count._all, 0), byStatus: Object.fromEntries(mine.map((row) => [row.status, row._count._all])) },
+        ];
+      }),
+    );
   }
 }

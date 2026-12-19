@@ -5,3 +5,11 @@ COST-231 Hata
 UMa
 dBm
 dB
+OpenStreetMap
+OSM XML
+.osm
+GLB
+glTF
+OBJ
+MTL
+zip

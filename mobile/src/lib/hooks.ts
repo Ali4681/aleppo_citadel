@@ -3,7 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AiStatus, Area, Counts, FieldBuilding, ServerAssessment } from './api';
 import { useAuth } from './auth';
 import { kvGet, useDataVersion, type Topic } from './db';
-import { areaProgress, buildingsCachedAt, cachedAreas, cachedServerLists, listAssessments, listBuildings, type AreaProgress, type LocalAssessment, type ServerLists } from './store';
+import {
+  areaProgress,
+  buildingsCachedAt,
+  cachedAreas,
+  cachedServerLists,
+  listAssessments,
+  listBuildings,
+  type AreaProgress,
+  type LocalAssessment,
+  type ServerLists,
+} from './store';
 import { cachedAiStatus } from './sync';
 
 function useLoad<T>(topic: Topic, load: (() => Promise<T>) | null, deps: unknown[]): T | undefined {
@@ -12,8 +22,14 @@ function useLoad<T>(topic: Topic, load: (() => Promise<T>) | null, deps: unknown
   useEffect(() => {
     if (!load) return;
     let alive = true;
-    void load().then((next) => { if (alive) setValue(next); }).catch(() => undefined);
-    return () => { alive = false; };
+    void load()
+      .then((next) => {
+        if (alive) setValue(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, ...deps]);
   return value;
@@ -36,7 +52,11 @@ export function useCounts() {
 
 export function useBuildings() {
   const { user } = useAuth();
-  return useLoad<{ list: (FieldBuilding & { search: string })[]; at: string | null }>('buildings', user ? async () => ({ list: await listBuildings(user.id), at: await buildingsCachedAt(user.id) }) : null, [user?.id]);
+  return useLoad<{ list: (FieldBuilding & { search: string })[]; at: string | null }>(
+    'buildings',
+    user ? async () => ({ list: await listBuildings(user.id), at: await buildingsCachedAt(user.id) }) : null,
+    [user?.id],
+  );
 }
 
 export function useAreas() {
@@ -107,11 +127,15 @@ export function useHomeData(now: number) {
     const localIds = new Set(list.map((item) => item.localId));
     const serverOnly = serverAll.filter((item) => !localServerIds.has(item.id) && !(item.clientId && localIds.has(item.clientId)));
     const { today, week } = dayBounds(now);
-    const created = [...list.map((item) => item.createdAt), ...serverOnly.map((item) => item.createdAt)].map((value) => new Date(value).getTime()).filter(Number.isFinite);
+    const created = [...list.map((item) => item.createdAt), ...serverOnly.map((item) => item.createdAt)]
+      .map((value) => new Date(value).getTime())
+      .filter(Number.isFinite);
     const recent: RecentEntry[] = [
       ...list.map((item): RecentEntry => ({ kind: 'local', item, at: item.updatedAt })),
       ...serverOnly.map((item): RecentEntry => ({ kind: 'server', item, at: item.reviewedAt ?? item.submittedAt ?? item.updatedAt })),
-    ].sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0)).slice(0, 4);
+    ]
+      .sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0))
+      .slice(0, 4);
     return {
       ...work,
       approved: counts?.mine.APPROVED ?? server?.APPROVED?.length ?? 0,

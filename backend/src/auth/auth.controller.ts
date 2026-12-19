@@ -12,11 +12,20 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   // The account lockout (5 wrong passwords → 15 minutes) is the real limit; the throttle only stops floods.
-  @Post('login') @Public() @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('login')
+  @Public()
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Sign in; five wrong passwords lock the account for fifteen minutes' })
-  login(@Body() dto: LoginDto, @Req() request: Request, @Ip() ip: string) { return this.auth.login(dto, { ipAddress: ip, userAgent: request.get('user-agent') }); }
+  login(@Body() dto: LoginDto, @Req() request: Request, @Ip() ip: string) {
+    return this.auth.login(dto, { ipAddress: ip, userAgent: request.get('user-agent') });
+  }
 
-  @Get('me') @SignedIn({ duringPasswordChange: true }) @ApiBearerAuth()
+  @Get('me')
+  @SignedIn({ duringPasswordChange: true })
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'The signed-in account: roles, permissions, neighbourhoods and landing page' })
-  me(@CurrentActor() actor: Actor) { return actor; }
+  me(@CurrentActor() actor: Actor) {
+    return actor;
+  }
 }

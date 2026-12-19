@@ -19,7 +19,19 @@ import { DAMAGE_COLORS, MEDIA, radius, space } from '@/lib/theme';
 
 export const photoSource = (photo: LocalPhoto) => ({ uri: photo.remote ? apiUrl(photo.uri) : photo.uri });
 
-export function PhotoViewer({ photos, index, onIndex, onClose, onStale }: { photos: LocalPhoto[]; index: number | null; onIndex: (index: number) => void; onClose: () => void; /** A link failed (expired): fetch fresh ones. */ onStale?: () => void }) {
+export function PhotoViewer({
+  photos,
+  index,
+  onIndex,
+  onClose,
+  onStale,
+}: {
+  photos: LocalPhoto[];
+  index: number | null;
+  onIndex: (index: number) => void;
+  onClose: () => void;
+  /** A link failed (expired): fetch fresh ones. */ onStale?: () => void;
+}) {
   const { t, rtl } = useSettings();
   const insets = useSafeAreaInsets();
   const { on: heatmap, setOn: setHeatmap } = useHeatmap();
@@ -29,31 +41,69 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onStale }: { phot
   const go = (next: number) => onIndex(next);
   const close = () => onClose();
 
-  return <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-    <View style={[styles.stage, { direction: rtl ? 'rtl' : 'ltr', paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, space.s3) }]} accessibilityViewIsModal>
-      <Row style={styles.bar}>
-        <IconButton icon={X} tone="overlay" label={t('detail.closePhoto')} onPress={close} />
-        <Txt variant="label" weight="semibold" color={MEDIA.on} align="center" style={{ flex: 1 }} tabular>{t('detail.photoOf', { index: index + 1, total: photos.length })}</Txt>
-        {photo.heatmapUrl
-          ? <IconButton icon={Flame} tone="overlay" label={t(heatmap ? 'assess.heatmapHide' : 'assess.heatmapOn')} color={heatmap ? DAMAGE_COLORS[0] : MEDIA.on} onPress={() => setHeatmap(!heatmap)} />
-          : <View style={{ width: 48 }} />}
-      </Row>
-      <View style={{ flex: 1 }}>
-        <Image source={photoSource(photo)} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} accessibilityLabel={t('assess.aiPerPhoto', { index: index + 1 })} onError={onStale} />
-        {/* Same box and contentFit as the photo; the overlay has the photo's pixel size, so they line up. */}
-        <HeatmapLayer url={photo.heatmapUrl} fit="contain" onExpired={onStale} />
-      </View>
-      {heatmap && photo.heatmapUrl ? <View style={styles.heatPanel}><HeatmapTuning media /></View> : null}
-      <Row style={styles.bar}>
-        <IconButton icon={ChevronLeft} mirror tone="overlay" label={t('detail.prevPhoto')} onPress={() => go(index - 1)} disabled={index === 0} />
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          {label ? <Txt variant="bodySm" weight="medium" color={MEDIA.on} align="center">{`${label} · ${formatPercent((photo.ai?.confidence ?? 0) * 100)}`}</Txt>
-            : <Txt variant="bodySm" color={MEDIA.on} align="center">{t('assess.notAnalysed')}</Txt>}
+  return (
+    <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <View
+        style={[styles.stage, { direction: rtl ? 'rtl' : 'ltr', paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, space.s3) }]}
+        accessibilityViewIsModal
+      >
+        <Row style={styles.bar}>
+          <IconButton icon={X} tone="overlay" label={t('detail.closePhoto')} onPress={close} />
+          <Txt variant="label" weight="semibold" color={MEDIA.on} align="center" style={{ flex: 1 }} tabular>
+            {t('detail.photoOf', { index: index + 1, total: photos.length })}
+          </Txt>
+          {photo.heatmapUrl ? (
+            <IconButton
+              icon={Flame}
+              tone="overlay"
+              label={t(heatmap ? 'assess.heatmapHide' : 'assess.heatmapOn')}
+              color={heatmap ? DAMAGE_COLORS[0] : MEDIA.on}
+              onPress={() => setHeatmap(!heatmap)}
+            />
+          ) : (
+            <View style={{ width: 48 }} />
+          )}
+        </Row>
+        <View style={{ flex: 1 }}>
+          <Image
+            source={photoSource(photo)}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            transition={120}
+            accessibilityLabel={t('assess.aiPerPhoto', { index: index + 1 })}
+            onError={onStale}
+          />
+          {/* Same box and contentFit as the photo; the overlay has the photo's pixel size, so they line up. */}
+          <HeatmapLayer url={photo.heatmapUrl} fit="contain" onExpired={onStale} />
         </View>
-        <IconButton icon={ChevronRight} mirror tone="overlay" label={t('detail.nextPhoto')} onPress={() => go(index + 1)} disabled={index >= photos.length - 1} />
-      </Row>
-    </View>
-  </Modal>;
+        {heatmap && photo.heatmapUrl ? (
+          <View style={styles.heatPanel}>
+            <HeatmapTuning media />
+          </View>
+        ) : null}
+        <Row style={styles.bar}>
+          <IconButton icon={ChevronLeft} mirror tone="overlay" label={t('detail.prevPhoto')} onPress={() => go(index - 1)} disabled={index === 0} />
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            {label ? (
+              <Txt variant="bodySm" weight="medium" color={MEDIA.on} align="center">{`${label} · ${formatPercent((photo.ai?.confidence ?? 0) * 100)}`}</Txt>
+            ) : (
+              <Txt variant="bodySm" color={MEDIA.on} align="center">
+                {t('assess.notAnalysed')}
+              </Txt>
+            )}
+          </View>
+          <IconButton
+            icon={ChevronRight}
+            mirror
+            tone="overlay"
+            label={t('detail.nextPhoto')}
+            onPress={() => go(index + 1)}
+            disabled={index >= photos.length - 1}
+          />
+        </Row>
+      </View>
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({

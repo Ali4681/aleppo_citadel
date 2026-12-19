@@ -234,6 +234,26 @@
       "vertexLabel": "Point {number}: drag it or use the arrow keys to move it, Delete removes it",
       "snapEnd": "Road end",
       "snapJunction": "Intersection"
+    },
+    "edit": {
+      "toolbar": "Shape editing",
+      "editShape": "Edit shape",
+      "editLine": "Edit line",
+      "instructionShape": "Drag a corner to move it. Click an edge to add a corner; right-click or Delete removes one. Esc cancels.",
+      "instructionLine": "Drag a point to move it. Click the line to add a bend; right-click or Delete removes one. Esc cancels.",
+      "area": "{value} m²",
+      "areaTotal": "Area {area}",
+      "cancelHint": "Cancel editing (Esc)",
+      "saveDraft": "Save draft",
+      "submit": "Submit for review",
+      "reviewNote": "A reviewer approves the new shape before it changes on the map.",
+      "crosses": "The outline crosses itself. Move a corner so no edges cross.",
+      "tooSmall": "A footprint must cover at least 4 m².",
+      "savedDraft": "Shape saved as a draft. Submit it from My edits or here.",
+      "submitted": "Shape sent for review. It stays dashed on your map until it is approved.",
+      "waiting": "Your edit of this record is waiting for review.",
+      "notRegistered": "This record is not in the city database, so it cannot be edited here.",
+      "network": "The connection to the server was interrupted. Check the network and try again."
     }
   },
   "damage": {
@@ -1222,7 +1242,8 @@
         "heritage": "Heritage",
         "cost": "Cost",
         "sources": "Sources",
-        "history": "History"
+        "history": "History",
+        "structure": "Structure"
       }
     },
     "buildings": {
@@ -2288,6 +2309,197 @@
       "emptyTitle": "No operators yet",
       "emptyBody": "Add the mobile operators whose towers you manage.",
       "table": "Operators"
+    }
+  },
+  "exports": {
+    "model": {
+      "title": "3D model (GLB, glTF, OBJ)",
+      "help": "The city as the 3D map shows it: voxel buildings, roads, green areas, networks and towers. Opens in Blender and other 3D tools."
+    },
+    "osm": {
+      "title": "OpenStreetMap file (.osm)",
+      "help": "Buildings, roads, networks and towers as OSM XML in WGS84, for JOSM, QGIS and other mapping tools.",
+      "pbfNote": "Only OSM XML is offered: there is no well-maintained library to write .osm.pbf."
+    },
+    "open": "Choose options",
+    "mapButton": "Export",
+    "dialog": {
+      "modelTitle": "Export the 3D model",
+      "osmTitle": "Export an OpenStreetMap file",
+      "eyebrow": "Reports & exports"
+    },
+    "format": {
+      "label": "Format",
+      "glb": "GLB (one file)",
+      "gltf": "glTF + separate files (zip)",
+      "obj": "OBJ + MTL (zip)",
+      "osm": "OSM XML (.osm)"
+    },
+    "content": {
+      "label": "Content"
+    },
+    "layer": {
+      "buildings": "Buildings",
+      "ground": "Ground",
+      "green": "Green areas",
+      "roads": "Roads",
+      "citadel": "Citadel",
+      "mosque": "Grand Mosque",
+      "networks": "Utility networks",
+      "towers": "Telecom towers"
+    },
+    "resolution": {
+      "label": "Voxel size"
+    },
+    "damageColors": "Colour buildings by damage",
+    "area": {
+      "label": "Area",
+      "all": "Whole map",
+      "view": "Current view",
+      "district": "One neighbourhood"
+    },
+    "district": {
+      "label": "Neighbourhood",
+      "placeholder": "Choose a neighbourhood"
+    },
+    "values": {
+      "label": "Values",
+      "approved": "Approved values only",
+      "pending": "Include submitted values not yet approved"
+    },
+    "estimate": {
+      "zero": "About {size} · no buildings",
+      "one": "About {size} · one building",
+      "other": "About {size} · {count} buildings"
+    },
+    "estimating": "Estimating the size…",
+    "large": "This is a large file (about {size}). It takes longer to download and to open in 3D tools.",
+    "sampleNote": "Utility networks and telecom towers are simulated sample data. Do not upload these files to the public OpenStreetMap.",
+    "citadelNote": "The citadel's detailed model is a third-party model without a licence to share it, so the export has the voxel citadel.",
+    "flatNote": "The ground is flat: there is no terrain height data.",
+    "start": "Export",
+    "cancel": "Cancel export",
+    "again": "Export again",
+    "status": {
+      "queued": "Waiting to start…",
+      "running": "Preparing the file… {percent}",
+      "ready": "Ready to download",
+      "failed": "The export failed.",
+      "cancelled": "The export was cancelled."
+    },
+    "stage": {
+      "queued": "Waiting",
+      "reading": "Reading the records",
+      "building": "Writing features",
+      "buildings": "Building the voxel buildings",
+      "ground": "Adding the ground",
+      "green": "Adding green areas",
+      "roads": "Adding roads",
+      "networks": "Adding networks",
+      "towers": "Adding towers",
+      "models": "Adding the landmark models",
+      "writing": "Writing the file"
+    },
+    "progress": "Export progress",
+    "download": "Download {name}",
+    "placement": "Placement file (JSON)",
+    "skipped": "Left out: {list}",
+    "kept": "Files are kept for one hour.",
+    "size": {
+      "kb": "{value} KB",
+      "mb": "{value} MB"
+    },
+    "error": "The export could not start.",
+    "kind": {
+      "label": "Export"
+    }
+  },
+  "edits": {
+    "nav": "My edits",
+    "description": "Your proposed changes to buildings and roads. Nothing changes on a record until a reviewer approves it.",
+    "recent": "Recent edits",
+    "kindLabel": "Data edit",
+    "count": {
+      "label": "My edits by status",
+      "drafts": "My drafts",
+      "waiting": "Waiting for review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Waiting for review",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "action": {
+      "propose": "Propose changes",
+      "editShape": "Edit shape on the map",
+      "editLine": "Edit line on the map",
+      "saveDraft": "Save draft",
+      "submit": "Submit for review",
+      "resubmit": "Submit again",
+      "fixData": "Edit the data",
+      "findBuilding": "Find a building",
+      "findRoad": "Find a road",
+      "openNamed": "Open the edit of {name}"
+    },
+    "banner": {
+      "draft": "You have a draft edit of this record. Continue it and submit it for review.",
+      "draftShape": "You have a draft edit of this record, with a new shape. Continue it and submit it for review.",
+      "submitted": "Your edit is waiting for review (sent {date}).",
+      "rejectedTitle": "Your edit was rejected",
+      "rejected": "Fix it and submit it again.",
+      "approved": "Approved by {name} on {date}."
+    },
+    "reviewNote": "Your changes are saved as an edit request. A reviewer approves them before they change the record.",
+    "noChanges": "Change at least one field first.",
+    "notice": {
+      "saved": "Draft saved. Submit it when it is ready.",
+      "submitted": "Sent for review.",
+      "submittedNamed": "{name} sent for review."
+    },
+    "discardBody": "The draft and its changes are deleted. The record stays as it is.",
+    "empty": {
+      "title": "No edits yet",
+      "filtered": "No edits with this status",
+      "body": "Open a building or a road and choose Propose changes, or edit its shape on the map."
+    },
+    "field": {
+      "footprint": "Footprint",
+      "line": "Road line"
+    },
+    "filter": {
+      "label": "Kind of request",
+      "all": "All",
+      "damage": "Damage assessments",
+      "dataEdits": "Data edits"
+    },
+    "diff": {
+      "current": "Current",
+      "proposed": "Proposed",
+      "changedSince": "Changed on the record since this edit was sent",
+      "shapeChangedSince": "The shape changed on the record since this edit was sent."
+    },
+    "conflict": {
+      "title": "The record changed after this edit was sent",
+      "body": "Changed since: {fields}. Check the differences, then approve anyway or reject.",
+      "approveAnyway": "Approve anyway"
+    },
+    "preview": {
+      "current": "Current",
+      "proposed": "Proposed",
+      "footprintLabel": "Current footprint and proposed footprint",
+      "lineLabel": "Current road line and proposed line",
+      "areaChange": "Area {before} → {after} ({change} m²)",
+      "lengthChange": "Length {before} → {after} ({change} m)"
+    },
+    "unit": {
+      "squareMetres": "{value} m²"
+    },
+    "register": {
+      "buildings": "Buildings in the Old City: names, use, structure and footprints. Open one to propose changes; a reviewer approves them.",
+      "roads": "Roads in the Old City: names, class, surface, width and lines. Open one to propose changes; a reviewer approves them."
     }
   }
 }

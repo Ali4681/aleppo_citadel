@@ -9,13 +9,29 @@ import { ChangeOwnPasswordDto, READABLE_NAME, UNREADABLE_NAME_MESSAGE, UpdatePro
 
 /** Fields of the signed-in user's own profile. Never the password hash or the token version. */
 const PROFILE = {
-  id: true, email: true, name: true, isActive: true, allAreas: true, mustChangePassword: true, lastLoginAt: true, passwordChangedAt: true, createdAt: true, updatedAt: true,
+  id: true,
+  email: true,
+  name: true,
+  isActive: true,
+  allAreas: true,
+  mustChangePassword: true,
+  lastLoginAt: true,
+  passwordChangedAt: true,
+  createdAt: true,
+  updatedAt: true,
   roles: { select: { role: { select: { key: true, nameAr: true, nameEn: true } } } },
   areas: { select: { neighborhood: { select: { id: true, name: true, nameEn: true } } } },
 } as const;
 
-type ProfileRow = { roles: { role: { key: string; nameAr: string; nameEn: string } }[]; areas: { neighborhood: { id: string; name: string; nameEn: string | null } }[] } & Record<string, unknown>;
-const present = ({ roles, areas, ...user }: ProfileRow) => ({ ...user, roles: roles.map(({ role }) => role), neighborhoods: areas.map(({ neighborhood }) => neighborhood) });
+type ProfileRow = {
+  roles: { role: { key: string; nameAr: string; nameEn: string } }[];
+  areas: { neighborhood: { id: string; name: string; nameEn: string | null } }[];
+} & Record<string, unknown>;
+const present = ({ roles, areas, ...user }: ProfileRow) => ({
+  ...user,
+  roles: roles.map(({ role }) => role),
+  neighborhoods: areas.map(({ neighborhood }) => neighborhood),
+});
 
 /**
  * The signed-in user's own account (GET/PATCH /me, POST /me/change-password). Every method takes the id from the
@@ -24,7 +40,12 @@ const present = ({ roles, areas, ...user }: ProfileRow) => ({ ...user, roles: ro
  */
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService, private readonly auth: AuthService, private readonly access: AccessService, private readonly security: SecurityLogService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+    private readonly access: AccessService,
+    private readonly security: SecurityLogService,
+  ) {}
 
   async get(id: string) {
     const user = await this.prisma.user.findFirst({ where: { id, isActive: true }, select: PROFILE });
@@ -72,9 +93,23 @@ export class ProfileService {
       data: { passwordHash: await this.auth.hash(dto.newPassword), passwordChangedAt: new Date(), mustChangePassword: false, tokenVersion: { increment: 1 } },
       select: { id: true, email: true, tokenVersion: true },
     });
-    await this.security.record('PASSWORD_CHANGED', { ...context, actor, email: user.email, targetId: user.id, details: user.mustChangePassword ? { required: true } : undefined });
+    await this.security.record('PASSWORD_CHANGED', {
+      ...context,
+      actor,
+      email: user.email,
+      targetId: user.id,
+      details: user.mustChangePassword ? { required: true } : undefined,
+    });
     const me = await this.access.load(actor.id);
     const { tokenVersion: _version, ...signedIn } = me!;
-    return { changed: true, otherSessionsSignedOut: true, accessToken: this.auth.issueToken(updated, updated.tokenVersion), tokenType: 'Bearer', expiresIn: SESSION_SECONDS, user: signedIn, profile: await this.get(actor.id) };
+    return {
+      changed: true,
+      otherSessionsSignedOut: true,
+      accessToken: this.auth.issueToken(updated, updated.tokenVersion),
+      tokenType: 'Bearer',
+      expiresIn: SESSION_SECONDS,
+      user: signedIn,
+      profile: await this.get(actor.id),
+    };
   }
 }

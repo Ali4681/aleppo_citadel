@@ -1,10 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { databaseTestConfig } from './test/support/vitest-base.js';
 
-export default defineConfig({
-  resolve: { tsconfigPaths: true },
-  test: {
-    globals: true,
-    root: './',
-    include: ['**/*.e2e-spec.ts'],
-  },
-});
+/** HTTP contract and RBAC matrix: every route of the real app, on the test database. */
+export default databaseTestConfig(['test/**/*.e2e-spec.ts']);

@@ -19,8 +19,21 @@ import { checkServer } from './reachability';
 import { combine, suggestionFromServer, type AiResult, type Suggestion } from './damage';
 import { estimateFromServer, type EstimateResult } from './estimate';
 import {
-  deleteAssessment, forgetPhoto, keptPhotos, listAssessments, loadAssessment, markPhotoRejected, rejectedPhotos, replaceBuildings, saveAreas, saveServerLists,
-  updateAssessment, updatePhoto, type BuildingRef, type LocalAssessment, type ServerLists,
+  deleteAssessment,
+  forgetPhoto,
+  keptPhotos,
+  listAssessments,
+  loadAssessment,
+  markPhotoRejected,
+  rejectedPhotos,
+  replaceBuildings,
+  saveAreas,
+  saveServerLists,
+  updateAssessment,
+  updatePhoto,
+  type BuildingRef,
+  type LocalAssessment,
+  type ServerLists,
 } from './store';
 
 /* ---------------- status shown in the app ---------------- */
@@ -28,9 +41,23 @@ import {
 type Status = { running: boolean; lastSyncAt: string | null; lastError: string | null };
 let status: Status = { running: false, lastSyncAt: null, lastError: null };
 const listeners = new Set<() => void>();
-const setStatus = (patch: Partial<Status>) => { status = { ...status, ...patch }; for (const listener of listeners) listener(); };
-export const useSyncStatus = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => status);
-export async function loadSyncStatus(userId: string) { setStatus({ lastSyncAt: await kvGet<string>(`lastSync:${userId}`) }); }
+const setStatus = (patch: Partial<Status>) => {
+  status = { ...status, ...patch };
+  for (const listener of listeners) listener();
+};
+export const useSyncStatus = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    () => status,
+  );
+export async function loadSyncStatus(userId: string) {
+  setStatus({ lastSyncAt: await kvGet<string>(`lastSync:${userId}`) });
+}
 
 /*
  * Photos recorded offline are classified by the server when a sync uploads them. Each such result is announced once
@@ -41,7 +68,9 @@ let analysed: AnalysedEvent[] = [];
 const analysedListeners = new Set<(events: AnalysedEvent[]) => void>();
 export function subscribeAnalysed(listener: (events: AnalysedEvent[]) => void) {
   analysedListeners.add(listener);
-  return () => { analysedListeners.delete(listener); };
+  return () => {
+    analysedListeners.delete(listener);
+  };
 }
 function announceAnalysed(userId: string) {
   const events = analysed;
@@ -58,7 +87,16 @@ function announceAnalysed(userId: string) {
  */
 let unseen: { userId: string | null; events: AnalysedEvent[] } = { userId: null, events: [] };
 const unseenListeners = new Set<() => void>();
-export const useUnseenAnalysed = () => useSyncExternalStore((listener) => { unseenListeners.add(listener); return () => { unseenListeners.delete(listener); }; }, () => unseen);
+export const useUnseenAnalysed = () =>
+  useSyncExternalStore(
+    (listener) => {
+      unseenListeners.add(listener);
+      return () => {
+        unseenListeners.delete(listener);
+      };
+    },
+    () => unseen,
+  );
 export function clearUnseenAnalysed() {
   unseen = { userId: null, events: [] };
   for (const listener of unseenListeners) listener();
@@ -73,7 +111,9 @@ let refused: RejectedEvent[] = [];
 const refusedListeners = new Set<(events: RejectedEvent[]) => void>();
 export function subscribeRejected(listener: (events: RejectedEvent[]) => void) {
   refusedListeners.add(listener);
-  return () => { refusedListeners.delete(listener); };
+  return () => {
+    refusedListeners.delete(listener);
+  };
 }
 function announceRejected() {
   const events = refused;
@@ -98,7 +138,12 @@ export function changesOf(assessment: LocalAssessment): Record<string, unknown> 
 
 const locationOf = (assessment: LocalAssessment) =>
   assessment.lat != null && assessment.lng != null && assessment.capturedAt
-    ? { latitude: assessment.lat, longitude: assessment.lng, ...(assessment.accuracy != null ? { accuracy: Math.round(assessment.accuracy * 10) / 10 } : {}), capturedAt: assessment.capturedAt }
+    ? {
+        latitude: assessment.lat,
+        longitude: assessment.lng,
+        ...(assessment.accuracy != null ? { accuracy: Math.round(assessment.accuracy * 10) / 10 } : {}),
+        capturedAt: assessment.capturedAt,
+      }
     : undefined;
 
 const backoff = (attempts: number) => Math.min(15 * 60_000, 20_000 * 2 ** Math.min(attempts, 6));
@@ -108,7 +153,14 @@ const backoff = (attempts: number) => Math.min(15 * 60_000, 20_000 * 2 ** Math.m
 async function ensureServerDraft(assessment: LocalAssessment): Promise<LocalAssessment> {
   if (assessment.serverId) return assessment;
   const created = await api<ServerAssessment>('/assessments', {
-    method: 'POST', body: { entityType: 'building', entityId: assessment.buildingId, clientId: assessment.localId, changes: changesOf(assessment), location: locationOf(assessment) },
+    method: 'POST',
+    body: {
+      entityType: 'building',
+      entityId: assessment.buildingId,
+      clientId: assessment.localId,
+      changes: changesOf(assessment),
+      location: locationOf(assessment),
+    },
   });
   await updateAssessment(assessment.localId, { serverId: created.id, serverStatus: created.status }, false);
   return { ...assessment, serverId: created.id, serverStatus: created.status };
@@ -122,26 +174,36 @@ type UploadResult = { photo: ServerPhoto; suggestion: unknown };
  */
 async function syncPhotos(assessment: LocalAssessment, onProgress?: (done: number, total: number) => void): Promise<{ uploaded: number; rejected: number }> {
   for (const photo of assessment.photos.filter((item) => item.deleted && item.serverId)) {
-    try { await api(`/assessments/${assessment.serverId}/photos/${photo.serverId}`, { method: 'DELETE' }); }
-    catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
+    try {
+      await api(`/assessments/${assessment.serverId}/photos/${photo.serverId}`, { method: 'DELETE' });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
     await forgetPhoto(photo.localId);
   }
   const uploads = assessment.photos.filter((item) => !item.deleted && !item.serverId && !item.remote && !item.rejected);
-  let done = 0, rejected = 0;
+  let done = 0,
+    rejected = 0;
   onProgress?.(done, uploads.length);
   for (const photo of uploads) {
     // The global fetch is expo/fetch: it sends FormData parts that are strings or Blob-like objects with bytes().
     // React Native's { uri, name, type } part is not supported there (it throws before anything is sent), so the
     // photo goes as an expo-file-system File, which implements Blob.
     const file = new File(photo.uri);
-    if (!file.exists) throw new ApiError(`The photo file is missing on this phone (${photo.uri}).`, 0, 'PHOTO_FILE_MISSING', undefined, 'request', 'photo file missing');
+    if (!file.exists)
+      throw new ApiError(`The photo file is missing on this phone (${photo.uri}).`, 0, 'PHOTO_FILE_MISSING', undefined, 'request', 'photo file missing');
     const form = new FormData();
     form.append('clientId', photo.localId);
     form.append('photo', file, `${photo.localId}.jpg`);
     // Upload plus the server's classification of the photo (the first one also loads the model).
     try {
       const result = await api<UploadResult>(`/assessments/${assessment.serverId}/photos`, { method: 'POST', body: form, timeoutMs: 120_000 });
-      await updatePhoto(photo.localId, { serverId: result.photo.id, url: result.photo.url, heatmapUrl: result.photo.heatmapUrl ?? undefined, ai: result.photo.ai ?? undefined });
+      await updatePhoto(photo.localId, {
+        serverId: result.photo.id,
+        url: result.photo.url,
+        heatmapUrl: result.photo.heatmapUrl ?? undefined,
+        ai: result.photo.ai ?? undefined,
+      });
     } catch (error) {
       if (!isNotABuilding(error)) throw error;
       const score = typeof error.body?.score === 'number' ? error.body.score : null;
@@ -175,7 +237,12 @@ export async function analysePhotos(localId: string, onProgress?: (done: number,
   // The server's combined suggestion (its threshold decides "confident"); the local average only if that read fails.
   const server = await api<ServerAssessment>(`/assessments/${assessment.serverId}`).catch(() => null);
   const threshold = (await cachedAiStatus())?.confidenceThreshold;
-  const suggestion = server ? suggestionFromServer(server, photos.filter((photo) => photo.ai).length) : combine(photos.map((photo) => photo.ai as AiResult | null), threshold);
+  const suggestion = server
+    ? suggestionFromServer(server, photos.filter((photo) => photo.ai).length)
+    : combine(
+        photos.map((photo) => photo.ai as AiResult | null),
+        threshold,
+      );
   if (server) {
     // Heatmaps and per-photo results as the server has them now.
     for (const photo of photos) {
@@ -210,7 +277,10 @@ export async function previewEstimate(localId: string, values: { damagePercent: 
   let assessment = await loadAssessment(localId);
   if (!assessment) throw new Error('missing');
   assessment = await ensureServerDraft(assessment);
-  const body = { ...(values.damagePercent != null ? { damagePercent: values.damagePercent } : {}), ...(values.levels != null ? { levels: values.levels } : {}) };
+  const body = {
+    ...(values.damagePercent != null ? { damagePercent: values.damagePercent } : {}),
+    ...(values.levels != null ? { levels: values.levels } : {}),
+  };
   const result = await api<EstimateResult>(`/assessments/${assessment.serverId}/estimate`, { method: 'POST', body, timeoutMs: 15_000 });
   return result.available ? { available: true, estimate: result.estimate } : { available: false, missing: result.missing ?? [] };
 }
@@ -229,30 +299,59 @@ async function syncOne(localId: string) {
     // A refused photo holds the submit back (the values are still saved): the engineer replaces it first.
     const after = (await loadAssessment(localId))?.photos ?? [];
     const holdBack = rejectedPhotos(after).length > 0 && assessment.intent === 'submit';
-    const saved = await api<ServerAssessment>(`/assessments/${assessment.serverId}`, { method: 'PATCH', body: { changes: changesOf(assessment), location: locationOf(assessment), submit: assessment.intent === 'submit' && !holdBack } });
+    const saved = await api<ServerAssessment>(`/assessments/${assessment.serverId}`, {
+      method: 'PATCH',
+      body: { changes: changesOf(assessment), location: locationOf(assessment), submit: assessment.intent === 'submit' && !holdBack },
+    });
     const suggestion = suggestionFromServer(saved, keptPhotos(after).length);
-    await updateAssessment(localId, {
-      syncState: holdBack ? 'blocked' : 'synced', serverStatus: saved.status, rejectionReason: saved.rejectionReason, lastError: holdBack ? NOT_A_BUILDING : null, attempts: 0, nextAttemptAt: 0,
-      ai: suggestion ?? undefined, estimate: estimateFromServer(saved as unknown as Record<string, unknown>) ?? undefined,
-    }, false);
+    await updateAssessment(
+      localId,
+      {
+        syncState: holdBack ? 'blocked' : 'synced',
+        serverStatus: saved.status,
+        rejectionReason: saved.rejectionReason,
+        lastError: holdBack ? NOT_A_BUILDING : null,
+        attempts: 0,
+        nextAttemptAt: 0,
+        ai: suggestion ?? undefined,
+        estimate: estimateFromServer(saved as unknown as Record<string, unknown>) ?? undefined,
+      },
+      false,
+    );
     if (rejected > 0) refused.push({ localId, serverId: assessment.serverId, building: assessment.building, count: rejected });
     // Photos analysed during the AI step were uploaded then, so only results new to the engineer are announced.
     if (uploaded > 0 && suggestion && assessment.serverId) analysed.push({ localId, serverId: assessment.serverId, building: assessment.building, suggestion });
   } catch (error) {
     if (!(error instanceof ApiError)) {
-      await updateAssessment(localId, { syncState: 'error', lastError: String(error), attempts: assessment.attempts + 1, nextAttemptAt: Date.now() + backoff(assessment.attempts) }, false);
+      await updateAssessment(
+        localId,
+        { syncState: 'error', lastError: String(error), attempts: assessment.attempts + 1, nextAttemptAt: Date.now() + backoff(assessment.attempts) },
+        false,
+      );
       return;
     }
     if (error.status === 401) throw error;
     if (error.retryable) {
-      await updateAssessment(localId, { syncState: 'error', lastError: error.network ? 'network' : error.message, attempts: assessment.attempts + 1, nextAttemptAt: Date.now() + backoff(assessment.attempts) }, false);
+      await updateAssessment(
+        localId,
+        {
+          syncState: 'error',
+          lastError: error.network ? 'network' : error.message,
+          attempts: assessment.attempts + 1,
+          nextAttemptAt: Date.now() + backoff(assessment.attempts),
+        },
+        false,
+      );
       if (error.network) throw error;
       return;
     }
     if (error.code === 'ASSESSMENT_LOCKED' && assessment.serverId) {
       // The server already has it submitted (an earlier attempt got through).
       const server = await refreshFromServer(assessment).catch(() => null);
-      if (server && server.status !== 'DRAFT' && server.status !== 'REJECTED') { await updateAssessment(localId, { syncState: 'synced', lastError: null, attempts: 0 }, false); return; }
+      if (server && server.status !== 'DRAFT' && server.status !== 'REJECTED') {
+        await updateAssessment(localId, { syncState: 'synced', lastError: null, attempts: 0 }, false);
+        return;
+      }
     }
     await updateAssessment(localId, { syncState: 'blocked', lastError: error.message, attempts: assessment.attempts + 1 }, false);
   }
@@ -269,11 +368,18 @@ export function syncNow(userId: string, options: { force?: boolean } = {}): Prom
     setStatus({ running: true, lastError: null });
     try {
       // Same test as the rest of the app: only send when our server answers (internet access is not required).
-      if (!(await checkServer())) { setStatus({ lastError: 'network' }); return; }
+      if (!(await checkServer())) {
+        setStatus({ lastError: 'network' });
+        return;
+      }
       await flushDeletes(userId);
       const now = Date.now();
-      const due = (await listAssessments(userId)).filter((item) =>
-        item.syncState === 'pending' || (item.syncState === 'error' && (options.force || item.nextAttemptAt <= now)) || (item.syncState === 'blocked' && options.force));
+      const due = (await listAssessments(userId)).filter(
+        (item) =>
+          item.syncState === 'pending' ||
+          (item.syncState === 'error' && (options.force || item.nextAttemptAt <= now)) ||
+          (item.syncState === 'blocked' && options.force),
+      );
       for (const item of due) await syncOne(item.localId);
       await refreshServerLists(userId);
       const at = new Date().toISOString();
@@ -302,8 +408,9 @@ export async function hasPending(userId: string) {
 /** Deletes a draft here and on the server; if the server cannot be reached, the delete is sent later. */
 export async function discardAssessment(userId: string, assessment: LocalAssessment) {
   if (assessment.serverId && (assessment.serverStatus === 'DRAFT' || assessment.serverStatus === null)) {
-    try { await api(`/assessments/${assessment.serverId}`, { method: 'DELETE' }); }
-    catch (error) {
+    try {
+      await api(`/assessments/${assessment.serverId}`, { method: 'DELETE' });
+    } catch (error) {
       if (error instanceof ApiError && error.retryable) {
         const queue = (await kvGet<string[]>(`deletes:${userId}`)) ?? [];
         await kvSet(`deletes:${userId}`, [...new Set([...queue, assessment.serverId])]);
@@ -317,8 +424,11 @@ async function flushDeletes(userId: string) {
   const queue = (await kvGet<string[]>(`deletes:${userId}`)) ?? [];
   const left: string[] = [];
   for (const id of queue) {
-    try { await api(`/assessments/${id}`, { method: 'DELETE' }); }
-    catch (error) { if (error instanceof ApiError && error.retryable) left.push(id); }
+    try {
+      await api(`/assessments/${id}`, { method: 'DELETE' });
+    } catch (error) {
+      if (error instanceof ApiError && error.retryable) left.push(id);
+    }
   }
   await kvSet(`deletes:${userId}`, left);
 }
@@ -331,7 +441,9 @@ const STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'] as const;
 export async function refreshServerLists(userId: string) {
   const pages = await Promise.all(STATUSES.map((value) => api<Page<ServerAssessment>>(`/assessments?mine=true&status=${value}&limit=100&page=1`)));
   const lists: ServerLists = { at: new Date().toISOString() };
-  STATUSES.forEach((value, index) => { lists[value] = pages[index].data; });
+  STATUSES.forEach((value, index) => {
+    lists[value] = pages[index].data;
+  });
   await saveServerLists(userId, lists);
   // Local copies that the server now holds in a later state are no longer needed on the phone.
   const onServer = new Map(STATUSES.flatMap((value) => (lists[value] ?? []).map((item) => [item.id, item.status] as const)));

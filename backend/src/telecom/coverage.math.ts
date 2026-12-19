@@ -72,7 +72,9 @@ const log10 = Math.log10;
  * City) the formula is extrapolated: an estimate. d is clamped to at least 20 m and hb to at least 1 m.
  */
 export function cost231Hata(fMhz: number, hbM: number, hmM: number, dKm: number, cityCorrectionDb: number) {
-  const f = log10(fMhz), hb = Math.max(1, hbM), d = Math.max(0.02, dKm);
+  const f = log10(fMhz),
+    hb = Math.max(1, hbM),
+    d = Math.max(0.02, dKm);
   const mobile = (1.1 * f - 0.7) * hmM - (1.56 * f - 0.8);
   return 46.3 + 33.9 * f - 13.82 * log10(hb) - mobile + (44.9 - 6.55 * log10(hb)) * log10(d) + cityCorrectionDb;
 }
@@ -82,12 +84,12 @@ export function cost231Hata(fMhz: number, hbM: number, hmM: number, dKm: number,
  * The breakpoint uses effective heights h − hE with hE = 1 m. NLOS is max(PL_LOS, PL'_NLOS).
  */
 export function umaPathLoss(fGhz: number, hBsM: number, hUtM: number, d2dM: number, lineOfSight: boolean) {
-  const d2d = Math.max(10, d2dM), hBs = Math.max(hUtM + 1, hBsM);
+  const d2d = Math.max(10, d2dM),
+    hBs = Math.max(hUtM + 1, hBsM);
   const d3d = Math.hypot(d2d, hBs - hUtM);
   const breakpoint = (4 * (hBs - 1) * Math.max(0.01, hUtM - 1) * fGhz * 1e9) / 299_792_458;
-  const los = d2d <= breakpoint
-    ? 28 + 22 * log10(d3d) + 20 * log10(fGhz)
-    : 28 + 40 * log10(d3d) + 20 * log10(fGhz) - 9 * log10(breakpoint ** 2 + (hBs - hUtM) ** 2);
+  const los =
+    d2d <= breakpoint ? 28 + 22 * log10(d3d) + 20 * log10(fGhz) : 28 + 40 * log10(d3d) + 20 * log10(fGhz) - 9 * log10(breakpoint ** 2 + (hBs - hUtM) ** 2);
   if (lineOfSight) return los;
   const nlos = 13.54 + 39.08 * log10(d3d) + 20 * log10(fGhz) - 0.6 * (hUtM - 1.5);
   return Math.max(los, nlos);
@@ -95,7 +97,7 @@ export function umaPathLoss(fGhz: number, hBsM: number, hUtM: number, d2dM: numb
 
 /** Smallest angle between two bearings, in degrees (0–180). */
 export function angleBetween(a: number, b: number) {
-  const difference = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  const difference = Math.abs(((((a - b) % 360) + 540) % 360) - 180);
   return difference;
 }
 
@@ -122,14 +124,29 @@ export function obstructionLoss(buildings: number, settings: Pick<CoverageSettin
  * − the reference-signal offset.
  */
 export function receivedSignal(input: {
-  technology: Technology; eirpDbm: number; bandMhz: number; antennaHeightM: number; distanceM: number; bearingDeg: number;
-  sectors: readonly { azimuthDeg: number; beamwidthDeg: number }[]; obstructions: number; settings: CoverageSettings;
+  technology: Technology;
+  eirpDbm: number;
+  bandMhz: number;
+  antennaHeightM: number;
+  distanceM: number;
+  bearingDeg: number;
+  sectors: readonly { azimuthDeg: number; beamwidthDeg: number }[];
+  obstructions: number;
+  settings: CoverageSettings;
 }) {
-  const { settings } = input, tech = settings.technologies[input.technology];
-  const pathLoss = tech.model === '3gpp-uma'
-    ? umaPathLoss(input.bandMhz / 1000, input.antennaHeightM, settings.receiverHeightM, input.distanceM, input.obstructions === 0)
-    : cost231Hata(input.bandMhz, input.antennaHeightM, settings.receiverHeightM, input.distanceM / 1000, settings.hataCityCorrectionDb);
-  return input.eirpDbm + bestSectorGain(input.bearingDeg, input.sectors, settings.sectorFrontToBackDb) - pathLoss - obstructionLoss(input.obstructions, settings) - tech.referenceOffsetDb;
+  const { settings } = input,
+    tech = settings.technologies[input.technology];
+  const pathLoss =
+    tech.model === '3gpp-uma'
+      ? umaPathLoss(input.bandMhz / 1000, input.antennaHeightM, settings.receiverHeightM, input.distanceM, input.obstructions === 0)
+      : cost231Hata(input.bandMhz, input.antennaHeightM, settings.receiverHeightM, input.distanceM / 1000, settings.hataCityCorrectionDb);
+  return (
+    input.eirpDbm +
+    bestSectorGain(input.bearingDeg, input.sectors, settings.sectorFrontToBackDb) -
+    pathLoss -
+    obstructionLoss(input.obstructions, settings) -
+    tech.referenceOffsetDb
+  );
 }
 
 export function levelOf(dbm: number, thresholds: TechnologySettings['thresholds']): Level {
@@ -143,13 +160,29 @@ export const toInt8 = (dbm: number) => (Number.isFinite(dbm) ? Math.max(NO_SIGNA
 /** Merges stored settings over the defaults (unknown keys dropped), so a partial or older setting still works. */
 export function normaliseSettings(value: unknown): CoverageSettings {
   const stored = (value && typeof value === 'object' ? value : {}) as Partial<CoverageSettings>;
-  const number = (input: unknown, fallback: number, min: number, max: number) => (typeof input === 'number' && Number.isFinite(input) ? Math.min(max, Math.max(min, input)) : fallback);
+  const number = (input: unknown, fallback: number, min: number, max: number) =>
+    typeof input === 'number' && Number.isFinite(input) ? Math.min(max, Math.max(min, input)) : fallback;
   const d = DEFAULT_COVERAGE_SETTINGS;
-  const technologies = Object.fromEntries(TECHNOLOGIES.map((technology) => {
-    const base = d.technologies[technology], given = (stored.technologies?.[technology] ?? {}) as Partial<TechnologySettings>;
-    const thresholds = { excellent: number(given.thresholds?.excellent, base.thresholds.excellent, -140, -20), good: number(given.thresholds?.good, base.thresholds.good, -140, -20), weak: number(given.thresholds?.weak, base.thresholds.weak, -140, -20) };
-    return [technology, { model: given.model === '3gpp-uma' || given.model === 'cost231-hata' ? given.model : base.model, metric: base.metric, referenceOffsetDb: number(given.referenceOffsetDb, base.referenceOffsetDb, 0, 60), thresholds }];
-  })) as Record<Technology, TechnologySettings>;
+  const technologies = Object.fromEntries(
+    TECHNOLOGIES.map((technology) => {
+      const base = d.technologies[technology],
+        given = (stored.technologies?.[technology] ?? {}) as Partial<TechnologySettings>;
+      const thresholds = {
+        excellent: number(given.thresholds?.excellent, base.thresholds.excellent, -140, -20),
+        good: number(given.thresholds?.good, base.thresholds.good, -140, -20),
+        weak: number(given.thresholds?.weak, base.thresholds.weak, -140, -20),
+      };
+      return [
+        technology,
+        {
+          model: given.model === '3gpp-uma' || given.model === 'cost231-hata' ? given.model : base.model,
+          metric: base.metric,
+          referenceOffsetDb: number(given.referenceOffsetDb, base.referenceOffsetDb, 0, 60),
+          thresholds,
+        },
+      ];
+    }),
+  ) as Record<Technology, TechnologySettings>;
   return {
     gridSizeM: number(stored.gridSizeM, d.gridSizeM, 10, 50),
     receiverHeightM: number(stored.receiverHeightM, d.receiverHeightM, 1, 10),

@@ -24,5 +24,7 @@ export function useI18n() {
 /** Keeps document.title in the interface language when it is switched without a reload. */
 export function useDocumentTitle(key: MessageKey) {
   const { t } = useI18n();
-  useEffect(() => { document.title = t(key); }, [key, t]);
+  useEffect(() => {
+    document.title = t(key);
+  }, [key, t]);
 }

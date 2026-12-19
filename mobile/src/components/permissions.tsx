@@ -27,37 +27,63 @@ async function status(kind: PermissionKind) {
 
 /** Whether location is refused for good (screens show "Open settings" inline then). */
 export async function locationBlocked() {
-  try { const current = await Location.getForegroundPermissionsAsync(); return !current.granted && !current.canAskAgain; } catch { return false; }
+  try {
+    const current = await Location.getForegroundPermissionsAsync();
+    return !current.granted && !current.canAskAgain;
+  } catch {
+    return false;
+  }
 }
 
-export const openSystemSettings = () => { void Linking.openSettings().catch(() => undefined); };
+export const openSystemSettings = () => {
+  void Linking.openSettings().catch(() => undefined);
+};
 
 export function usePermissionGate() {
   const { sheet } = useOverlay();
   const { t } = useSettings();
 
   /** true: go ahead and call the capture function (it asks the system if needed). */
-  return useCallback(async (kind: PermissionKind, options: { oncePerSession?: boolean } = {}): Promise<boolean> => {
-    let current: Awaited<ReturnType<typeof status>>;
-    try { current = await status(kind); } catch { return true; }
-    if (current.granted) return true;
-    if (current.canAskAgain) {
-      if (options.oncePerSession) {
-        if (sortingExplained) return false;
-        sortingExplained = true;
+  return useCallback(
+    async (kind: PermissionKind, options: { oncePerSession?: boolean } = {}): Promise<boolean> => {
+      let current: Awaited<ReturnType<typeof status>>;
+      try {
+        current = await status(kind);
+      } catch {
+        return true;
       }
+      if (current.granted) return true;
+      if (current.canAskAgain) {
+        if (options.oncePerSession) {
+          if (sortingExplained) return false;
+          sortingExplained = true;
+        }
+        const choice = await sheet({
+          icon: ICONS[kind],
+          tone: 'accent',
+          title: t(`permissions.${kind}.title`),
+          message: t(`permissions.${kind}.body`),
+          actions: [
+            { id: 'continue', label: t('permissions.continue'), variant: 'primary' },
+            { id: 'later', label: t('common.notNow'), variant: 'cancel' },
+          ],
+        });
+        return choice === 'continue';
+      }
+      if (kind === 'location') return false;
       const choice = await sheet({
-        icon: ICONS[kind], tone: 'accent', title: t(`permissions.${kind}.title`), message: t(`permissions.${kind}.body`),
-        actions: [{ id: 'continue', label: t('permissions.continue'), variant: 'primary' }, { id: 'later', label: t('common.notNow'), variant: 'cancel' }],
+        icon: ICONS[kind],
+        tone: 'warning',
+        title: t(`permissions.${kind}.deniedTitle`),
+        message: t(`permissions.${kind}.deniedBody`),
+        actions: [
+          { id: 'settings', label: t('common.openSettings'), variant: 'primary' },
+          { id: 'later', label: t('common.notNow'), variant: 'cancel' },
+        ],
       });
-      return choice === 'continue';
-    }
-    if (kind === 'location') return false;
-    const choice = await sheet({
-      icon: ICONS[kind], tone: 'warning', title: t(`permissions.${kind}.deniedTitle`), message: t(`permissions.${kind}.deniedBody`),
-      actions: [{ id: 'settings', label: t('common.openSettings'), variant: 'primary' }, { id: 'later', label: t('common.notNow'), variant: 'cancel' }],
-    });
-    if (choice === 'settings') openSystemSettings();
-    return false;
-  }, [sheet, t]);
+      if (choice === 'settings') openSystemSettings();
+      return false;
+    },
+    [sheet, t],
+  );
 }

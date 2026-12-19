@@ -19,10 +19,12 @@ export default function MiniMap({ footprint, points, onOpen, label }: { footprin
     const element = canvas.current;
     if (!element) return;
     const draw = () => {
-      const width = element.clientWidth, height = element.clientHeight;
+      const width = element.clientWidth,
+        height = element.clientHeight;
       if (!width || !height) return;
       const ratio = window.devicePixelRatio || 1;
-      element.width = Math.round(width * ratio); element.height = Math.round(height * ratio);
+      element.width = Math.round(width * ratio);
+      element.height = Math.round(height * ratio);
       const context = element.getContext('2d');
       if (!context) return;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -32,7 +34,8 @@ export default function MiniMap({ footprint, points, onOpen, label }: { footprin
       const ring = css.getPropertyValue('--map-ring').trim() || css.color;
       // Keep the grid's aspect (cells are square on the ground) and centre it in the box.
       const cell = Math.min(width / footprint.columns, height / footprint.rows);
-      const offsetX = (width - cell * footprint.columns) / 2, offsetY = (height - cell * footprint.rows) / 2;
+      const offsetX = (width - cell * footprint.columns) / 2,
+        offsetY = (height - cell * footprint.rows) / 2;
       context.fillStyle = ink;
       for (let row = 0; row < footprint.rows; row++) {
         for (let column = 0; column < footprint.columns; column++) {
@@ -50,18 +53,28 @@ export default function MiniMap({ footprint, points, onOpen, label }: { footprin
         const x = offsetX + ((point.longitude - west) / (east - west)) * cell * footprint.columns;
         const y = offsetY + ((north - point.latitude) / (north - south)) * cell * footprint.rows;
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-        context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2);
-        context.fillStyle = damageColor(point.damagePercent) ?? ink; context.fill();
-        context.lineWidth = 1.5; context.strokeStyle = ring; context.stroke();
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fillStyle = damageColor(point.damagePercent) ?? ink;
+        context.fill();
+        context.lineWidth = 1.5;
+        context.strokeStyle = ring;
+        context.stroke();
       }
     };
     draw();
-    const resize = new ResizeObserver(draw); resize.observe(element);
+    const resize = new ResizeObserver(draw);
+    resize.observe(element);
     const stopTheme = subscribeTheme(() => window.requestAnimationFrame(draw));
-    return () => { resize.disconnect(); stopTheme(); };
+    return () => {
+      resize.disconnect();
+      stopTheme();
+    };
   }, [footprint, points]);
 
-  return <button type="button" className={styles.miniMap} onClick={onOpen} aria-label={label}>
-    <canvas ref={canvas} aria-hidden="true" />
-  </button>;
+  return (
+    <button type="button" className={styles.miniMap} onClick={onOpen} aria-label={label}>
+      <canvas ref={canvas} aria-hidden="true" />
+    </button>
+  );
 }

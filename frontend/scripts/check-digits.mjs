@@ -16,21 +16,25 @@ const INDIC = new RegExp(`[${String.fromCodePoint(0x660)}-${String.fromCodePoint
 const DIRECT_FORMAT = /\.toLocale(?:Date|Time)?String\(|new Intl\.(?:NumberFormat|DateTimeFormat)\(/;
 
 const files = [];
-for (const root of ['src', 'scripts']) (function walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) { if (name !== 'node_modules') walk(path); }
-    else if (/\.(tsx?|mjs|js|json|css)$/.test(name)) files.push(relative('.', path).split(sep).join('/'));
-  }
-})(root);
+for (const root of ['src', 'scripts'])
+  (function walk(dir) {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        if (name !== 'node_modules') walk(path);
+      } else if (/\.(tsx?|mjs|js|json|css)$/.test(name)) files.push(relative('.', path).split(sep).join('/'));
+    }
+  })(root);
 
 const failures = [];
 for (const file of files) {
-  readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
-    if (INDIC.test(line)) failures.push(`FAIL ${file}:${index + 1} Arabic-Indic digit: ${line.trim().slice(0, 120)}`);
-    if (/\.(tsx?)$/.test(file) && file.startsWith('src/') && !FORMATTER_HOME.has(file) && DIRECT_FORMAT.test(line))
-      failures.push(`FAIL ${file}:${index + 1} formats directly; use formatNumber/formatPercent/formatMoney/formatDate: ${line.trim().slice(0, 120)}`);
-  });
+  readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .forEach((line, index) => {
+      if (INDIC.test(line)) failures.push(`FAIL ${file}:${index + 1} Arabic-Indic digit: ${line.trim().slice(0, 120)}`);
+      if (/\.(tsx?)$/.test(file) && file.startsWith('src/') && !FORMATTER_HOME.has(file) && DIRECT_FORMAT.test(line))
+        failures.push(`FAIL ${file}:${index + 1} formats directly; use formatNumber/formatPercent/formatMoney/formatDate: ${line.trim().slice(0, 120)}`);
+    });
 }
 for (const failure of failures) console.log(failure);
 console.log(failures.length ? `check-digits: ${failures.length} problems` : `check-digits: OK — ${files.length} files`);

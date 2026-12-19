@@ -28,32 +28,56 @@ export function SyncManager() {
   const { toast } = useOverlay();
   const userId = user?.id;
 
-  useEffect(() => subscribeAnalysed((events) => {
-    if (events.length === 1) {
-      const [event] = events;
-      toast({
-        tone: 'info', icon: Sparkles, accessibilityHint: t('list.analysedOpenHint'),
-        message: t('list.analysedToast', { name: buildingName(event.building, language, t('common.unnamed')), result: aiSummary(event.suggestion, t) }),
-        onPress: () => viewAssessment({ serverId: event.serverId, localId: event.localId }),
-      });
-    } else {
-      toast({ tone: 'info', icon: Sparkles, accessibilityHint: t('list.analysedManyHint'), message: t('list.analysedMany', { count: events.length }), onPress: () => router.navigate('/assessments') });
-    }
-  }), [toast, t, language]);
+  useEffect(
+    () =>
+      subscribeAnalysed((events) => {
+        if (events.length === 1) {
+          const [event] = events;
+          toast({
+            tone: 'info',
+            icon: Sparkles,
+            accessibilityHint: t('list.analysedOpenHint'),
+            message: t('list.analysedToast', { name: buildingName(event.building, language, t('common.unnamed')), result: aiSummary(event.suggestion, t) }),
+            onPress: () => viewAssessment({ serverId: event.serverId, localId: event.localId }),
+          });
+        } else {
+          toast({
+            tone: 'info',
+            icon: Sparkles,
+            accessibilityHint: t('list.analysedManyHint'),
+            message: t('list.analysedMany', { count: events.length }),
+            onPress: () => router.navigate('/assessments'),
+          });
+        }
+      }),
+    [toast, t, language],
+  );
 
   // Photos recorded offline that the building gate refused when they synced: the engineer replaces them.
-  useEffect(() => subscribeRejected((events) => {
-    if (events.length === 1) {
-      const [event] = events;
-      toast({
-        tone: 'warning', icon: ImageOff, accessibilityHint: t('gate.toastHint'),
-        message: t('gate.toast', { name: buildingName(event.building, language, t('common.unnamed')) }),
-        onPress: () => viewAssessment({ serverId: event.serverId, localId: event.localId }),
-      });
-    } else {
-      toast({ tone: 'warning', icon: ImageOff, accessibilityHint: t('gate.toastManyHint'), message: t('gate.toastMany', { count: events.length }), onPress: () => router.navigate('/assessments') });
-    }
-  }), [toast, t, language]);
+  useEffect(
+    () =>
+      subscribeRejected((events) => {
+        if (events.length === 1) {
+          const [event] = events;
+          toast({
+            tone: 'warning',
+            icon: ImageOff,
+            accessibilityHint: t('gate.toastHint'),
+            message: t('gate.toast', { name: buildingName(event.building, language, t('common.unnamed')) }),
+            onPress: () => viewAssessment({ serverId: event.serverId, localId: event.localId }),
+          });
+        } else {
+          toast({
+            tone: 'warning',
+            icon: ImageOff,
+            accessibilityHint: t('gate.toastManyHint'),
+            message: t('gate.toastMany', { count: events.length }),
+            onPress: () => router.navigate('/assessments'),
+          });
+        }
+      }),
+    [toast, t, language],
+  );
 
   useEffect(() => {
     if (!userId) return;
@@ -62,7 +86,10 @@ export function SyncManager() {
     const run = (withReference: boolean) => {
       if (!alive) return;
       void syncNow(userId);
-      if (withReference) { void refreshBuildings(userId).catch(() => undefined); void refreshAiStatus().catch(() => undefined); }
+      if (withReference) {
+        void refreshBuildings(userId).catch(() => undefined);
+        void refreshAiStatus().catch(() => undefined);
+      }
     };
     void loadSyncStatus(userId);
     run(true);
@@ -71,10 +98,27 @@ export function SyncManager() {
       if (now && wasReachable === false) run(true);
       wasReachable = now;
     });
-    const network = Network.addNetworkStateListener(() => { void checkServer(); });
-    const appState = AppState.addEventListener('change', (next) => { if (next === 'active') { void checkServer(); run(false); } });
-    const timer = setInterval(() => { void hasPending(userId).then((pending) => { if (pending) run(false); }); }, 60_000);
-    return () => { alive = false; reachability(); network.remove(); appState.remove(); clearInterval(timer); };
+    const network = Network.addNetworkStateListener(() => {
+      void checkServer();
+    });
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        void checkServer();
+        run(false);
+      }
+    });
+    const timer = setInterval(() => {
+      void hasPending(userId).then((pending) => {
+        if (pending) run(false);
+      });
+    }, 60_000);
+    return () => {
+      alive = false;
+      reachability();
+      network.remove();
+      appState.remove();
+      clearInterval(timer);
+    };
   }, [userId]);
 
   return null;

@@ -1,0 +1,159 @@
+/* Export options sheet (ExportDialog.tsx). Tokens only (tokens.css); logical properties, so Arabic mirrors. */
+.sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form,
+.job {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  color: var(--color-text);
+  font: var(--weight-medium) var(--text-13) / var(--leading-13) var(--font-ui);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-1) var(--space-4);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-h);
+  color: var(--color-text);
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+
+.choice input {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choice input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 22rem;
+  color: var(--color-text);
+  font-size: var(--text-13);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-12);
+  line-height: var(--leading-12);
+}
+
+.estimate {
+  min-block-size: var(--leading-13);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text);
+  font: var(--weight-medium) var(--text-14) / var(--leading-14) var(--font-ui);
+}
+
+.status[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.progress {
+  inline-size: 100%;
+  block-size: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-sunken);
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-sunken);
+}
+
+.progress::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  transition: inline-size 300ms ease;
+}
+
+.progress::-moz-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+.files {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.files button span {
+  /* File names are Latin; keep them whole and in their own direction inside Arabic text. */
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+
+.size {
+  color: var(--color-text-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+}

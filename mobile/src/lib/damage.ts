@@ -36,8 +36,13 @@ export type AiResult = { label: string; confidence: number | null; probabilities
  * is the most likely class, "Not severe" otherwise, always with P(severe).
  */
 export type Suggestion = {
-  label: AiClass; confidence: number; probabilities: Record<AiClass, number>; severeProbability: number; confident: boolean;
-  photos: number; modelVersion: string | null;
+  label: AiClass;
+  confidence: number;
+  probabilities: Record<AiClass, number>;
+  severeProbability: number;
+  confident: boolean;
+  photos: number;
+  modelVersion: string | null;
 };
 
 /** Used only when the server's threshold is not known yet (model_config.json default). */
@@ -46,13 +51,30 @@ export const DEFAULT_THRESHOLD = 0.8;
 const isClass = (value: string | null | undefined): value is AiClass => AI_CLASSES.includes(value as AiClass);
 
 /** The suggestion the server stored on an assessment, or null when there is none. */
-export function suggestionFromServer(server: { aiLabel: string | null; aiConfidence: number | null; aiProbabilities?: Record<string, number> | null; aiSevereProbability?: number | null; aiConfident?: boolean | null; aiModelVersion: string | null }, photos: number): Suggestion | null {
+export function suggestionFromServer(
+  server: {
+    aiLabel: string | null;
+    aiConfidence: number | null;
+    aiProbabilities?: Record<string, number> | null;
+    aiSevereProbability?: number | null;
+    aiConfident?: boolean | null;
+    aiModelVersion: string | null;
+  },
+  photos: number,
+): Suggestion | null {
   if (!isClass(server.aiLabel)) return null;
-  const probabilities = Object.fromEntries(AI_CLASSES.map((name) => [name, server.aiProbabilities?.[name] ?? (name === server.aiLabel ? server.aiConfidence ?? 0 : 0)])) as Record<AiClass, number>;
+  const probabilities = Object.fromEntries(
+    AI_CLASSES.map((name) => [name, server.aiProbabilities?.[name] ?? (name === server.aiLabel ? (server.aiConfidence ?? 0) : 0)]),
+  ) as Record<AiClass, number>;
   const confidence = server.aiConfidence ?? probabilities[server.aiLabel];
   return {
-    label: server.aiLabel, confidence, probabilities, severeProbability: server.aiSevereProbability ?? probabilities.severe,
-    confident: server.aiConfident ?? confidence >= DEFAULT_THRESHOLD, photos, modelVersion: server.aiModelVersion,
+    label: server.aiLabel,
+    confidence,
+    probabilities,
+    severeProbability: server.aiSevereProbability ?? probabilities.severe,
+    confident: server.aiConfident ?? confidence >= DEFAULT_THRESHOLD,
+    photos,
+    modelVersion: server.aiModelVersion,
   };
 }
 
@@ -60,10 +82,20 @@ export function suggestionFromServer(server: { aiLabel: string | null; aiConfide
 export function combine(results: (AiResult | null | undefined)[], threshold = DEFAULT_THRESHOLD): Suggestion | null {
   const scored = results.filter((result): result is AiResult & { probabilities: Record<string, number> } => Boolean(result?.probabilities));
   if (!scored.length) return null;
-  const probabilities = Object.fromEntries(AI_CLASSES.map((name) => [name, scored.reduce((sum, result) => sum + (result.probabilities[name] ?? 0), 0) / scored.length])) as Record<AiClass, number>;
+  const probabilities = Object.fromEntries(
+    AI_CLASSES.map((name) => [name, scored.reduce((sum, result) => sum + (result.probabilities[name] ?? 0), 0) / scored.length]),
+  ) as Record<AiClass, number>;
   const label = AI_CLASSES.reduce((best, name) => (probabilities[name] > probabilities[best] ? name : best), AI_CLASSES[0]);
   const versions = [...new Set(scored.map((result) => result.modelVersion).filter(Boolean))];
-  return { label, confidence: probabilities[label], probabilities, severeProbability: probabilities.severe, confident: probabilities[label] >= threshold, photos: scored.length, modelVersion: versions.join(', ') || null };
+  return {
+    label,
+    confidence: probabilities[label],
+    probabilities,
+    severeProbability: probabilities.severe,
+    confident: probabilities[label] >= threshold,
+    photos: scored.length,
+    modelVersion: versions.join(', ') || null,
+  };
 }
 
 /** Suggested structural condition and status for a damage percentage (the engineer can change both). */

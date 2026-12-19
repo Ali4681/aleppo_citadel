@@ -4,6 +4,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.test.example
 *.tsbuildinfo
 src/generated/
 
@@ -15,3 +16,4 @@ uploads/
 # The damage classifier (16 MB) is committed; the building gate (336 MB) is over GitHub's 100 MB limit and is not.
 !models/damage/damage.onnx
 *.onnx.data
+test/rbac/matrix.draft.txt

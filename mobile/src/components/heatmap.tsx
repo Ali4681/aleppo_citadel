@@ -25,21 +25,41 @@ const MIN_OPACITY = 0.2;
 const state = { on: false, opacity: 1 };
 const listeners = new Set<() => void>();
 let snapshot = { ...state };
-const emit = () => { snapshot = { ...state }; for (const listener of listeners) listener(); };
+const emit = () => {
+  snapshot = { ...state };
+  for (const listener of listeners) listener();
+};
 let loaded = false;
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   if (!loaded) {
     loaded = true;
-    void kvGet<number>('heatmap.opacity').then((value) => { if (typeof value === 'number' && value >= MIN_OPACITY && value <= 1) { state.opacity = value; emit(); } }).catch(() => undefined);
+    void kvGet<number>('heatmap.opacity')
+      .then((value) => {
+        if (typeof value === 'number' && value >= MIN_OPACITY && value <= 1) {
+          state.opacity = value;
+          emit();
+        }
+      })
+      .catch(() => undefined);
   }
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 };
 
 const actions = {
-  setOn: (on: boolean) => { state.on = on; emit(); },
-  setOpacity: (opacity: number) => { state.opacity = opacity; emit(); },
-  saveOpacity: () => { void kvSet('heatmap.opacity', state.opacity).catch(() => undefined); },
+  setOn: (on: boolean) => {
+    state.on = on;
+    emit();
+  },
+  setOpacity: (opacity: number) => {
+    state.opacity = opacity;
+    emit();
+  },
+  saveOpacity: () => {
+    void kvSet('heatmap.opacity', state.opacity).catch(() => undefined);
+  },
 };
 
 export function useHeatmap() {
@@ -52,18 +72,40 @@ export function useHeatmap() {
  * The overlay for one photo: put it in the same box as the photo, with the photo's contentFit. Renders nothing while
  * hidden. `onExpired` is called once when the link fails (it has probably expired): fetch fresh links there.
  */
-export function HeatmapLayer({ url, fit, onExpired, force }: { url: string | null | undefined; fit: ImageContentFit; onExpired?: () => void; force?: boolean }) {
+export function HeatmapLayer({
+  url,
+  fit,
+  onExpired,
+  force,
+}: {
+  url: string | null | undefined;
+  fit: ImageContentFit;
+  onExpired?: () => void;
+  force?: boolean;
+}) {
   const { on, opacity } = useHeatmap();
   const asked = useRef<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   if (!url || !(on || force)) return null;
   if (failed === url) return null;
-  return <Image source={{ uri: apiUrl(url) }} style={[StyleSheet.absoluteFill, { opacity }]} contentFit={fit} transition={150} pointerEvents="none"
-    accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    onError={() => {
-      setFailed(url);
-      if (onExpired && asked.current !== url) { asked.current = url; onExpired(); }
-    }} />;
+  return (
+    <Image
+      source={{ uri: apiUrl(url) }}
+      style={[StyleSheet.absoluteFill, { opacity }]}
+      contentFit={fit}
+      transition={150}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      onError={() => {
+        setFailed(url);
+        if (onExpired && asked.current !== url) {
+          asked.current = url;
+          onExpired();
+        }
+      }}
+    />
+  );
 }
 
 /* ---------------- the controls ---------------- */
@@ -78,49 +120,79 @@ export function HeatmapControls({ available, tone = 'surface' }: { available: bo
   const media = tone === 'media';
   const text = media ? MEDIA.on : colors.text;
   const muted = media ? 'rgba(255,255,255,0.72)' : colors.muted;
-  if (!available) return <Txt variant="caption" color={muted}>{t('heatmap.none')}</Txt>;
-  return <View style={{ gap: space.s3 }}>
-    <Press accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={t('heatmap.showAll')} onPress={() => { haptic.select(); setOn(!on); }}
-      style={[styles.switchRow, { backgroundColor: media ? MEDIA.button : colors.surface, borderColor: media ? 'transparent' : colors.border }]}
-      pressedStyle={{ backgroundColor: media ? MEDIA.buttonPressed : colors.pressed }}>
-      <Icon icon={Flame} size={18} color={on ? DAMAGE_COLORS[2] : muted} />
-      <Txt variant="label" color={text} style={{ flex: 1 }}>{t(on ? 'heatmap.hide' : 'heatmap.show')}</Txt>
-      <Toggle on={on} media={media} />
-    </Press>
-    {on && <HeatmapTuning media={media} />}
-  </View>;
+  if (!available)
+    return (
+      <Txt variant="caption" color={muted}>
+        {t('heatmap.none')}
+      </Txt>
+    );
+  return (
+    <View style={{ gap: space.s3 }}>
+      <Press
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on }}
+        accessibilityLabel={t('heatmap.showAll')}
+        onPress={() => {
+          haptic.select();
+          setOn(!on);
+        }}
+        style={[styles.switchRow, { backgroundColor: media ? MEDIA.button : colors.surface, borderColor: media ? 'transparent' : colors.border }]}
+        pressedStyle={{ backgroundColor: media ? MEDIA.buttonPressed : colors.pressed }}
+      >
+        <Icon icon={Flame} size={18} color={on ? DAMAGE_COLORS[2] : muted} />
+        <Txt variant="label" color={text} style={{ flex: 1 }}>
+          {t(on ? 'heatmap.hide' : 'heatmap.show')}
+        </Txt>
+        <Toggle on={on} media={media} />
+      </Press>
+      {on && <HeatmapTuning media={media} />}
+    </View>
+  );
 }
 
 /** The opacity slider and the legend, for places that have their own switch (the photo viewer's top bar). */
 export function HeatmapTuning({ media }: { media?: boolean }) {
-  return <View style={{ gap: space.s3 }}>
-    <OpacitySlider media={Boolean(media)} />
-    <Legend media={media} />
-  </View>;
+  return (
+    <View style={{ gap: space.s3 }}>
+      <OpacitySlider media={Boolean(media)} />
+      <Legend media={media} />
+    </View>
+  );
 }
 
 function Toggle({ on, media }: { on: boolean; media: boolean }) {
   const { colors } = useSettings();
-  return <View style={[styles.track, { backgroundColor: on ? DAMAGE_COLORS[2] : media ? 'rgba(255,255,255,0.28)' : colors.sunken, alignItems: on ? 'flex-end' : 'flex-start' }]}>
-    <View style={[styles.knob, { backgroundColor: '#FFFFFF' }]} />
-  </View>;
+  return (
+    <View
+      style={[
+        styles.track,
+        { backgroundColor: on ? DAMAGE_COLORS[2] : media ? 'rgba(255,255,255,0.28)' : colors.sunken, alignItems: on ? 'flex-end' : 'flex-start' },
+      ]}
+    >
+      <View style={[styles.knob, { backgroundColor: '#FFFFFF' }]} />
+    </View>
+  );
 }
 
 /** "Areas the model relied on", with a swatch fading from clear to the overlay red in the reading direction. */
 export function Legend({ media }: { media?: boolean }) {
   const { t, colors, rtl } = useSettings();
-  return <View style={styles.legend}>
-    <Svg width={44} height={12} style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }}>
-      <Defs>
-        <LinearGradient id="heat" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={DAMAGE_COLORS[2]} stopOpacity={0} />
-          <Stop offset="1" stopColor={DAMAGE_COLORS[2]} stopOpacity={0.85} />
-        </LinearGradient>
-      </Defs>
-      <Rect x={0.5} y={0.5} width={43} height={11} rx={3} fill="url(#heat)" stroke={media ? 'rgba(255,255,255,0.4)' : colors.borderStrong} strokeWidth={1} />
-    </Svg>
-    <Txt variant="caption" color={media ? MEDIA.on : colors.muted} style={{ flex: 1 }}>{t('heatmap.legend')}</Txt>
-  </View>;
+  return (
+    <View style={styles.legend}>
+      <Svg width={44} height={12} style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }}>
+        <Defs>
+          <LinearGradient id="heat" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={DAMAGE_COLORS[2]} stopOpacity={0} />
+            <Stop offset="1" stopColor={DAMAGE_COLORS[2]} stopOpacity={0.85} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0.5} y={0.5} width={43} height={11} rx={3} fill="url(#heat)" stroke={media ? 'rgba(255,255,255,0.4)' : colors.borderStrong} strokeWidth={1} />
+      </Svg>
+      <Txt variant="caption" color={media ? MEDIA.on : colors.muted} style={{ flex: 1 }}>
+        {t('heatmap.legend')}
+      </Txt>
+    </View>
+  );
 }
 
 /**
@@ -140,30 +212,58 @@ function OpacitySlider({ media }: { media: boolean }) {
     const value = Math.round((MIN_OPACITY + along * (1 - MIN_OPACITY)) * 20) / 20;
     if (value !== state.opacity) setOpacity(value);
   };
-  const step = (delta: number) => { setOpacity(Math.max(MIN_OPACITY, Math.min(1, Math.round((state.opacity + delta) * 10) / 10))); saveOpacity(); };
+  const step = (delta: number) => {
+    setOpacity(Math.max(MIN_OPACITY, Math.min(1, Math.round((state.opacity + delta) * 10) / 10)));
+    saveOpacity();
+  };
   const trackColor = media ? 'rgba(255,255,255,0.28)' : colors.sunken;
-  return <View style={{ gap: space.s1 }}>
-    <View style={styles.sliderHead}>
-      <Txt variant="caption" color={media ? MEDIA.on : colors.muted}>{t('heatmap.opacity')}</Txt>
-      <Txt variant="caption" weight="medium" tabular color={media ? MEDIA.on : colors.text}>{formatPercent(opacity * 100)}</Txt>
-    </View>
-    <View style={styles.sliderHit}
-      onLayout={(event: LayoutChangeEvent) => { width.current = event.nativeEvent.layout.width; }}
-      onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false}
-      onResponderGrant={fromTouch} onResponderMove={fromTouch} onResponderRelease={saveOpacity}
-      accessible accessibilityRole="adjustable" accessibilityLabel={t('heatmap.opacity')} accessibilityValue={{ min: 20, max: 100, now: Math.round(opacity * 100), text: formatPercent(opacity * 100) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}>
-      <View pointerEvents="none" style={[styles.sliderTrack, { backgroundColor: trackColor }]}>
-        <View style={[styles.sliderFill, { width: `${fraction * 100}%`, backgroundColor: DAMAGE_COLORS[2] }]} />
+  return (
+    <View style={{ gap: space.s1 }}>
+      <View style={styles.sliderHead}>
+        <Txt variant="caption" color={media ? MEDIA.on : colors.muted}>
+          {t('heatmap.opacity')}
+        </Txt>
+        <Txt variant="caption" weight="medium" tabular color={media ? MEDIA.on : colors.text}>
+          {formatPercent(opacity * 100)}
+        </Txt>
       </View>
-      <View pointerEvents="none" style={[styles.thumb, { start: `${fraction * 100}%`, borderColor: DAMAGE_COLORS[2], marginStart: -11 }]} />
+      <View
+        style={styles.sliderHit}
+        onLayout={(event: LayoutChangeEvent) => {
+          width.current = event.nativeEvent.layout.width;
+        }}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={fromTouch}
+        onResponderMove={fromTouch}
+        onResponderRelease={saveOpacity}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={t('heatmap.opacity')}
+        accessibilityValue={{ min: 20, max: 100, now: Math.round(opacity * 100), text: formatPercent(opacity * 100) }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}
+      >
+        <View pointerEvents="none" style={[styles.sliderTrack, { backgroundColor: trackColor }]}>
+          <View style={[styles.sliderFill, { width: `${fraction * 100}%`, backgroundColor: DAMAGE_COLORS[2] }]} />
+        </View>
+        <View pointerEvents="none" style={[styles.thumb, { start: `${fraction * 100}%`, borderColor: DAMAGE_COLORS[2], marginStart: -11 }]} />
+      </View>
     </View>
-  </View>;
+  );
 }
 
 const styles = StyleSheet.create({
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: 48, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s3,
+    minHeight: 48,
+    paddingHorizontal: space.s3,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   track: { width: 40, height: 24, borderRadius: 12, padding: 3, justifyContent: 'center' },
   knob: { width: 18, height: 18, borderRadius: 9 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },

@@ -14,23 +14,38 @@ import { PhotoStorageService } from './photo-storage.service.js';
 @ApiBearerAuth()
 @Controller('ai')
 export class AiController {
-  constructor(private readonly ai: AiService, private readonly gate: BuildingGateService) {}
+  constructor(
+    private readonly ai: AiService,
+    private readonly gate: BuildingGateService,
+  ) {}
 
-  @Get('status') @RequiresAny('assessments.submit', 'assessments.approve', 'settings.manage')
+  @Get('status')
+  @RequiresAny('assessments.submit', 'assessments.approve', 'settings.manage')
   @ApiOperation({ summary: 'Whether the damage classifier is loaded: { available, modelVersion, classes, heatmap, gate: { available, threshold } }' })
-  status() { return { ...this.ai.status(), gate: this.gate.status() }; }
+  status() {
+    return { ...this.ai.status(), gate: this.gate.status() };
+  }
 
-  @Get('gate') @RequiresAny('settings.manage', 'assessments.submit', 'assessments.approve')
+  @Get('gate')
+  @RequiresAny('settings.manage', 'assessments.submit', 'assessments.approve')
   @ApiOperation({ summary: 'The building gate: loaded or not, threshold, default, prompts, who changed it last' })
-  gateDetails() { return this.gate.details(); }
+  gateDetails() {
+    return this.gate.details();
+  }
 
-  @Patch('gate') @Requires('settings.manage')
+  @Patch('gate')
+  @Requires('settings.manage')
   @ApiOperation({ summary: 'Change the building gate threshold (0.05–0.95, written to the change log; applies to the next upload)' })
-  saveGate(@Body() dto: GateThresholdDto, @CurrentActor() actor: Actor, @Req() request: Request, @Ip() ip: string) { return this.gate.saveThreshold(dto.threshold, actor, { ipAddress: ip, userAgent: request.get('user-agent') }); }
+  saveGate(@Body() dto: GateThresholdDto, @CurrentActor() actor: Actor, @Req() request: Request, @Ip() ip: string) {
+    return this.gate.saveThreshold(dto.threshold, actor, { ipAddress: ip, userAgent: request.get('user-agent') });
+  }
 
-  @Get('gate/rejections') @Requires('settings.manage')
+  @Get('gate/rejections')
+  @Requires('settings.manage')
   @ApiOperation({ summary: 'Photos the building gate refused, newest first (who, when, score, why; the images are not kept)' })
-  gateRejections(@Query() query: GateRejectionQueryDto) { return this.gate.rejections(query); }
+  gateRejections(@Query() query: GateRejectionQueryDto) {
+    return this.gate.rejections(query);
+  }
 }
 
 /**
@@ -40,11 +55,22 @@ export class AiController {
 @ApiTags('AI')
 @Controller('files')
 export class FilesController {
-  constructor(private readonly prisma: PrismaService, private readonly storage: PhotoStorageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: PhotoStorageService,
+  ) {}
 
-  @Get('assessment-photos/:id/:kind') @Public() @SkipThrottle()
+  @Get('assessment-photos/:id/:kind')
+  @Public()
+  @SkipThrottle()
   @ApiOperation({ summary: 'A photo or its heatmap overlay, through a signed link from the assessment endpoints' })
-  async photo(@Param('id', new ParseUUIDPipe()) id: string, @Param('kind') kind: string, @Query('exp') exp: string | undefined, @Query('sig') sig: string | undefined, @Res() response: Response) {
+  async photo(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('kind') kind: string,
+    @Query('exp') exp: string | undefined,
+    @Query('sig') sig: string | undefined,
+    @Res() response: Response,
+  ) {
     if (!this.storage.verify(id, kind, exp, sig)) throw new NotFoundException('Photo not found.');
     const photo = await this.prisma.assessmentPhoto.findUnique({ where: { id }, select: { filePath: true, heatmapPath: true } });
     const path = kind === 'heatmap' ? photo?.heatmapPath : photo?.filePath;

@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "القلعة", "name:en": "Citadel (test boundary)" },
+      "geometry": { "type": "Polygon", "coordinates": [[[37.158, 36.196], [37.167, 36.196], [37.167, 36.203], [37.158, 36.203], [37.158, 36.196]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "حي الكلاسة", "name:en": "Al-Kallaseh (test boundary)" },
+      "geometry": { "type": "Polygon", "coordinates": [[[37.146, 36.19], [37.155, 36.19], [37.155, 36.196], [37.146, 36.196], [37.146, 36.19]]] }
+    }
+  ]
+}

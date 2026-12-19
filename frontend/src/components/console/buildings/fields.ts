@@ -7,20 +7,60 @@ import type { MessageKey } from '@/i18n/translate';
 import { parseLocalizedNumber, toLatinDigits } from '@/i18n/format';
 
 export type Building = Record<string, unknown> & {
-  id: string; name?: string | null; nameAr?: string | null; externalId?: string | null; use?: string; status?: string; condition?: string;
-  district?: string | null; damagePercent?: number | string | null; repairCost?: number | string | null; costCurrency?: string | null;
-  updatedAt?: string; createdAt?: string; deletedAt?: string | null; displayColor?: string | null; editorNote?: string | null;
-  minLongitude?: string | number | null; maxLongitude?: string | number | null; minLatitude?: string | number | null; maxLatitude?: string | number | null;
-  properties?: Record<string, unknown> | null; footprintAreaSqm?: string | number | null; levels?: number | null;
+  id: string;
+  name?: string | null;
+  nameAr?: string | null;
+  externalId?: string | null;
+  use?: string;
+  status?: string;
+  condition?: string;
+  district?: string | null;
+  damagePercent?: number | string | null;
+  repairCost?: number | string | null;
+  costCurrency?: string | null;
+  updatedAt?: string;
+  createdAt?: string;
+  deletedAt?: string | null;
+  displayColor?: string | null;
+  editorNote?: string | null;
+  minLongitude?: string | number | null;
+  maxLongitude?: string | number | null;
+  minLatitude?: string | number | null;
+  maxLatitude?: string | number | null;
+  properties?: Record<string, unknown> | null;
+  footprintAreaSqm?: string | number | null;
+  levels?: number | null;
 };
 
 export type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'boolean';
-export type BuildingField = { key: string; label: MessageKey; type: FieldType; options?: string[]; min?: number; max?: number; integer?: boolean; ltr?: boolean; wide?: boolean };
+export type BuildingField = {
+  key: string;
+  label: MessageKey;
+  type: FieldType;
+  options?: string[];
+  min?: number;
+  max?: number;
+  integer?: boolean;
+  ltr?: boolean;
+  wide?: boolean;
+};
 export type SectionId = 'identity' | 'location' | 'condition' | 'heritage' | 'cost' | 'sources' | 'history';
 
 export const STATUSES = ['UNKNOWN', 'ACTIVE', 'PLANNED', 'INACTIVE', 'UNDER_MAINTENANCE', 'DAMAGED', 'DESTROYED', 'DECOMMISSIONED'];
 export const CONDITIONS = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'CRITICAL', 'UNKNOWN'];
-export const USES = ['RESIDENTIAL', 'COMMERCIAL', 'MIXED_USE', 'RELIGIOUS', 'EDUCATIONAL', 'HEALTHCARE', 'INDUSTRIAL', 'GOVERNMENT', 'CULTURAL', 'STORAGE', 'OTHER'];
+export const USES = [
+  'RESIDENTIAL',
+  'COMMERCIAL',
+  'MIXED_USE',
+  'RELIGIOUS',
+  'EDUCATIONAL',
+  'HEALTHCARE',
+  'INDUSTRIAL',
+  'GOVERNMENT',
+  'CULTURAL',
+  'STORAGE',
+  'OTHER',
+];
 export const MATERIALS = ['STONE', 'LIMESTONE', 'BASALT', 'BRICK', 'CONCRETE', 'REINFORCED_CONCRETE', 'STEEL', 'MUD_BRICK', 'MIXED', 'OTHER', 'UNKNOWN'];
 export const CURRENCIES = ['USD', 'SYP', 'EUR', 'TRY'];
 
@@ -73,14 +113,22 @@ export const FIELDS: Record<Exclude<SectionId, 'history'>, BuildingField[]> = {
 };
 
 export const ALL_FIELDS = Object.values(FIELDS).flat();
-export const fieldLabel = (key: string): MessageKey | null => ALL_FIELDS.find((field) => field.key === key)?.label ?? (key === 'displayColor' ? 'admin.building.color' : null);
+export const fieldLabel = (key: string): MessageKey | null =>
+  ALL_FIELDS.find((field) => field.key === key)?.label ?? (key === 'displayColor' ? 'admin.building.color' : null);
 
 /** Form values are strings; dates trimmed to YYYY-MM-DD, digits normalised to 0-9. */
 export function toValues(building: Building): Record<string, string> {
   const values: Record<string, string> = {};
   for (const field of ALL_FIELDS) {
     const value = building[field.key];
-    values[field.key] = value == null ? '' : field.type === 'date' ? String(value).slice(0, 10) : field.type === 'boolean' ? String(value === true) : toLatinDigits(String(value));
+    values[field.key] =
+      value == null
+        ? ''
+        : field.type === 'date'
+          ? String(value).slice(0, 10)
+          : field.type === 'boolean'
+            ? String(value === true)
+            : toLatinDigits(String(value));
   }
   if (!values.costCurrency) values.costCurrency = 'USD';
   values.displayColor = /^#[0-9a-f]{6}$/i.test(String(building.displayColor || '')) ? String(building.displayColor) : '';
@@ -94,7 +142,8 @@ export function validate(field: BuildingField, raw: string): { key: MessageKey; 
   const number = parseLocalizedNumber(value);
   if (!Number.isFinite(number)) return { key: 'console.validation.number' };
   if (field.integer && !Number.isInteger(number)) return { key: 'console.validation.integer' };
-  if (field.min != null && field.max != null && (number < field.min || number > field.max)) return { key: 'console.validation.range', params: { min: field.min, max: field.max } };
+  if (field.min != null && field.max != null && (number < field.min || number > field.max))
+    return { key: 'console.validation.range', params: { min: field.min, max: field.max } };
   if (field.min != null && number < field.min) return { key: 'console.validation.min', params: { min: field.min } };
   return null;
 }
@@ -106,12 +155,14 @@ export function toPayload(values: Record<string, string>): Record<string, unknow
     if (field.key === 'damagePercent' || field.key === 'repairCost' || field.key === 'costCurrency') continue;
     const raw = toLatinDigits(values[field.key] ?? '').trim();
     if (field.type === 'boolean') payload[field.key] = raw === 'true';
-    else if (field.type === 'select') { if (raw) payload[field.key] = raw; }
-    else if (field.type === 'number') payload[field.key] = raw === '' ? null : parseLocalizedNumber(raw);
+    else if (field.type === 'select') {
+      if (raw) payload[field.key] = raw;
+    } else if (field.type === 'number') payload[field.key] = raw === '' ? null : parseLocalizedNumber(raw);
     else payload[field.key] = raw === '' ? null : raw;
   }
   payload.displayColor = values.displayColor || null;
-  const percent = toLatinDigits(values.damagePercent ?? '').trim(), cost = toLatinDigits(values.repairCost ?? '').trim();
+  const percent = toLatinDigits(values.damagePercent ?? '').trim(),
+    cost = toLatinDigits(values.repairCost ?? '').trim();
   payload.damagePercent = percent === '' ? null : Math.round(parseLocalizedNumber(percent));
   payload.repairCost = cost === '' ? null : parseLocalizedNumber(cost);
   payload.costCurrency = cost === '' ? null : values.costCurrency || 'USD';

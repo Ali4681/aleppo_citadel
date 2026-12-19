@@ -2,12 +2,24 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canSeeTowers, inScope, roleKeys, type Actor } from '../access/access.js';
+import { DEFAULT_COVERAGE_SETTINGS, LEVEL_NAMES, TECHNOLOGIES, normaliseSettings, type CoverageSettings, type Operator } from './coverage.math.js';
 import {
-  DEFAULT_COVERAGE_SETTINGS, LEVEL_NAMES, TECHNOLOGIES, normaliseSettings, type CoverageSettings, type Operator,
-} from './coverage.math.js';
-import {
-  ALL_OPERATORS, SETTING_KEY, operatorChoices, TECHNOLOGY_CHOICES, aggregate, buildCoverage, countBuildings, countDrops, coverageVersion, encodeRaster, levelAt,
-  rasterKey, type CountTable, type CoverageState, type OperatorChoice, type TechnologyChoice,
+  ALL_OPERATORS,
+  SETTING_KEY,
+  operatorChoices,
+  TECHNOLOGY_CHOICES,
+  aggregate,
+  buildCoverage,
+  countBuildings,
+  countDrops,
+  coverageVersion,
+  encodeRaster,
+  levelAt,
+  rasterKey,
+  type CountTable,
+  type CoverageState,
+  type OperatorChoice,
+  type TechnologyChoice,
 } from './coverage.engine.js';
 import type { CoverageSettingsDto } from './telecom.dto.js';
 
@@ -15,7 +27,8 @@ import type { CoverageSettingsDto } from './telecom.dto.js';
 const VERSION_CHECK_MS = 10_000;
 
 export function demandTowers(actor: Actor) {
-  if (!canSeeTowers(actor)) throw new ForbiddenException({ message: 'Your role does not cover telecom towers.', code: 'UTILITY_FORBIDDEN', utilityType: 'TELECOMMUNICATIONS' });
+  if (!canSeeTowers(actor))
+    throw new ForbiddenException({ message: 'Your role does not cover telecom towers.', code: 'UTILITY_FORBIDDEN', utilityType: 'TELECOMMUNICATIONS' });
 }
 
 /**
@@ -41,14 +54,20 @@ export class CoverageService implements OnApplicationBootstrap {
 
   /** Starts a recompute (or queues one after the running one); resolves with the new state. */
   refresh(): Promise<CoverageState> {
-    if (this.running) { this.again = true; return this.running; }
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
     const run = async (): Promise<CoverageState> => {
       try {
         do {
           this.again = false;
           const state = await buildCoverage(this.prisma as never, this.state);
-          this.state = state; this.checkedAt = Date.now();
-          this.logger.log(`coverage ready: ${state.grid.columns}×${state.grid.rows} cells of ${state.grid.cellM} m, ${state.propagated} tower(s) computed, ${state.reused} reused, ${state.tookMs} ms`);
+          this.state = state;
+          this.checkedAt = Date.now();
+          this.logger.log(
+            `coverage ready: ${state.grid.columns}×${state.grid.rows} cells of ${state.grid.cellM} m, ${state.propagated} tower(s) computed, ${state.reused} reused, ${state.tookMs} ms`,
+          );
         } while (this.again);
         return this.state!;
       } catch (error) {
@@ -95,9 +114,27 @@ export class CoverageService implements OnApplicationBootstrap {
   private meta(state: CoverageState, computing: boolean) {
     const { grid, settings } = state;
     return {
-      estimate: true, computing, computedAt: state.computedAt, tookMs: state.tookMs,
-      grid: { west: grid.west, south: grid.south, east: grid.east, north: grid.north, columns: grid.columns, rows: grid.rows, cellM: grid.cellM, rowOrder: 'south-to-north', noSignal: -128 },
-      thresholds: Object.fromEntries(TECHNOLOGIES.map((technology) => [technology, { metric: settings.technologies[technology].metric, model: settings.technologies[technology].model, ...settings.technologies[technology].thresholds }])),
+      estimate: true,
+      computing,
+      computedAt: state.computedAt,
+      tookMs: state.tookMs,
+      grid: {
+        west: grid.west,
+        south: grid.south,
+        east: grid.east,
+        north: grid.north,
+        columns: grid.columns,
+        rows: grid.rows,
+        cellM: grid.cellM,
+        rowOrder: 'south-to-north',
+        noSignal: -128,
+      },
+      thresholds: Object.fromEntries(
+        TECHNOLOGIES.map((technology) => [
+          technology,
+          { metric: settings.technologies[technology].metric, model: settings.technologies[technology].model, ...settings.technologies[technology].thresholds },
+        ]),
+      ),
       towers: { active: state.towers.filter((tower) => tower.status === 'ACTIVE').length, total: state.towers.length },
       /** The operator ids with coverage (ACTIVE operators), in their sort order; "ALL" is the strongest of them. */
       operators: state.operators,
@@ -105,7 +142,11 @@ export class CoverageService implements OnApplicationBootstrap {
   }
 
   private encode(rasters: CoverageState['rasters'], operators: readonly Operator[]) {
-    return Object.fromEntries(operators.flatMap((operator) => TECHNOLOGIES.map((technology) => [rasterKey(operator, technology), encodeRaster(rasters.get(rasterKey(operator, technology))!)])));
+    return Object.fromEntries(
+      operators.flatMap((operator) =>
+        TECHNOLOGIES.map((technology) => [rasterKey(operator, technology), encodeRaster(rasters.get(rasterKey(operator, technology))!)]),
+      ),
+    );
   }
 
   /** Buildings per level for every operator × technology choice, limited to the actor's neighbourhoods. */
@@ -131,12 +172,29 @@ export class CoverageService implements OnApplicationBootstrap {
     const index = state.buildings.index.get(id);
     if (index === undefined || !inScope(actor, state.buildings.district[index])) throw new NotFoundException('Building not found.');
     const cell = state.buildings.cell[index];
-    const levels = Object.fromEntries(operatorChoices(state.operators).map((operator) => [operator, Object.fromEntries(TECHNOLOGY_CHOICES.map((technology) => [technology, LEVEL_NAMES[levelAt(state.rasters, state.settings, cell, operator, technology, state.operators)]]))]));
+    const levels = Object.fromEntries(
+      operatorChoices(state.operators).map((operator) => [
+        operator,
+        Object.fromEntries(
+          TECHNOLOGY_CHOICES.map((technology) => [
+            technology,
+            LEVEL_NAMES[levelAt(state.rasters, state.settings, cell, operator, technology, state.operators)],
+          ]),
+        ),
+      ]),
+    );
     // The signal itself per operator and technology (null where no tower reaches).
-    const signal = Object.fromEntries(state.operators.map((operator) => [operator, Object.fromEntries(TECHNOLOGIES.map((technology) => {
-      const value = cell >= 0 ? state.rasters.get(rasterKey(operator, technology))![cell] : -128;
-      return [technology, value > -128 ? value : null];
-    }))]));
+    const signal = Object.fromEntries(
+      state.operators.map((operator) => [
+        operator,
+        Object.fromEntries(
+          TECHNOLOGIES.map((technology) => {
+            const value = cell >= 0 ? state.rasters.get(rasterKey(operator, technology))![cell] : -128;
+            return [technology, value > -128 ? value : null];
+          }),
+        ),
+      ]),
+    );
     return { estimate: true, buildingId: id, operators: state.operators, levels, signal };
   }
 
@@ -144,7 +202,12 @@ export class CoverageService implements OnApplicationBootstrap {
    * Switch towers off (on top of the current statuses; nothing is saved) and see the coverage left: the rasters
    * without them, the buildings per level, and the buildings whose level drops, per operator and technology.
    */
-  async whatIf(towerIds: string[], actor: Actor, view: { operator: OperatorChoice; technology: TechnologyChoice } = { operator: ALL_OPERATORS, technology: 'BEST' }, limit = 3000) {
+  async whatIf(
+    towerIds: string[],
+    actor: Actor,
+    view: { operator: OperatorChoice; technology: TechnologyChoice } = { operator: ALL_OPERATORS, technology: 'BEST' },
+    limit = 3000,
+  ) {
     demandTowers(actor);
     const { state, computing } = await this.current();
     // An operator without coverage (inactive, deleted or unknown) is read as all operators.
@@ -158,12 +221,23 @@ export class CoverageService implements OnApplicationBootstrap {
     // The buildings (in the actor's areas) whose level drops in the chosen view, for the map to highlight.
     const dropped: { index: number; from: number; to: number }[] = [];
     const { cell } = state.buildings;
-    if (off.size) for (let index = 0; index < cell.length && dropped.length < limit; index += 1) {
-      if (cell[index] < 0 || !include(index)) continue;
-      const from = levelAt(state.rasters, state.settings, cell[index], view.operator, view.technology, state.operators), to = levelAt(after, state.settings, cell[index], view.operator, view.technology, state.operators);
-      if (to < from) dropped.push({ index, from, to });
-    }
-    const external = dropped.length ? new Map((await this.prisma.building.findMany({ where: { id: { in: dropped.map((item) => state.buildings.id[item.index]) } }, select: { id: true, externalId: true } })).map((row) => [row.id, row.externalId])) : new Map<string, string | null>();
+    if (off.size)
+      for (let index = 0; index < cell.length && dropped.length < limit; index += 1) {
+        if (cell[index] < 0 || !include(index)) continue;
+        const from = levelAt(state.rasters, state.settings, cell[index], view.operator, view.technology, state.operators),
+          to = levelAt(after, state.settings, cell[index], view.operator, view.technology, state.operators);
+        if (to < from) dropped.push({ index, from, to });
+      }
+    const external = dropped.length
+      ? new Map(
+          (
+            await this.prisma.building.findMany({
+              where: { id: { in: dropped.map((item) => state.buildings.id[item.index]) } },
+              select: { id: true, externalId: true },
+            })
+          ).map((row) => [row.id, row.externalId]),
+        )
+      : new Map<string, string | null>();
     return {
       ...this.meta(state, computing),
       towersOff: switchedOff.map((tower) => ({ id: tower.id, name: tower.name, operatorId: tower.operatorId, wasActive: tower.status === 'ACTIVE' })),
@@ -173,7 +247,10 @@ export class CoverageService implements OnApplicationBootstrap {
       after: countBuildings(state, after, include),
       drops: countDrops(state, state.rasters, after, include),
       view,
-      droppedBuildings: dropped.map((item) => { const id = state.buildings.id[item.index]; return { id, externalId: external.get(id) ?? null, from: LEVEL_NAMES[item.from], to: LEVEL_NAMES[item.to] }; }),
+      droppedBuildings: dropped.map((item) => {
+        const id = state.buildings.id[item.index];
+        return { id, externalId: external.get(id) ?? null, from: LEVEL_NAMES[item.from], to: LEVEL_NAMES[item.to] };
+      }),
     };
   }
 
@@ -188,18 +265,53 @@ export class CoverageService implements OnApplicationBootstrap {
     const result = await this.prisma.$transaction(async (tx) => {
       const row = await tx.setting.findUnique({ where: { key: SETTING_KEY } });
       const before = normaliseSettings(row?.value);
-      const technologies = Object.fromEntries(TECHNOLOGIES.map((technology) => {
-        const given = (dto.technologies?.[technology] ?? {}) as { thresholds?: Partial<CoverageSettings['technologies']['4G']['thresholds']>; referenceOffsetDb?: number };
-        return [technology, { ...before.technologies[technology], ...(given.referenceOffsetDb !== undefined ? { referenceOffsetDb: Number(given.referenceOffsetDb) } : {}), thresholds: { ...before.technologies[technology].thresholds, ...Object.fromEntries(Object.entries(given.thresholds ?? {}).map(([key, value]) => [key, Number(value)])) } }];
-      }));
+      const technologies = Object.fromEntries(
+        TECHNOLOGIES.map((technology) => {
+          const given = (dto.technologies?.[technology] ?? {}) as {
+            thresholds?: Partial<CoverageSettings['technologies']['4G']['thresholds']>;
+            referenceOffsetDb?: number;
+          };
+          return [
+            technology,
+            {
+              ...before.technologies[technology],
+              ...(given.referenceOffsetDb !== undefined ? { referenceOffsetDb: Number(given.referenceOffsetDb) } : {}),
+              thresholds: {
+                ...before.technologies[technology].thresholds,
+                ...Object.fromEntries(Object.entries(given.thresholds ?? {}).map(([key, value]) => [key, Number(value)])),
+              },
+            },
+          ];
+        }),
+      );
       const { technologies: _ignored, ...scalars } = dto;
       const after = normaliseSettings({ ...before, ...Object.fromEntries(Object.entries(scalars).filter(([, value]) => value !== undefined)), technologies });
       for (const technology of TECHNOLOGIES) {
         const t = after.technologies[technology].thresholds;
-        if (!(t.excellent > t.good && t.good > t.weak)) throw new BadRequestException({ message: `${technology}: the thresholds must fall from excellent to good to weak.`, code: 'COVERAGE_SETTINGS_INVALID' });
+        if (!(t.excellent > t.good && t.good > t.weak))
+          throw new BadRequestException({
+            message: `${technology}: the thresholds must fall from excellent to good to weak.`,
+            code: 'COVERAGE_SETTINGS_INVALID',
+          });
       }
-      await tx.setting.upsert({ where: { key: SETTING_KEY }, create: { key: SETTING_KEY, value: after as unknown as Prisma.InputJsonValue }, update: { value: after as unknown as Prisma.InputJsonValue } });
-      await tx.auditEvent.create({ data: { action: 'UPDATE', entityType: 'coverage_settings', actor: actor.email, actorId: actor.id, actorRole: roleKeys(actor), ipAddress: context.ipAddress, userAgent: context.userAgent, before: before as unknown as Prisma.InputJsonValue, after: after as unknown as Prisma.InputJsonValue } });
+      await tx.setting.upsert({
+        where: { key: SETTING_KEY },
+        create: { key: SETTING_KEY, value: after as unknown as Prisma.InputJsonValue },
+        update: { value: after as unknown as Prisma.InputJsonValue },
+      });
+      await tx.auditEvent.create({
+        data: {
+          action: 'UPDATE',
+          entityType: 'coverage_settings',
+          actor: actor.email,
+          actorId: actor.id,
+          actorRole: roleKeys(actor),
+          ipAddress: context.ipAddress,
+          userAgent: context.userAgent,
+          before: before as unknown as Prisma.InputJsonValue,
+          after: after as unknown as Prisma.InputJsonValue,
+        },
+      });
       return after;
     });
     void this.refresh().catch(() => undefined);

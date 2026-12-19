@@ -27,16 +27,34 @@ export async function takePhoto(assessmentLocalId: string): Promise<PickResult> 
   if (!permission.granted) return { denied: true };
   const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false });
   if (result.canceled || !result.assets?.length) return { added: 0 };
-  try { await processAndKeep(assessmentLocalId, result.assets[0]); return { added: 1 }; } catch { return { failed: true }; }
+  try {
+    await processAndKeep(assessmentLocalId, result.assets[0]);
+    return { added: 1 };
+  } catch {
+    return { failed: true };
+  }
 }
 
 export async function pickPhotos(assessmentLocalId: string, limit: number): Promise<PickResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) return { denied: true };
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: limit, quality: 1, exif: false });
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    quality: 1,
+    exif: false,
+  });
   if (result.canceled || !result.assets?.length) return { added: 0 };
   let added = 0;
-  try { for (const asset of result.assets.slice(0, limit)) { await processAndKeep(assessmentLocalId, asset); added += 1; } } catch { return added ? { added } : { failed: true }; }
+  try {
+    for (const asset of result.assets.slice(0, limit)) {
+      await processAndKeep(assessmentLocalId, asset);
+      added += 1;
+    }
+  } catch {
+    return added ? { added } : { failed: true };
+  }
   return { added };
 }
 
@@ -48,10 +66,16 @@ export async function currentFix(timeoutMs = 12_000): Promise<Fix | null> {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return null;
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
-    const position = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), timeout])
-      ?? await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 });
+    const position =
+      (await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), timeout])) ??
+      (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }));
     if (!position) return null;
-    return { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy ?? null, capturedAt: new Date(position.timestamp).toISOString() };
+    return {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+      accuracy: position.coords.accuracy ?? null,
+      capturedAt: new Date(position.timestamp).toISOString(),
+    };
   } catch {
     return null;
   }
@@ -73,8 +97,10 @@ export async function quickPosition(): Promise<{ latitude: number; longitude: nu
 
 /** Metres between two points (haversine). */
 export function distance(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
-  const rad = Math.PI / 180, r = 6_371_000;
-  const dLat = (b.latitude - a.latitude) * rad, dLng = (b.longitude - a.longitude) * rad;
+  const rad = Math.PI / 180,
+    r = 6_371_000;
+  const dLat = (b.latitude - a.latitude) * rad,
+    dLng = (b.longitude - a.longitude) * rad;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
   return 2 * r * Math.asin(Math.sqrt(h));
 }

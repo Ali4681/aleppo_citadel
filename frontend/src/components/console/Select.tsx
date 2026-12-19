@@ -44,7 +44,11 @@ type Props = {
   'aria-label'?: string;
 };
 
-const fold = (text: string) => toLatinDigits(text).toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, '');
+const fold = (text: string) =>
+  toLatinDigits(text)
+    .toLocaleLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, '');
 
 export function Select({ id, name, value, options, onChange, onBlur, placeholder, required, disabled, className, ...aria }: Props) {
   const { t } = useI18n();
@@ -72,23 +76,26 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
   const rows = useMemo(() => {
     const needle = fold(query.trim());
     const list: Array<SelectOption & { placeholder?: boolean }> = [];
-    if (placeholder && !needle && !options.some((option) => option.value === '')) list.push({ value: '', label: placeholder, placeholder: true, disabled: !clearable });
+    if (placeholder && !needle && !options.some((option) => option.value === ''))
+      list.push({ value: '', label: placeholder, placeholder: true, disabled: !clearable });
     for (const option of options) if (!needle || fold(`${option.label} ${option.badge ?? ''}`).includes(needle)) list.push(option);
     return list;
   }, [options, placeholder, query, clearable]);
   const enabled = (index: number) => index >= 0 && index < rows.length && !rows[index].disabled;
 
-  const step = useCallback((from: number, delta: number) => {
-    if (!rows.length) return -1;
-    let index = from;
-    for (let tries = 0; tries < rows.length; tries++) {
-      index = Math.min(rows.length - 1, Math.max(0, index + delta));
-      if (enabled(index)) return index;
-      if ((delta > 0 && index === rows.length - 1) || (delta < 0 && index === 0)) break;
-    }
-    return enabled(from) ? from : -1;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  const step = useCallback(
+    (from: number, delta: number) => {
+      if (!rows.length) return -1;
+      let index = from;
+      for (let tries = 0; tries < rows.length; tries++) {
+        index = Math.min(rows.length - 1, Math.max(0, index + delta));
+        if (enabled(index)) return index;
+        if ((delta > 0 && index === rows.length - 1) || (delta < 0 && index === 0)) break;
+      }
+      return enabled(from) ? from : -1;
+    },
+    [rows],
+  );
   const edge = (end: boolean) => (end ? step(rows.length, -1) : step(-1, 1));
 
   const commit = (next: string) => {
@@ -128,10 +135,14 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
   }, [open, triggerId, aria['aria-label']]);
 
   const { place, position } = useAnchoredPopover(open, trigger, menu);
-  useLayoutEffect(() => { if (open) position(); }, [open, rows.length, position]);
+  useLayoutEffect(() => {
+    if (open) position();
+  }, [open, rows.length, position]);
   /** Long lists: focus moves into the search box once the menu is placed (a hidden element cannot take focus). */
   const placed = !!place;
-  useEffect(() => { if (open && placed && searchable) search.current?.focus({ preventScroll: true }); }, [open, placed, searchable]);
+  useEffect(() => {
+    if (open && placed && searchable) search.current?.focus({ preventScroll: true });
+  }, [open, placed, searchable]);
 
   /** Keep the active row in view. */
   useEffect(() => {
@@ -148,19 +159,25 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      event.stopPropagation(); event.preventDefault();
+      event.stopPropagation();
+      event.preventDefault();
       close();
     };
-    const onDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(false); };
+    const onDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close(false);
+    };
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onDown);
-    return () => { window.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', onDown); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown);
+    };
   }, [open]);
 
   /** Type-ahead over labels: repeated presses of one letter cycle; a pause of 600 ms starts a new word. */
   const typeAhead = (char: string) => {
-    const now = Date.now(), memo = typed.current;
+    const now = Date.now(),
+      memo = typed.current;
     memo.text = now - memo.at > 600 ? char : memo.text + char;
     memo.at = now;
     const needle = fold(memo.text);
@@ -171,7 +188,8 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
       const index = (from + offset + list.length) % list.length;
       const row = list[index];
       if (row.disabled || row.placeholder || !fold(row.label).startsWith(cycle)) continue;
-      if (open) setActive(index); else commit(row.value);
+      if (open) setActive(index);
+      else commit(row.value);
       return;
     }
   };
@@ -181,29 +199,57 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
     const { key } = event;
     const inSearch = event.currentTarget === search.current;
     if (!open) {
-      if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) { event.preventDefault(); show(); return; }
-      if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); typeAhead(key); }
+      if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
+        event.preventDefault();
+        show();
+        return;
+      }
+      if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        typeAhead(key);
+      }
       return;
     }
-    if (key === 'ArrowDown') { event.preventDefault(); setActive((index) => (event.altKey ? index : step(index, 1))); }
-    else if (key === 'ArrowUp') { event.preventDefault(); if (event.altKey) choose(active); else setActive((index) => step(index < 0 ? rows.length : index, -1)); }
-    else if (key === 'Home' && !inSearch) { event.preventDefault(); setActive(edge(false)); }
-    else if (key === 'End' && !inSearch) { event.preventDefault(); setActive(edge(true)); }
-    else if (key === 'PageDown') { event.preventDefault(); setActive((index) => step(index, 10)); }
-    else if (key === 'PageUp') { event.preventDefault(); setActive((index) => step(index, -10)); }
-    else if (key === 'Enter' || (key === ' ' && !inSearch)) { event.preventDefault(); if (active >= 0) choose(active); else close(); }
-    else if (key === 'Tab') {
+    if (key === 'ArrowDown') {
+      event.preventDefault();
+      setActive((index) => (event.altKey ? index : step(index, 1)));
+    } else if (key === 'ArrowUp') {
+      event.preventDefault();
+      if (event.altKey) choose(active);
+      else setActive((index) => step(index < 0 ? rows.length : index, -1));
+    } else if (key === 'Home' && !inSearch) {
+      event.preventDefault();
+      setActive(edge(false));
+    } else if (key === 'End' && !inSearch) {
+      event.preventDefault();
+      setActive(edge(true));
+    } else if (key === 'PageDown') {
+      event.preventDefault();
+      setActive((index) => step(index, 10));
+    } else if (key === 'PageUp') {
+      event.preventDefault();
+      setActive((index) => step(index, -10));
+    } else if (key === 'Enter' || (key === ' ' && !inSearch)) {
+      event.preventDefault();
+      if (active >= 0) choose(active);
+      else close();
+    } else if (key === 'Tab') {
       // Back on the trigger before the browser moves focus, so Tab lands on the field after it.
       if (inSearch) trigger.current?.focus();
       setOpen(false);
-    } else if (!inSearch && key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); typeAhead(key); }
+    } else if (!inSearch && key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      typeAhead(key);
+    }
   };
 
   /** onBlur only when focus leaves trigger, search and list together, as a native select's blur would. */
   const onFieldBlur = (event: React.FocusEvent<HTMLDivElement>) => {
     const next = event.relatedTarget as Node | null;
     if (next && root.current?.contains(next)) return;
-    if (open) { setOpen(false); }
+    if (open) {
+      setOpen(false);
+    }
     onBlur?.();
   };
 
@@ -213,45 +259,84 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
   return (
     <div ref={root} className={cx(styles.field, className)} data-open={open || undefined} onBlur={onFieldBlur}>
       <button
-        ref={trigger} id={triggerId} type="button" role="combobox" className={cx(ui.input, styles.trigger)}
-        aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
-        aria-activedescendant={searchable ? undefined : activeId} aria-required={required || undefined}
-        aria-invalid={invalid || undefined} aria-describedby={aria['aria-describedby']} aria-label={aria['aria-label']}
-        disabled={disabled} onKeyDown={onKeyDown}
-        onKeyUp={(event) => { if (event.key === ' ') event.preventDefault(); }}
+        ref={trigger}
+        id={triggerId}
+        type="button"
+        role="combobox"
+        className={cx(ui.input, styles.trigger)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={searchable ? undefined : activeId}
+        aria-required={required || undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={aria['aria-describedby']}
+        aria-label={aria['aria-label']}
+        disabled={disabled}
+        onKeyDown={onKeyDown}
+        onKeyUp={(event) => {
+          if (event.key === ' ') event.preventDefault();
+        }}
         onClick={() => (open ? close() : show())}
       >
         <span className={styles.value}>
-          {hasValue ? <><span className={styles.label}>{selected!.label}</span>{selected!.badge && <span className={styles.badge}>{selected!.badge}</span>}</>
-            : selected ? <span className={styles.label}>{selected.label}</span>
-            : <span className={cx(styles.label, styles.placeholder)}>{placeholder ?? ''}</span>}
+          {hasValue ? (
+            <>
+              <span className={styles.label}>{selected!.label}</span>
+              {selected!.badge && <span className={styles.badge}>{selected!.badge}</span>}
+            </>
+          ) : selected ? (
+            <span className={styles.label}>{selected.label}</span>
+          ) : (
+            <span className={cx(styles.label, styles.placeholder)}>{placeholder ?? ''}</span>
+          )}
         </span>
         <Icon name="chevronDown" className={styles.chevron} />
       </button>
 
       {name && (
         <select
-          className={styles.native} name={name} required={required} disabled={disabled} value={value} tabIndex={-1} aria-hidden="true"
+          className={styles.native}
+          name={name}
+          required={required}
+          disabled={disabled}
+          value={value}
+          tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => commit(event.target.value)}
-          onFocus={() => trigger.current?.focus()} onInvalid={() => trigger.current?.focus()}
+          onFocus={() => trigger.current?.focus()}
+          onInvalid={() => trigger.current?.focus()}
         >
           <option value="" />
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </select>
       )}
 
       {open && (
-        <div
-          ref={menu} popover="manual" className={styles.menu} style={place?.style} data-placed={place ? (place.above ? 'above' : 'below') : undefined}
-        >
+        <div ref={menu} popover="manual" className={styles.menu} style={place?.style} data-placed={place ? (place.above ? 'above' : 'below') : undefined}>
           {searchable && (
             <div className={styles.search}>
               <Icon name="search" />
               <input
-                ref={search} type="text" role="combobox" dir="auto" autoComplete="off" spellCheck={false}
-                aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={activeId}
-                aria-label={t('admin.form.searchOptions')} placeholder={t('admin.form.searchOptions')}
-                value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown}
+                ref={search}
+                type="text"
+                role="combobox"
+                dir="auto"
+                autoComplete="off"
+                spellCheck={false}
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={activeId}
+                aria-label={t('admin.form.searchOptions')}
+                placeholder={t('admin.form.searchOptions')}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={onKeyDown}
               />
             </div>
           )}
@@ -260,11 +345,17 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
               const isSelected = !row.placeholder && row.value === value;
               return (
                 <li
-                  key={row.placeholder ? 'placeholder' : `v:${row.value}`} id={optionId(index)} role="option"
+                  key={row.placeholder ? 'placeholder' : `v:${row.value}`}
+                  id={optionId(index)}
+                  role="option"
                   className={cx(styles.option, row.placeholder && styles.placeholderRow)}
-                  aria-selected={isSelected} aria-disabled={row.disabled || undefined} data-active={index === active || undefined}
+                  aria-selected={isSelected}
+                  aria-disabled={row.disabled || undefined}
+                  data-active={index === active || undefined}
                   onPointerDown={(event) => event.preventDefault()}
-                  onPointerMove={() => { if (!row.disabled && index !== active) setActive(index); }}
+                  onPointerMove={() => {
+                    if (!row.disabled && index !== active) setActive(index);
+                  }}
                   onClick={() => choose(index)}
                 >
                   <span className={styles.label}>{row.label}</span>
@@ -273,7 +364,11 @@ export function Select({ id, name, value, options, onChange, onBlur, placeholder
                 </li>
               );
             })}
-            {!rows.length && <li role="presentation" className={styles.empty}>{t('admin.form.noResults')}</li>}
+            {!rows.length && (
+              <li role="presentation" className={styles.empty}>
+                {t('admin.form.noResults')}
+              </li>
+            )}
           </ul>
         </div>
       )}

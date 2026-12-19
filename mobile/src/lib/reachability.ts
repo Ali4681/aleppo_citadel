@@ -26,7 +26,9 @@ let reachable: boolean | null = null;
 let lastCheck: ReachabilityCheck | null = null;
 let inFlight: { base: string; promise: Promise<boolean> } | null = null;
 const listeners = new Set<() => void>();
-const notify = () => { for (const listener of listeners) listener(); };
+const notify = () => {
+  for (const listener of listeners) listener();
+};
 
 /** Asks the server now (one request at a time per address) and returns whether it answered. */
 export function checkServer(): Promise<boolean> {
@@ -37,7 +39,12 @@ export function checkServer(): Promise<boolean> {
     const started = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const done = (fields: Pick<ReachabilityCheck, 'ok' | 'status' | 'error'>): ReachabilityCheck => ({ url, at: new Date().toISOString(), ms: Date.now() - started, ...fields });
+    const done = (fields: Pick<ReachabilityCheck, 'ok' | 'status' | 'error'>): ReachabilityCheck => ({
+      url,
+      at: new Date().toISOString(),
+      ms: Date.now() - started,
+      ...fields,
+    });
     try {
       const response = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, signal: controller.signal });
       return done({ ok: true, status: response.status, error: null });
@@ -49,7 +56,11 @@ export function checkServer(): Promise<boolean> {
     }
   })().then((check) => {
     // A check against an address that has since changed in Settings says nothing about the current one.
-    if (apiBase() === base) { reachable = check.ok; lastCheck = check; notify(); }
+    if (apiBase() === base) {
+      reachable = check.ok;
+      lastCheck = check;
+      notify();
+    }
     if (inFlight?.promise === promise) inFlight = null;
     return check.ok;
   });
@@ -62,7 +73,9 @@ export const lastReachabilityCheck = () => lastCheck;
 
 export function subscribeReachability(listener: () => void) {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** The server answered the last check (assumed true until the first check finishes). */

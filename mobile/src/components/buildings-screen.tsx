@@ -56,7 +56,9 @@ export function BuildingsScreen({ pick }: { pick: boolean }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [view, setView] = useState<View3>(params.view === 'map' || params.view === '3d' ? params.view : 'list');
   // The map views do not scroll, so the bar comes back when leaving the list.
-  useEffect(() => { if (view !== 'list') setScrollHidden(false); }, [view]);
+  useEffect(() => {
+    if (view !== 'list') setScrollHidden(false);
+  }, [view]);
   // The 3D map is heavy to load: mount it on first use, then only hide it.
   const [opened3d, setOpened3d] = useState(false);
   if (view === '3d' && !opened3d) setOpened3d(true);
@@ -81,22 +83,32 @@ export function BuildingsScreen({ pick }: { pick: boolean }) {
       const allowed = await gate('location', { oncePerSession: true });
       const value = allowed ? await quickPosition() : null;
       if (!alive) return;
-      setPosition(value); setLocating(false);
+      setPosition(value);
+      setLocating(false);
       if (!value) setBlocked(await locationBlocked());
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [gate]);
 
   const refresh = async () => {
     if (!user) return;
-    setRefreshing(true); setFailed(false);
-    try { await refreshBuildings(user.id); } catch { setFailed(true); }
+    setRefreshing(true);
+    setFailed(false);
+    try {
+      await refreshBuildings(user.id);
+    } catch {
+      setFailed(true);
+    }
     setRefreshing(false);
   };
   // First run with an empty cache: fetch now (SyncManager does it too; this covers opening the tab first).
   const userId = user?.id;
   const empty = Boolean(cached && !cached.at);
-  useEffect(() => { if (userId && empty && online) void refreshBuildings(userId).catch(() => setFailed(true)); }, [userId, empty, online]);
+  useEffect(() => {
+    if (userId && empty && online) void refreshBuildings(userId).catch(() => setFailed(true));
+  }, [userId, empty, online]);
 
   const inArea = useMemo(() => (cached?.list ?? []).filter((building) => !district || building.district === district), [cached, district]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((key) => [key, inArea.filter(matches[key]).length])) as Record<Filter, number>, [inArea]);
@@ -115,86 +127,240 @@ export function BuildingsScreen({ pick }: { pick: boolean }) {
   };
 
   const districts = areas?.areas ?? [];
-  const areaLabel = (name: string) => { const area = districts.find((item) => item.name === name); return area && language === 'en' && area.nameEn ? area.nameEn : name; };
+  const areaLabel = (name: string) => {
+    const area = districts.find((item) => item.name === name);
+    return area && language === 'en' && area.nameEn ? area.nameEn : name;
+  };
   const pickArea = async () => {
     const choice = await sheet({
-      icon: MapPin, tone: 'accent', title: t('buildings.neighbourhood'),
-      options: [{ id: '', label: t('buildings.allAreas'), icon: MapPin, tone: !district ? 'accent' : 'neutral' },
-        ...districts.map((area) => ({ id: area.name, label: language === 'en' && area.nameEn ? area.nameEn : area.name, description: t('home.buildingsCount', { count: area.buildings }), icon: MapPin, tone: (district === area.name ? 'accent' : 'neutral') as 'accent' | 'neutral' }))],
+      icon: MapPin,
+      tone: 'accent',
+      title: t('buildings.neighbourhood'),
+      options: [
+        { id: '', label: t('buildings.allAreas'), icon: MapPin, tone: !district ? 'accent' : 'neutral' },
+        ...districts.map((area) => ({
+          id: area.name,
+          label: language === 'en' && area.nameEn ? area.nameEn : area.name,
+          description: t('home.buildingsCount', { count: area.buildings }),
+          icon: MapPin,
+          tone: (district === area.name ? 'accent' : 'neutral') as 'accent' | 'neutral',
+        })),
+      ],
     });
     if (choice !== null) setDistrict(choice || null);
   };
   const loading = !cached || (!cached.at && (refreshing || (online && !failed)));
-  const clearAll = () => { setQuery(''); setDistrict(null); setFilter('all'); };
+  const clearAll = () => {
+    setQuery('');
+    setDistrict(null);
+    setFilter('all');
+  };
 
-  const viewSwitch = <Segmented<View3> label={t('buildings.viewLabel')} value={view} onChange={setView} options={[
-    { value: 'list', label: t('buildings.list'), icon: List },
-    { value: 'map', label: t('buildings.map'), icon: MapIcon },
-    { value: '3d', label: t('buildings.map3d'), icon: Box },
-  ]} />;
+  const viewSwitch = (
+    <Segmented<View3>
+      label={t('buildings.viewLabel')}
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'list', label: t('buildings.list'), icon: List },
+        { value: 'map', label: t('buildings.map'), icon: MapIcon },
+        { value: '3d', label: t('buildings.map3d'), icon: Box },
+      ]}
+    />
+  );
 
-  const top = <View style={{ gap: space.s3, paddingHorizontal: space.s4, paddingTop: space.s2, paddingBottom: space.s2 }}>
-    {!pick && <LargeTitle title={t('buildings.title')} subtitle={cached?.at ? t('buildings.cached', { time: formatRelative(cached.at, language) }) : undefined} />}
-    {view !== '3d' && <Field label={t('buildings.searchLabel')} leading={Search} value={query} onChangeText={setQuery} placeholder={t('buildings.search')} returnKeyType="search" autoCorrect={false}
-      trailing={query ? <IconButton icon={X} label={t('buildings.clearSearch')} onPress={() => setQuery('')} size={36} color={colors.muted} /> : undefined} />}
-    {viewSwitch}
-    {view !== '3d' && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s2, paddingVertical: space.half }} style={{ marginHorizontal: -space.s4 }}>
-      <View style={{ width: space.s2 }} />
-      {districts.length > 1 && <Chip label={district ? areaLabel(district) : t('buildings.allAreas')} selected={Boolean(district)} icon={ChevronDown} onPress={() => void pickArea()} />}
-      {view === 'list' && <Chip label={t(sort === 'near' ? 'buildings.nearest' : 'buildings.byName')} selected={false} icon={sort === 'near' ? Crosshair : ArrowDownAZ}
-        accessibilityLabel={`${t('buildings.sort')}: ${t(sort === 'near' ? 'buildings.nearest' : 'buildings.byName')}`} onPress={() => setSort(sort === 'near' ? 'name' : 'near')} />}
-      {FILTERS.map((key) => <Chip key={key} label={t(`buildings.filters.${key}`)} count={counts[key]} selected={filter === key} onPress={() => setFilter(key)} />)}
-      <View style={{ width: space.s2 }} />
-    </ScrollView>}
-    {view === 'list' && sort === 'near' && !position && !locating && <Banner tone="info" icon={MapPinOff}
-      action={blocked ? <Button variant="secondary" size="sm" label={t('common.openSettings')} onPress={openSystemSettings} /> : undefined}>{t('buildings.locationOff')}</Banner>}
-    {failed && <Banner tone="danger" action={<Button variant="secondary" size="sm" label={t('common.retry')} onPress={() => void refresh()} />}>{t('buildings.loadFailed')}</Banner>}
-    {view !== '3d' && !loading && <Txt variant="caption" muted>{t('buildings.count', { count: items.length })}</Txt>}
-  </View>;
+  const top = (
+    <View style={{ gap: space.s3, paddingHorizontal: space.s4, paddingTop: space.s2, paddingBottom: space.s2 }}>
+      {!pick && (
+        <LargeTitle title={t('buildings.title')} subtitle={cached?.at ? t('buildings.cached', { time: formatRelative(cached.at, language) }) : undefined} />
+      )}
+      {view !== '3d' && (
+        <Field
+          label={t('buildings.searchLabel')}
+          leading={Search}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('buildings.search')}
+          returnKeyType="search"
+          autoCorrect={false}
+          trailing={query ? <IconButton icon={X} label={t('buildings.clearSearch')} onPress={() => setQuery('')} size={36} color={colors.muted} /> : undefined}
+        />
+      )}
+      {viewSwitch}
+      {view !== '3d' && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: space.s2, paddingVertical: space.half }}
+          style={{ marginHorizontal: -space.s4 }}
+        >
+          <View style={{ width: space.s2 }} />
+          {districts.length > 1 && (
+            <Chip
+              label={district ? areaLabel(district) : t('buildings.allAreas')}
+              selected={Boolean(district)}
+              icon={ChevronDown}
+              onPress={() => void pickArea()}
+            />
+          )}
+          {view === 'list' && (
+            <Chip
+              label={t(sort === 'near' ? 'buildings.nearest' : 'buildings.byName')}
+              selected={false}
+              icon={sort === 'near' ? Crosshair : ArrowDownAZ}
+              accessibilityLabel={`${t('buildings.sort')}: ${t(sort === 'near' ? 'buildings.nearest' : 'buildings.byName')}`}
+              onPress={() => setSort(sort === 'near' ? 'name' : 'near')}
+            />
+          )}
+          {FILTERS.map((key) => (
+            <Chip key={key} label={t(`buildings.filters.${key}`)} count={counts[key]} selected={filter === key} onPress={() => setFilter(key)} />
+          ))}
+          <View style={{ width: space.s2 }} />
+        </ScrollView>
+      )}
+      {view === 'list' && sort === 'near' && !position && !locating && (
+        <Banner
+          tone="info"
+          icon={MapPinOff}
+          action={blocked ? <Button variant="secondary" size="sm" label={t('common.openSettings')} onPress={openSystemSettings} /> : undefined}
+        >
+          {t('buildings.locationOff')}
+        </Banner>
+      )}
+      {failed && (
+        <Banner tone="danger" action={<Button variant="secondary" size="sm" label={t('common.retry')} onPress={() => void refresh()} />}>
+          {t('buildings.loadFailed')}
+        </Banner>
+      )}
+      {view !== '3d' && !loading && (
+        <Txt variant="caption" muted>
+          {t('buildings.count', { count: items.length })}
+        </Txt>
+      )}
+    </View>
+  );
 
-  const emptyView = loading ? <View style={{ gap: space.s3, paddingHorizontal: space.s4 }} accessibilityLabel={t('buildings.refreshing')}>{[0, 1, 2, 3].map((key) => <SkeletonCard key={key} />)}</View>
-    : (cached?.list.length ?? 0) === 0 ? <EmptyState icon={Building2} title={t('buildings.empty')} body={t('buildings.emptyBody')} action={online ? <Button variant="secondary" label={t('common.retry')} onPress={() => void refresh()} /> : undefined} />
-    : <EmptyState icon={SearchX} title={t('buildings.noMatch')} body={t('buildings.noMatchBody')} action={<Button variant="secondary" label={t('buildings.clear')} onPress={clearAll} />} />;
+  const emptyView = loading ? (
+    <View style={{ gap: space.s3, paddingHorizontal: space.s4 }} accessibilityLabel={t('buildings.refreshing')}>
+      {[0, 1, 2, 3].map((key) => (
+        <SkeletonCard key={key} />
+      ))}
+    </View>
+  ) : (cached?.list.length ?? 0) === 0 ? (
+    <EmptyState
+      icon={Building2}
+      title={t('buildings.empty')}
+      body={t('buildings.emptyBody')}
+      action={online ? <Button variant="secondary" label={t('common.retry')} onPress={() => void refresh()} /> : undefined}
+    />
+  ) : (
+    <EmptyState
+      icon={SearchX}
+      title={t('buildings.noMatch')}
+      body={t('buildings.noMatchBody')}
+      action={<Button variant="secondary" label={t('buildings.clear')} onPress={clearAll} />}
+    />
+  );
 
-  return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' }}>
-    {pick && <TopBar title={t('buildings.pickTitle')} subtitle={t('buildings.pickHint')} onBack={() => router.back()} backLabel={t('common.close')} />}
-    {opened3d && <View style={view === '3d' ? { flex: 1 } : { display: 'none' }}>
-      {top}
-      <View style={{ flex: 1, marginBottom: pick ? 0 : tabInset - space.s4 }}><MapWebView onOpen={open} onShowList={() => setView('list')} /></View>
-    </View>}
-    {view === '3d' ? null : view === 'list'
-      ? <FlatList {...hideOnScroll} data={loading ? [] : items} keyExtractor={(item) => item.id} ListHeaderComponent={top} ListEmptyComponent={emptyView}
-          contentContainerStyle={{ paddingBottom: pick ? space.s8 : tabInset }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={10} windowSize={7}
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' }}>
+      {pick && <TopBar title={t('buildings.pickTitle')} subtitle={t('buildings.pickHint')} onBack={() => router.back()} backLabel={t('common.close')} />}
+      {opened3d && (
+        <View style={view === '3d' ? { flex: 1 } : { display: 'none' }}>
+          {top}
+          <View style={{ flex: 1, marginBottom: pick ? 0 : tabInset - space.s4 }}>
+            <MapWebView onOpen={open} onShowList={() => setView('list')} />
+          </View>
+        </View>
+      )}
+      {view === '3d' ? null : view === 'list' ? (
+        <FlatList
+          {...hideOnScroll}
+          data={loading ? [] : items}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={top}
+          ListEmptyComponent={emptyView}
+          contentContainerStyle={{ paddingBottom: pick ? space.s8 : tabInset }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          initialNumToRender={10}
+          windowSize={7}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.accent} colors={[colors.accent]} />}
-          renderItem={({ item }) => <View style={{ paddingHorizontal: space.s4, paddingBottom: space.s3 }}><BuildingCard building={item} onPress={() => open(item)} pick={pick} /></View>} />
-      : <View style={{ flex: 1, paddingBottom: pick ? 0 : tabInset - space.s4 }}>
+          renderItem={({ item }) => (
+            <View style={{ paddingHorizontal: space.s4, paddingBottom: space.s3 }}>
+              <BuildingCard building={item} onPress={() => open(item)} pick={pick} />
+            </View>
+          )}
+        />
+      ) : (
+        <View style={{ flex: 1, paddingBottom: pick ? 0 : tabInset - space.s4 }}>
           {top}
           {items.length ? <BuildingMap items={items.slice(0, MAP_LIMIT)} position={position} onOpen={open} /> : emptyView}
-          {items.length > MAP_LIMIT && <Txt variant="caption" muted align="center" style={{ padding: space.s2 }}>{t('buildings.mapLimit', { count: MAP_LIMIT })}</Txt>}
-        </View>}
-  </SafeAreaView>;
+          {items.length > MAP_LIMIT && (
+            <Txt variant="caption" muted align="center" style={{ padding: space.s2 }}>
+              {t('buildings.mapLimit', { count: MAP_LIMIT })}
+            </Txt>
+          )}
+        </View>
+      )}
+    </SafeAreaView>
+  );
 }
 
-function BuildingMap({ items, position, onOpen }: { items: Item[]; position: { latitude: number; longitude: number } | null; onOpen: (building: FieldBuilding) => void }) {
+function BuildingMap({
+  items,
+  position,
+  onOpen,
+}: {
+  items: Item[];
+  position: { latitude: number; longitude: number } | null;
+  onOpen: (building: FieldBuilding) => void;
+}) {
   const { t, colors, scheme, language } = useSettings();
   const region = useMemo(() => {
-    const lats = items.map((item) => item.latitude), lngs = items.map((item) => item.longitude);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    return { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2, latitudeDelta: Math.max(0.004, (maxLat - minLat) * 1.3), longitudeDelta: Math.max(0.004, (maxLng - minLng) * 1.3) };
+    const lats = items.map((item) => item.latitude),
+      lngs = items.map((item) => item.longitude);
+    const minLat = Math.min(...lats),
+      maxLat = Math.max(...lats),
+      minLng = Math.min(...lngs),
+      maxLng = Math.max(...lngs);
+    return {
+      latitude: (minLat + maxLat) / 2,
+      longitude: (minLng + maxLng) / 2,
+      latitudeDelta: Math.max(0.004, (maxLat - minLat) * 1.3),
+      longitudeDelta: Math.max(0.004, (maxLng - minLng) * 1.3),
+    };
   }, [items]);
   // The map itself never mirrors (north stays up); only the chrome around it follows the language.
-  return <View style={[styles.mapWrap, { borderColor: colors.border, direction: 'ltr' }]}>
-    {/* Default provider: Apple Maps on iOS and Google Maps on Android, both available in Expo Go. */}
-    <MapView style={StyleSheet.absoluteFill} initialRegion={region} showsUserLocation={Boolean(position)} userInterfaceStyle={scheme} toolbarEnabled={false}>
-      {items.map((item) => <Marker key={item.id} coordinate={{ latitude: item.latitude, longitude: item.longitude }}
-        pinColor={item.damagePercent == null ? colors.borderStrong : levelOf(item.damagePercent).color ?? colors.muted}
-        title={buildingName(item, language, t('common.unnamed'))}
-        description={item.damagePercent == null ? t('damage.unassessed') : `${item.damagePercent}% · ${t(`damage.levels.${levelOf(item.damagePercent).key}`)}`}
-        onCalloutPress={() => onOpen(item)} />)}
-    </MapView>
-  </View>;
+  return (
+    <View style={[styles.mapWrap, { borderColor: colors.border, direction: 'ltr' }]}>
+      {/* Default provider: Apple Maps on iOS and Google Maps on Android, both available in Expo Go. */}
+      <MapView style={StyleSheet.absoluteFill} initialRegion={region} showsUserLocation={Boolean(position)} userInterfaceStyle={scheme} toolbarEnabled={false}>
+        {items.map((item) => (
+          <Marker
+            key={item.id}
+            coordinate={{ latitude: item.latitude, longitude: item.longitude }}
+            pinColor={item.damagePercent == null ? colors.borderStrong : (levelOf(item.damagePercent).color ?? colors.muted)}
+            title={buildingName(item, language, t('common.unnamed'))}
+            description={
+              item.damagePercent == null ? t('damage.unassessed') : `${item.damagePercent}% · ${t(`damage.levels.${levelOf(item.damagePercent).key}`)}`
+            }
+            onCalloutPress={() => onOpen(item)}
+          />
+        ))}
+      </MapView>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  mapWrap: { flex: 1, marginHorizontal: space.s4, marginBottom: space.s3, minHeight: HIT * 4, borderRadius: radius.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  mapWrap: {
+    flex: 1,
+    marginHorizontal: space.s4,
+    marginBottom: space.s3,
+    minHeight: HIT * 4,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });

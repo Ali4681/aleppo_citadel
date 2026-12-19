@@ -9,9 +9,17 @@ import type { MessageKey } from './i18n';
 export type Friendly = { key: MessageKey; detail: string | null };
 
 const BY_CODE: Record<string, MessageKey> = {
-  ASSESSMENT_PENDING: 'errors.pending', ASSESSMENT_LOCKED: 'errors.locked', PHOTO_LIMIT: 'errors.photoLimit', PHOTO_INVALID: 'errors.photoInvalid',
-  PHOTO_MISSING: 'errors.photoInvalid', FIELD_FORBIDDEN: 'errors.forbidden', CLIENT_ID_TAKEN: 'errors.conflict', PHOTO_ID_TAKEN: 'errors.conflict',
-  RECORD_GONE: 'errors.notFound', TIMEOUT: 'errors.timeout', NOT_A_BUILDING: 'errors.notBuilding',
+  ASSESSMENT_PENDING: 'errors.pending',
+  ASSESSMENT_LOCKED: 'errors.locked',
+  PHOTO_LIMIT: 'errors.photoLimit',
+  PHOTO_INVALID: 'errors.photoInvalid',
+  PHOTO_MISSING: 'errors.photoInvalid',
+  FIELD_FORBIDDEN: 'errors.forbidden',
+  CLIENT_ID_TAKEN: 'errors.conflict',
+  PHOTO_ID_TAKEN: 'errors.conflict',
+  RECORD_GONE: 'errors.notFound',
+  TIMEOUT: 'errors.timeout',
+  NOT_A_BUILDING: 'errors.notBuilding',
 };
 
 /** The backend's English messages (sync stores the message, not the code). */

@@ -59,10 +59,15 @@ export function PasswordForm({ onDone }: { onDone: (result: PasswordChanged) => 
 
   const submit = async () => {
     if (!valid || busy || cooldown > 0) return;
-    setBusy(true); setProblem(null);
+    setBusy(true);
+    setProblem(null);
     const outcome = await changePassword(form);
     setBusy(false);
-    if (outcome.ok) { haptic.success(); onDone(outcome.result); return; }
+    if (outcome.ok) {
+      haptic.success();
+      onDone(outcome.result);
+      return;
+    }
     haptic.error();
     setProblem(outcome.problem);
     if (outcome.problem.kind === 'rateLimited') setCooldown(outcome.problem.seconds ?? 60);
@@ -70,61 +75,137 @@ export function PasswordForm({ onDone }: { onDone: (result: PasswordChanged) => 
   };
 
   const fieldError = (field: 'current' | 'new') => (problem?.kind === 'refused' && problem.field === field ? t(problem.key) : undefined);
-  const banner = !problem || (problem.kind === 'refused' && problem.field) ? null
-    : problem.kind === 'refused' ? t(problem.key)
-    : problem.kind === 'rateLimited' ? (cooldown > 0 ? t('password.errors.rateLimited', { seconds: cooldown }) : t('password.errors.rateLimitedSoon'))
-    : problem.kind === 'locked' ? t('password.errors.locked', { minutes: problem.minutes })
-    : problem.kind === 'network' ? t('password.errors.network')
-    : problem.kind === 'session' ? t('password.errors.session')
-    : t('password.errors.server');
+  const banner =
+    !problem || (problem.kind === 'refused' && problem.field)
+      ? null
+      : problem.kind === 'refused'
+        ? t(problem.key)
+        : problem.kind === 'rateLimited'
+          ? cooldown > 0
+            ? t('password.errors.rateLimited', { seconds: cooldown })
+            : t('password.errors.rateLimitedSoon')
+          : problem.kind === 'locked'
+            ? t('password.errors.locked', { minutes: problem.minutes })
+            : problem.kind === 'network'
+              ? t('password.errors.network')
+              : problem.kind === 'session'
+                ? t('password.errors.session')
+                : t('password.errors.server');
 
-  const eye = (key: Key) => <IconButton icon={visible[key] ? EyeOff : Eye} label={t(visible[key] ? 'password.hide' : 'password.show')} color={colors.muted} size={40}
-    onPress={() => setVisible((old) => ({ ...old, [key]: !old[key] }))} />;
+  const eye = (key: Key) => (
+    <IconButton
+      icon={visible[key] ? EyeOff : Eye}
+      label={t(visible[key] ? 'password.hide' : 'password.show')}
+      color={colors.muted}
+      size={40}
+      onPress={() => setVisible((old) => ({ ...old, [key]: !old[key] }))}
+    />
+  );
   const common = (key: Key) => ({
-    value: form[key], onChangeText: set(key), secureTextEntry: !visible[key], ltr: true, autoCapitalize: 'none' as const, autoCorrect: false,
-    editable: !busy, trailing: eye(key), leading: key === 'currentPassword' ? Lock : KeyRound,
+    value: form[key],
+    onChangeText: set(key),
+    secureTextEntry: !visible[key],
+    ltr: true,
+    autoCapitalize: 'none' as const,
+    autoCorrect: false,
+    editable: !busy,
+    trailing: eye(key),
+    leading: key === 'currentPassword' ? Lock : KeyRound,
   });
 
-  return <View style={{ gap: space.s5 }}>
-    {banner && <Banner tone={problem?.kind === 'network' ? 'warning' : 'danger'}>
-      <Txt variant="bodySm">{banner}</Txt>
-      {problem?.kind === 'server' ? <Txt variant="caption" subtle ltr selectable>{t('common.detailsLine', { detail: problem.detail })}</Txt> : null}
-    </Banner>}
+  return (
+    <View style={{ gap: space.s5 }}>
+      {banner && (
+        <Banner tone={problem?.kind === 'network' ? 'warning' : 'danger'}>
+          <Txt variant="bodySm">{banner}</Txt>
+          {problem?.kind === 'server' ? (
+            <Txt variant="caption" subtle ltr selectable>
+              {t('common.detailsLine', { detail: problem.detail })}
+            </Txt>
+          ) : null}
+        </Banner>
+      )}
 
-    <Field ref={currentRef} {...common('currentPassword')} label={t('password.current')} autoComplete="current-password" textContentType="password"
-      returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => newRef.current?.focus()} error={fieldError('current')} />
+      <Field
+        ref={currentRef}
+        {...common('currentPassword')}
+        label={t('password.current')}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => newRef.current?.focus()}
+        error={fieldError('current')}
+      />
 
-    <View style={{ gap: space.s3 }}>
-      <Field ref={newRef} {...common('newPassword')} label={t('password.new')} autoComplete="new-password" textContentType="newPassword"
-        returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => confirmRef.current?.focus()} error={fieldError('new')} />
-      <StrengthBar strength={strength} />
-      <View style={[styles.rules, { backgroundColor: colors.raised }]} accessibilityLabel={t('password.rulesTitle')}>
-        {RULES.map((rule) => <RuleRow key={rule.key} met={rules[rule.key]} label={t(rule.label)} />)}
+      <View style={{ gap: space.s3 }}>
+        <Field
+          ref={newRef}
+          {...common('newPassword')}
+          label={t('password.new')}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          error={fieldError('new')}
+        />
+        <StrengthBar strength={strength} />
+        <View style={[styles.rules, { backgroundColor: colors.raised }]} accessibilityLabel={t('password.rulesTitle')}>
+          {RULES.map((rule) => (
+            <RuleRow key={rule.key} met={rules[rule.key]} label={t(rule.label)} />
+          ))}
+        </View>
       </View>
-    </View>
 
-    <View style={{ gap: space.s2 }}>
-      <Field ref={confirmRef} {...common('confirmPassword')} label={t('password.confirm')} autoComplete="new-password" textContentType="newPassword"
-        returnKeyType="go" onSubmitEditing={() => void submit()} />
-      {form.confirmPassword !== '' && <Row gap={space.s2} style={{ paddingHorizontal: space.s1 }}>
-        <Icon icon={matches ? Check : Circle} size={16} color={matches ? colors.success : colors.subtle} />
-        <Txt variant="bodySm" color={matches ? colors.success : colors.muted} accessibilityRole="text">{t(matches ? 'password.match' : 'password.noMatch')}</Txt>
-      </Row>}
-    </View>
+      <View style={{ gap: space.s2 }}>
+        <Field
+          ref={confirmRef}
+          {...common('confirmPassword')}
+          label={t('password.confirm')}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
+        />
+        {form.confirmPassword !== '' && (
+          <Row gap={space.s2} style={{ paddingHorizontal: space.s1 }}>
+            <Icon icon={matches ? Check : Circle} size={16} color={matches ? colors.success : colors.subtle} />
+            <Txt variant="bodySm" color={matches ? colors.success : colors.muted} accessibilityRole="text">
+              {t(matches ? 'password.match' : 'password.noMatch')}
+            </Txt>
+          </Row>
+        )}
+      </View>
 
-    <Button size="lg" icon={ShieldCheck} label={t('password.submit')} loadingLabel={t('password.submitting')} loading={busy} disabled={!valid || cooldown > 0} onPress={() => void submit()} />
-    <Txt variant="caption" muted align="center">{t('password.otherDevices')}</Txt>
-  </View>;
+      <Button
+        size="lg"
+        icon={ShieldCheck}
+        label={t('password.submit')}
+        loadingLabel={t('password.submitting')}
+        loading={busy}
+        disabled={!valid || cooldown > 0}
+        onPress={() => void submit()}
+      />
+      <Txt variant="caption" muted align="center">
+        {t('password.otherDevices')}
+      </Txt>
+    </View>
+  );
 }
 
 function RuleRow({ met, label }: { met: boolean; label: string }) {
   const { colors, t } = useSettings();
-  return <View style={styles.rule} accessible accessibilityLabel={`${label}: ${t(met ? 'password.ruleMet' : 'password.ruleNotMet')}`}>
-    <View style={[styles.ruleIcon, { backgroundColor: met ? colors.success : 'transparent', borderColor: met ? colors.success : colors.borderStrong }]}>
-      {met && <Check size={12} color={colors.surface} strokeWidth={3} />}
+  return (
+    <View style={styles.rule} accessible accessibilityLabel={`${label}: ${t(met ? 'password.ruleMet' : 'password.ruleNotMet')}`}>
+      <View style={[styles.ruleIcon, { backgroundColor: met ? colors.success : 'transparent', borderColor: met ? colors.success : colors.borderStrong }]}>
+        {met && <Check size={12} color={colors.surface} strokeWidth={3} />}
+      </View>
+      <Txt variant="bodySm" color={met ? colors.text : colors.muted} style={{ flex: 1 }}>
+        {label}
+      </Txt>
     </View>
-    <Txt variant="bodySm" color={met ? colors.text : colors.muted} style={{ flex: 1 }}>{label}</Txt>
-  </View>;
+  );
 }
 
 /** Three segments filled from the reading start: weak (danger), fair (warning), strong (success). */
@@ -132,13 +213,26 @@ function StrengthBar({ strength }: { strength: 'none' | 'weak' | 'fair' | 'stron
   const { colors, t } = useSettings();
   const filled = { none: 0, weak: 1, fair: 2, strong: 3 }[strength];
   const color = strength === 'strong' ? colors.success : strength === 'fair' ? colors.warning : colors.danger;
-  return <View style={{ gap: space.s1 }} accessible accessibilityRole="progressbar" accessibilityLabel={strength === 'none' ? undefined : t('password.strength', { level: t(`password.${strength}`) })}
-    accessibilityValue={{ min: 0, max: 3, now: filled }}>
-    <View style={styles.segments}>
-      {[0, 1, 2].map((index) => <View key={index} style={[styles.segment, { backgroundColor: index < filled ? color : colors.sunken }]} />)}
+  return (
+    <View
+      style={{ gap: space.s1 }}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={strength === 'none' ? undefined : t('password.strength', { level: t(`password.${strength}`) })}
+      accessibilityValue={{ min: 0, max: 3, now: filled }}
+    >
+      <View style={styles.segments}>
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={[styles.segment, { backgroundColor: index < filled ? color : colors.sunken }]} />
+        ))}
+      </View>
+      {strength !== 'none' && (
+        <Txt variant="caption" color={color} weight="medium">
+          {t('password.strength', { level: t(`password.${strength}`) })}
+        </Txt>
+      )}
     </View>
-    {strength !== 'none' && <Txt variant="caption" color={color} weight="medium">{t('password.strength', { level: t(`password.${strength}`) })}</Txt>}
-  </View>;
+  );
 }
 
 const styles = StyleSheet.create({

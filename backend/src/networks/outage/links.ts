@@ -22,20 +22,34 @@ function rings(shape: Shape): Position[][] {
 export function computeLinks(buildings: readonly LinkBuilding[], nodes: readonly LinkNode[], maxDistance: number): Link[] {
   if (!nodes.length) return [];
   const lat0 = nodes.reduce((sum, node) => sum + node.lat, 0) / nodes.length;
-  const kx = EARTH_RADIUS * Math.cos(rad(lat0)) * (Math.PI / 180), ky = EARTH_RADIUS * (Math.PI / 180);
+  const kx = EARTH_RADIUS * Math.cos(rad(lat0)) * (Math.PI / 180),
+    ky = EARTH_RADIUS * (Math.PI / 180);
   const cell = Math.max(10, maxDistance);
   const grid = new Map<string, Map<string, { id: string; x: number; y: number }[]>>();
   for (const node of nodes) {
-    const x = node.lon * kx, y = node.lat * ky, key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
-    const byType = grid.get(key) ?? new Map(); grid.set(key, byType);
-    const list = byType.get(node.type) ?? []; byType.set(node.type, list); list.push({ id: node.id, x, y });
+    const x = node.lon * kx,
+      y = node.lat * ky,
+      key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+    const byType = grid.get(key) ?? new Map();
+    grid.set(key, byType);
+    const list = byType.get(node.type) ?? [];
+    byType.set(node.type, list);
+    list.push({ id: node.id, x, y });
   }
   const links: Link[] = [];
   for (const building of buildings) {
     const shape = rings(building.geometry).map((ring) => ring.map(([lon, lat]) => [lon * kx, lat * ky] as [number, number]));
     if (!shape.length || !shape[0].length) continue;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [x, y] of shape.flat()) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
+    for (const [x, y] of shape.flat()) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
     const best = new Map<string, { id: string; distance: number }>();
     for (let gx = Math.floor((minX - maxDistance) / cell); gx <= Math.floor((maxX + maxDistance) / cell); gx += 1) {
       for (let gy = Math.floor((minY - maxDistance) / cell); gy <= Math.floor((maxY + maxDistance) / cell); gy += 1) {
@@ -50,19 +64,24 @@ export function computeLinks(buildings: readonly LinkBuilding[], nodes: readonly
         }
       }
     }
-    for (const [type, { id, distance }] of best) links.push({ buildingId: building.id, utilityType: type, nodeId: id, distanceM: Math.round(distance * 100) / 100 });
+    for (const [type, { id, distance }] of best)
+      links.push({ buildingId: building.id, utilityType: type, nodeId: id, distanceM: Math.round(distance * 100) / 100 });
   }
   return links;
 }
 
 /** Distance from a point to a footprint (even-odd over all rings): 0 inside, else to the nearest edge. */
 export function toFootprint(px: number, py: number, shape: [number, number][][]): number {
-  let inside = false, best = Infinity;
+  let inside = false,
+    best = Infinity;
   for (const ring of shape) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
-      const dx = xi - xj, dy = yi - yj, lengthSquared = dx * dx + dy * dy;
+      const [xi, yi] = ring[i],
+        [xj, yj] = ring[j];
+      if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+      const dx = xi - xj,
+        dy = yi - yj,
+        lengthSquared = dx * dx + dy * dy;
       const t = lengthSquared ? Math.max(0, Math.min(1, ((px - xj) * dx + (py - yj) * dy) / lengthSquared)) : 0;
       best = Math.min(best, Math.hypot(px - (xj + t * dx), py - (yj + t * dy)));
     }

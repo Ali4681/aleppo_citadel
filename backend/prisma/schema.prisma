@@ -142,6 +142,13 @@ enum AssessmentStatus {
   REJECTED
 }
 
+/// DAMAGE: a damage assessment (assessments.submit). DATA_EDIT: a proposed change to a building's or road's data and
+/// shape (edits.submit). Both go through the same review queue, statuses, change log and approval.
+enum AssessmentKind {
+  DAMAGE
+  DATA_EDIT
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique
@@ -254,6 +261,7 @@ model Assessment {
   building        Building?        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   /// The record's district when the assessment was last saved, for area scoping of the review queue.
   district        String?
+  kind            AssessmentKind   @default(DAMAGE)
   status          AssessmentStatus @default(DRAFT)
   changes         Json             @db.JsonB
   /// The record's values for the changed fields when it was submitted, to show what approval would change.
@@ -301,6 +309,7 @@ model Assessment {
   @@index([entityType, entityId, status])
   @@index([authorId, status])
   @@index([district])
+  @@index([kind, status])
   @@map("assessments")
 }
 
@@ -448,6 +457,8 @@ model Road {
   addressTo          String?
   district           String?
   lastInspectedAt    DateTime?
+  /// Internal note (shown with notes.view), like Building.editorNote.
+  editorNote         String?         @db.Text
   geometry           Json            @db.JsonB
   minLongitude       Decimal         @db.Decimal(11, 8)
   minLatitude        Decimal         @db.Decimal(10, 8)

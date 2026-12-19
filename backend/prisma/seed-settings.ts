@@ -21,7 +21,10 @@ export async function seedSettings(prisma: PrismaClient) {
   for (const [key, value] of Object.entries(DEFAULTS)) {
     if (marked.has(key)) continue;
     const exists = await prisma.setting.findUnique({ where: { key }, select: { key: true } });
-    if (!exists) { await prisma.setting.create({ data: { key, value: value as Prisma.InputJsonValue } }); added.push(key); }
+    if (!exists) {
+      await prisma.setting.create({ data: { key, value: value as Prisma.InputJsonValue } });
+      added.push(key);
+    }
     await prisma.seedMarker.create({ data: { seed: SEED, recordId: key } });
   }
   return { added, total: Object.keys(DEFAULTS).length };
@@ -32,7 +35,9 @@ async function main() {
   try {
     const result = await seedSettings(prisma);
     console.log(`settings: ${result.added.length} added${result.added.length ? ` (${result.added.join(', ')})` : ', already present'}`);
-  } finally { await prisma.$disconnect(); }
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) await main();

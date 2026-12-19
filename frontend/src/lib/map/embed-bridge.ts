@@ -14,10 +14,7 @@ export type AppMessage =
   | { type: 'theme'; value: 'light' | 'dark' }
   | { type: 'lang'; value: 'ar' | 'en' };
 export type MapMessage =
-  | { type: 'ready' }
-  | { type: 'loaded' }
-  | { type: 'error'; message: string }
-  | { type: 'building:selected'; id: string | null; externalId: string | null };
+  { type: 'ready' } | { type: 'loaded' } | { type: 'error'; message: string } | { type: 'building:selected'; id: string | null; externalId: string | null };
 
 declare global {
   interface Window {
@@ -49,7 +46,11 @@ const isArea = (value: unknown): value is Area => Array.isArray(value) && value.
 function parse(raw: unknown): AppMessage | null {
   if (typeof raw !== 'string' || raw.length > 20_000) return null;
   let data: Record<string, unknown>;
-  try { data = JSON.parse(raw) as Record<string, unknown>; } catch { return null; }
+  try {
+    data = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
   if (!data || typeof data !== 'object' || !nonce || data.nonce !== nonce) return null;
   switch (data.type) {
     case 'auth':
@@ -58,9 +59,12 @@ function parse(raw: unknown): AppMessage | null {
     case 'focus':
       if (typeof data.buildingId !== 'string' || !data.buildingId) return null;
       return { type: 'focus', buildingId: data.buildingId, externalId: typeof data.externalId === 'string' ? data.externalId : null };
-    case 'theme': return data.value === 'light' || data.value === 'dark' ? { type: 'theme', value: data.value } : null;
-    case 'lang': return data.value === 'ar' || data.value === 'en' ? { type: 'lang', value: data.value } : null;
-    default: return null;
+    case 'theme':
+      return data.value === 'light' || data.value === 'dark' ? { type: 'theme', value: data.value } : null;
+    case 'lang':
+      return data.value === 'ar' || data.value === 'en' ? { type: 'lang', value: data.value } : null;
+    default:
+      return null;
   }
 }
 

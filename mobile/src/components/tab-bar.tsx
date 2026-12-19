@@ -49,13 +49,19 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   const keyboard = useSharedValue(0);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const timing = (value: number) => withTiming(value, { duration: motion.base - 20, easing: value ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic), reduceMotion: SYSTEM });
+    const timing = (value: number) =>
+      withTiming(value, { duration: motion.base - 20, easing: value ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic), reduceMotion: SYSTEM });
     const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => keyboard.set(timing(1)));
     const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => keyboard.set(timing(0)));
-    return () => { show.remove(); hide.remove(); };
+    return () => {
+      show.remove();
+      hide.remove();
+    };
   }, [keyboard]);
   // A new tab always starts with the bar in view.
-  useEffect(() => { setScrollHidden(false); }, [state.index]);
+  useEffect(() => {
+    setScrollHidden(false);
+  }, [state.index]);
 
   const travel = tabBar.height + tabBar.fabLift + bottom + space.s4;
   const hideStyle = useAnimatedStyle(() => {
@@ -87,46 +93,84 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     const options = descriptors[route.key].options;
     const title = options.title ?? route.name;
     const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : title;
-    return <TabItem key={route.key} icon={ICONS[route.name] ?? House} label={label} title={title} focused={focused}
-      count={route.name === 'assessments' ? badge : 0} countTone={badgeTone} dot={route.name === 'settings' && settingsDot}
-      onPress={() => {
-        haptic.select();
-        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-        if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-      }} />;
+    return (
+      <TabItem
+        key={route.key}
+        icon={ICONS[route.name] ?? House}
+        label={label}
+        title={title}
+        focused={focused}
+        count={route.name === 'assessments' ? badge : 0}
+        countTone={badgeTone}
+        dot={route.name === 'settings' && settingsDot}
+        onPress={() => {
+          haptic.select();
+          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+        }}
+      />
+    );
   };
 
   const blur = Platform.OS === 'ios' && !reduceTransparency;
-  return <View pointerEvents="box-none" style={[styles.wrap, { bottom, direction: rtl ? 'rtl' : 'ltr' }]}>
-    <Animated.View pointerEvents="box-none" style={[styles.lift, hideStyle]}>
-      <View style={[styles.bar, barShadow(scheme), { borderColor: colors.border }]}>
-        <View style={styles.clip} pointerEvents="none">
-          {blur && <BlurView style={StyleSheet.absoluteFill} intensity={60} tint={scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} />}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? colors.overlay + tabBar.blurTint : colors.overlay }]} />
+  return (
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom, direction: rtl ? 'rtl' : 'ltr' }]}>
+      <Animated.View pointerEvents="box-none" style={[styles.lift, hideStyle]}>
+        <View style={[styles.bar, barShadow(scheme), { borderColor: colors.border }]}>
+          <View style={styles.clip} pointerEvents="none">
+            {blur && (
+              <BlurView style={StyleSheet.absoluteFill} intensity={60} tint={scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} />
+            )}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? colors.overlay + tabBar.blurTint : colors.overlay }]} />
+          </View>
+          <View accessibilityRole="tablist" style={styles.row} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+            {tabWidth > 0 && <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: colors.accentTint }, indicator]} />}
+            {tab(0)}
+            {tab(1)}
+            <View style={{ width: tabBar.centerSlot }} />
+            {tab(2)}
+            {tab(3)}
+          </View>
         </View>
-        <View accessibilityRole="tablist" style={styles.row} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-          {tabWidth > 0 && <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: colors.accentTint }, indicator]} />}
-          {tab(0)}
-          {tab(1)}
-          <View style={{ width: tabBar.centerSlot }} />
-          {tab(2)}
-          {tab(3)}
+        {/* Inside the wrapper's bounds (it is padded by the lift), so the whole button takes touches on Android too. */}
+        <View pointerEvents="box-none" style={styles.fabRow}>
+          <Press
+            accessibilityLabel={t('home.newAssessment')}
+            accessibilityHint={t('tabs.newHint')}
+            scaleTo={0.92}
+            onPress={() => {
+              haptic.press();
+              router.push('/pick-building');
+            }}
+            style={[styles.fab, fabGlow(colors.accent, scheme), { backgroundColor: colors.accent, borderColor: colors.onAccent + '33' }]}
+            pressedStyle={{ backgroundColor: colors.accentPressed }}
+          >
+            <Plus size={26} color={colors.onAccent} strokeWidth={2.25} />
+          </Press>
         </View>
-      </View>
-      {/* Inside the wrapper's bounds (it is padded by the lift), so the whole button takes touches on Android too. */}
-      <View pointerEvents="box-none" style={styles.fabRow}>
-        <Press accessibilityLabel={t('home.newAssessment')} accessibilityHint={t('tabs.newHint')} scaleTo={0.92}
-          onPress={() => { haptic.press(); router.push('/pick-building'); }}
-          style={[styles.fab, fabGlow(colors.accent, scheme), { backgroundColor: colors.accent, borderColor: colors.onAccent + '33' }]} pressedStyle={{ backgroundColor: colors.accentPressed }}>
-          <Plus size={26} color={colors.onAccent} strokeWidth={2.25} />
-        </Press>
-      </View>
-    </Animated.View>
-  </View>;
+      </Animated.View>
+    </View>
+  );
 }
 
-function TabItem({ icon: Glyph, label, title, focused, count, countTone, dot, onPress }: {
-  icon: LucideIcon; label: string; title: string; focused: boolean; count: number; countTone: 'danger' | 'warning' | 'neutral'; dot: boolean; onPress: () => void;
+function TabItem({
+  icon: Glyph,
+  label,
+  title,
+  focused,
+  count,
+  countTone,
+  dot,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  title: string;
+  focused: boolean;
+  count: number;
+  countTone: 'danger' | 'warning' | 'neutral';
+  dot: boolean;
+  onPress: () => void;
 }) {
   const { colors, fonts, type, t } = useSettings();
   const active = useSharedValue(focused ? 1 : 0);
@@ -136,9 +180,12 @@ function TabItem({ icon: Glyph, label, title, focused, count, countTone, dot, on
     active.set(withTiming(focused ? 1 : 0, { duration: motion.base - 20, easing: Easing.out(Easing.cubic), reduceMotion: SYSTEM }));
     // Pulse only when this tab becomes the active one (not on mount).
     if (focused && !was.current) {
-      pulse.set(withSequence(
-        withTiming(1.08, { duration: 100, easing: Easing.out(Easing.cubic), reduceMotion: SYSTEM }),
-        withTiming(1, { duration: 100, easing: Easing.out(Easing.cubic), reduceMotion: SYSTEM })));
+      pulse.set(
+        withSequence(
+          withTiming(1.08, { duration: 100, easing: Easing.out(Easing.cubic), reduceMotion: SYSTEM }),
+          withTiming(1, { duration: 100, easing: Easing.out(Easing.cubic), reduceMotion: SYSTEM }),
+        ),
+      );
     }
     was.current = focused;
   }, [focused, active, pulse]);
@@ -146,20 +193,42 @@ function TabItem({ icon: Glyph, label, title, focused, count, countTone, dot, on
   const labelStyle = useAnimatedStyle(() => ({ transform: [{ scale: 0.9 + active.get() * 0.1 }] }));
   const caption = type.caption;
   const a11y = [title, count ? String(count) : null, dot ? t('tabs.attention') : null].filter(Boolean).join(', ');
-  return <Pressable accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={a11y} onPress={onPress} style={styles.tab}>
-    <Animated.View style={[styles.iconSlot, iconStyle]}>
-      <Glyph size={tabBar.icon} color={focused ? colors.accentText : colors.muted} strokeWidth={focused ? 2 : ICON_STROKE}
-        fill={focused ? colors.accent + tabBar.iconFill : 'none'} />
-      {count > 0 && <View style={[styles.badge, { borderColor: colors.overlay, backgroundColor: colors.overlay }]}><CountPill value={count} tone={countTone} /></View>}
-      {dot && count === 0 && <View style={[styles.dot, { backgroundColor: colors.warning, borderColor: colors.overlay }]} />}
-    </Animated.View>
-    <Animated.View style={labelStyle}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} importantForAccessibility="no"
-        style={{ fontFamily: fonts.medium, fontSize: caption.fontSize, lineHeight: caption.lineHeight, color: focused ? colors.accentText : colors.muted, textAlign: 'center' }}>
-        {label}
-      </Text>
-    </Animated.View>
-  </Pressable>;
+  return (
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={a11y} onPress={onPress} style={styles.tab}>
+      <Animated.View style={[styles.iconSlot, iconStyle]}>
+        <Glyph
+          size={tabBar.icon}
+          color={focused ? colors.accentText : colors.muted}
+          strokeWidth={focused ? 2 : ICON_STROKE}
+          fill={focused ? colors.accent + tabBar.iconFill : 'none'}
+        />
+        {count > 0 && (
+          <View style={[styles.badge, { borderColor: colors.overlay, backgroundColor: colors.overlay }]}>
+            <CountPill value={count} tone={countTone} />
+          </View>
+        )}
+        {dot && count === 0 && <View style={[styles.dot, { backgroundColor: colors.warning, borderColor: colors.overlay }]} />}
+      </Animated.View>
+      <Animated.View style={labelStyle}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          maxFontSizeMultiplier={1.15}
+          importantForAccessibility="no"
+          style={{
+            fontFamily: fonts.medium,
+            fontSize: caption.fontSize,
+            lineHeight: caption.lineHeight,
+            color: focused ? colors.accentText : colors.muted,
+            textAlign: 'center',
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
 }
 
 /** iOS "Reduce Transparency": the bar drops the blur for the solid surface. */
@@ -168,9 +237,16 @@ function useReduceTransparency() {
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     let alive = true;
-    void AccessibilityInfo.isReduceTransparencyEnabled().then((value) => { if (alive) setOn(value); }).catch(() => undefined);
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => {
+        if (alive) setOn(value);
+      })
+      .catch(() => undefined);
     const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOn);
-    return () => { alive = false; subscription.remove(); };
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
   }, []);
   return on;
 }
@@ -182,11 +258,25 @@ const styles = StyleSheet.create({
   bar: { height: tabBar.height, borderRadius: tabBar.radius, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: tabBar.padding },
   clip: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, borderRadius: tabBar.radius, overflow: 'hidden' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
-  indicator: { position: 'absolute', top: tabBar.contentTop, start: 0, width: tabBar.indicatorWidth, height: tabBar.indicatorHeight, borderRadius: tabBar.indicatorHeight / 2 },
+  indicator: {
+    position: 'absolute',
+    top: tabBar.contentTop,
+    start: 0,
+    width: tabBar.indicatorWidth,
+    height: tabBar.indicatorHeight,
+    borderRadius: tabBar.indicatorHeight / 2,
+  },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: tabBar.contentTop, gap: 2 },
   iconSlot: { width: tabBar.indicatorWidth, height: tabBar.indicatorHeight, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -5, end: 4, borderWidth: 2, borderRadius: 12 },
   dot: { position: 'absolute', top: 3, end: 14, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   fabRow: { position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center' },
-  fab: { width: tabBar.fab, height: tabBar.fab, borderRadius: tabBar.fab / 2, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  fab: {
+    width: tabBar.fab,
+    height: tabBar.fab,
+    borderRadius: tabBar.fab / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });

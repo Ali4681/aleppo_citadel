@@ -4,7 +4,10 @@
  */
 
 export type EstimateInputs = {
-  formulaVersion: number; configVersion: number; currency: string; placeholder: boolean;
+  formulaVersion: number;
+  configVersion: number;
+  currency: string;
+  placeholder: boolean;
   area: { value: number; source: 'record' | 'geometry' | 'proposedGeometry'; assumed: boolean };
   floors: { value: number; source: 'assessment' | 'record' | 'default'; assumed: boolean };
   damage: { percent: number; level: string; source: 'assessment' | 'record'; ratio: number; ratioLow: number; ratioHigh: number; assumed: boolean };
@@ -22,5 +25,15 @@ export function estimateFromServer(server: Record<string, unknown> | null | unde
   if (given && typeof given === 'object' && 'available' in given) return given;
   if (server.estimatedCost == null) return null;
   const inputs = server.estimateInputs as EstimateInputs;
-  return { available: true, estimate: { low: Number(server.estimatedCostLow), high: Number(server.estimatedCostHigh), point: Number(server.estimatedCost), currency: inputs?.currency ?? 'USD', version: (server.estimateVersion as number) ?? null, inputs } };
+  return {
+    available: true,
+    estimate: {
+      low: Number(server.estimatedCostLow),
+      high: Number(server.estimatedCostHigh),
+      point: Number(server.estimatedCost),
+      currency: inputs?.currency ?? 'USD',
+      version: (server.estimateVersion as number) ?? null,
+      inputs,
+    },
+  };
 }

@@ -16,13 +16,26 @@ export default function UpdatePassword() {
   const { t } = useSettings();
   const { user, logout } = useAuth();
   const { toast } = useOverlay();
-  return <Screen edges={['top', 'bottom']} gap={space.s6}>
-    <View style={{ gap: space.s3, paddingTop: space.s4 }}>
-      <IconTile icon={ShieldAlert} tone="warning" size={48} />
-      <Txt variant="title" accessibilityRole="header">{t('password.updateTitle')}</Txt>
-      <Txt variant="body" muted>{t('password.updateIntro', { name: user?.name ?? '' })}</Txt>
-    </View>
-    <PasswordForm onDone={(result) => toast({ tone: result.signedIn ? 'success' : 'info', message: t(!result.signedIn ? 'password.doneSignIn' : result.otherSessionsSignedOut ? 'password.done' : 'password.doneThisOnly') })} />
-    <Button variant="ghost" icon={LogOut} mirrorIcon label={t('password.signOut')} onPress={() => void logout()} />
-  </Screen>;
+  return (
+    <Screen edges={['top', 'bottom']} gap={space.s6}>
+      <View style={{ gap: space.s3, paddingTop: space.s4 }}>
+        <IconTile icon={ShieldAlert} tone="warning" size={48} />
+        <Txt variant="title" accessibilityRole="header">
+          {t('password.updateTitle')}
+        </Txt>
+        <Txt variant="body" muted>
+          {t('password.updateIntro', { name: user?.name ?? '' })}
+        </Txt>
+      </View>
+      <PasswordForm
+        onDone={(result) =>
+          toast({
+            tone: result.signedIn ? 'success' : 'info',
+            message: t(!result.signedIn ? 'password.doneSignIn' : result.otherSessionsSignedOut ? 'password.done' : 'password.doneThisOnly'),
+          })
+        }
+      />
+      <Button variant="ghost" icon={LogOut} mirrorIcon label={t('password.signOut')} onPress={() => void logout()} />
+    </Screen>
+  );
 }

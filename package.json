@@ -1,0 +1,12 @@
+{
+  "name": "aleppo-citadel",
+  "private": true,
+  "description": "Root of the monorepo: shared quality tooling (Prettier, husky, commitlint, lint-staged) and scripts that run each app's checks. The apps keep their own package.json and lockfile.",
+  "scripts": {
+    "format:all": "prettier --write \"{backend,frontend,mobile}/**/*.{ts,tsx,mts,js,mjs,cjs,css}\"",
+    "format:check": "prettier --check \"{backend,frontend,mobile}/**/*.{ts,tsx,mts,js,mjs,cjs,css}\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

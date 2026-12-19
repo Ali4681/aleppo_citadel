@@ -1,5 +1,5 @@
 /** Curated display spellings of place names (data, not UI copy). Keys use Western digits; lookups normalise digits first. */
-const pairs=`
+const pairs = `
 جامع عبيس سنة 884هجري|Ubayyes Mosque (884 AH)
 جامع النبهان الكلتاوية|Al-Nabhan Al-Kiltawiyya Mosque
 جامع سليمان الأيوبي|Sulayman Al-Ayyubi Mosque
@@ -207,7 +207,10 @@ const pairs=`
 المصرف العقاري|Real Estate Bank
 مكتبة اليرموك|Al Yarmouk Library
 مكتب المقابر في حلب|Office for Cemetery in Aleppo
-`.trim().split('\n').map(line=>line.split('|') as [string,string]);
+`
+  .trim()
+  .split('\n')
+  .map((line) => line.split('|') as [string, string]);
 
-export const arabicNames=new Map(pairs.map(([ar,en])=>[en.toLowerCase(),ar]));
-export const englishNames=new Map(pairs);
+export const arabicNames = new Map(pairs.map(([ar, en]) => [en.toLowerCase(), ar]));
+export const englishNames = new Map(pairs);

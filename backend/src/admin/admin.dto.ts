@@ -1,12 +1,29 @@
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { PERMISSION_KEYS } from '../access/catalog.js';
 import { READABLE_NAME, UNREADABLE_NAME_MESSAGE } from '../auth/auth.dto.js';
 import { IsStrongPassword } from '../auth/password-policy.js';
 import { SECURITY_EVENT_TYPES } from '../security/security-log.service.js';
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-export const LANDINGS = ['dashboard', 'buildings', 'review', 'costs', 'heritage', 'map'] as const;
+export const LANDINGS = ['dashboard', 'buildings', 'review', 'costs', 'heritage', 'map', 'edits'] as const;
 
 export class CreateUserDto {
   @Transform(trimmed) @IsEmail() @MaxLength(254) email!: string;
@@ -32,7 +49,10 @@ export class ResetPasswordDto {
 }
 
 export class RoleDto {
-  @Transform(trimmed) @IsString() @Matches(/^[a-z][a-z0-9_]{2,39}$/, { message: 'The role key uses 3–40 lower-case letters, digits or underscores and starts with a letter.' }) key!: string;
+  @Transform(trimmed)
+  @IsString()
+  @Matches(/^[a-z][a-z0-9_]{2,39}$/, { message: 'The role key uses 3–40 lower-case letters, digits or underscores and starts with a letter.' })
+  key!: string;
   @Transform(trimmed) @IsString() @MinLength(2) @MaxLength(80) @Matches(READABLE_NAME, { message: UNREADABLE_NAME_MESSAGE }) nameAr!: string;
   @Transform(trimmed) @IsString() @MinLength(2) @MaxLength(80) nameEn!: string;
   @IsOptional() @Transform(trimmed) @IsString() @MaxLength(400) descriptionAr?: string;
