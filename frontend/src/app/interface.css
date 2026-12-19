@@ -897,6 +897,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* Swatch, name and count apart (the count is a separate number, never run into the name). */
+  gap: var(--space-2);
   min-inline-size: 58px;
   min-block-size: 34px;
   margin: 0;
