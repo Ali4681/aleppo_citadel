@@ -1,0 +1,11 @@
+# GitGuardian (ggshield and the repository integration): what the secret scan skips.
+# Only test fixtures: deny-lists the tests must refuse (test/fixtures/common-passwords.txt,
+# e.g. well-known weak passwords) and sample data. They hold no credentials of any
+# account. Product code, config and spec files stay fully scanned; a weak password a
+# spec needs is read from the fixtures, never written in the spec.
+version: 2
+
+secret:
+  ignored_paths:
+    - 'backend/test/fixtures/**'
+    - '**/test/fixtures/**'

@@ -1,8 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { ChangeOwnPasswordDto, LoginDto } from './auth.dto.js';
 import { CreateUserDto } from '../admin/admin.dto.js';
 import { PASSWORD_HAS_NAME, PASSWORD_TOO_COMMON, PASSWORD_TOO_SHORT, passwordProblem } from './password-policy.js';
+
+/** Weak passwords the policy must refuse: a deny-list kept with the test fixtures (not credentials). */
+const COMMON_PASSWORDS = readFileSync(resolve(import.meta.dirname, '../../test/fixtures/common-passwords.txt'), 'utf8')
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith('#'));
 
 describe('password policy', () => {
   it('needs at least 12 characters (counted as characters, so Arabic counts correctly)', () => {
@@ -11,20 +19,11 @@ describe('password policy', () => {
     expect(passwordProblem('حجر-البازلت-القديم')).toBeNull();
   });
 
-  it.each([
-    'password1234',
-    'Password2024!',
-    'P@ssw0rd2024',
-    'qwertyuiop12',
-    '123456789012',
-    'aaaaaaaaaaaa',
-    'abcabcabcabc',
-    'welcome12345',
-    'passwordpassword',
-    'iloveyou2026',
-    'Aleppo123456',
-    'changeme!!!!',
-  ])('refuses the common password %s', (value) => {
+  it('reads the twelve weak passwords of the deny-list', () => {
+    expect(COMMON_PASSWORDS).toHaveLength(12);
+  });
+
+  it.each(COMMON_PASSWORDS)('refuses the common password %s', (value) => {
     expect(passwordProblem(value)).toBe(PASSWORD_TOO_COMMON);
   });
 
@@ -38,9 +37,8 @@ describe('password policy', () => {
     const errors = async (cls: new () => object, body: object) =>
       (await validate(plainToInstance(cls, body))).flatMap((error) => Object.values(error.constraints ?? {}));
     expect(await errors(ChangeOwnPasswordDto, { currentPassword: 'x', newPassword: 'short', confirmPassword: 'short' })).toContain(PASSWORD_TOO_SHORT);
-    expect(await errors(ChangeOwnPasswordDto, { currentPassword: 'x', newPassword: 'password1234', confirmPassword: 'password1234' })).toContain(
-      PASSWORD_TOO_COMMON,
-    );
+    const weak = COMMON_PASSWORDS[0];
+    expect(await errors(ChangeOwnPasswordDto, { currentPassword: 'x', newPassword: weak, confirmPassword: weak })).toContain(PASSWORD_TOO_COMMON);
     expect(await errors(CreateUserDto, { email: 'a@b.co', name: 'Name', password: '123456', roleIds: [] })).toContain(PASSWORD_TOO_SHORT);
     expect(await errors(LoginDto, { email: 'a@b.co', password: 'abc' })).toEqual([]);
   });

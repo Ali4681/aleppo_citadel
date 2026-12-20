@@ -28,3 +28,11 @@ condition = "AND"
 paths = ['''^backend/(src|test)/.*\.(spec|e2e-spec)\.ts$''']
 regexTarget = "line"
 regexes = ['''password:\s*'[^']*''']
+
+# Test fixtures (backend/test/fixtures): deny-lists such as common-passwords.txt and
+# sample data the tests read. Only the generic secret rule is silenced there, so a
+# real key type (private key, cloud token…) committed into a fixture still fails.
+[[allowlists]]
+description = "Test fixtures: deny-lists and sample data"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)test/fixtures/''']
