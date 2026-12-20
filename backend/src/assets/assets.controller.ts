@@ -143,6 +143,14 @@ export class AssetsController {
   @Get('roads') @Requires('roads.view') listRoads(@Query() query: PageQueryDto, @CurrentActor() actor: Actor) {
     return this.assets.listRoads(query, actor);
   }
+  /** A road's closures (active first, then history), with who proposed and approved each and whether one is overdue. */
+  @Get('roads/:id/closures') @Requires('roads.view') roadClosures(@Param('id') id: string, @CurrentActor() actor: Actor) {
+    return this.assets.roadClosures(id, actor);
+  }
+  /** A road's two ends: whether each touches another road, and its dead ends (the 3D map's end menu). */
+  @Get('roads/:id/ends') @Requires('roads.view') roadEnds(@Param('id') id: string, @CurrentActor() actor: Actor) {
+    return this.assets.roadEnds(id, actor);
+  }
   @Get('roads/lookup') @Requires('roads.view') lookupRoad(@Query('externalId') externalId: string, @CurrentActor() actor: Actor) {
     return this.assets.getRoadByExternalId(String(externalId ?? ''), actor);
   }

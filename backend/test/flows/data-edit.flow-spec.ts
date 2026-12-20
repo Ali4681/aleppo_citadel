@@ -47,7 +47,7 @@ describe('flow: data editor proposes building and road edits; a reviewer decides
     }) as never;
     expect(building).toBeTruthy();
     const roads = await t.prisma.road.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, deadEnd: 'NONE', closures: { none: {} } },
       orderBy: { id: 'asc' },
       take: 50,
       select: { id: true, name: true, geometry: true },

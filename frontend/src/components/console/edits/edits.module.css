@@ -160,3 +160,16 @@
   font-size: var(--text-14);
   font-weight: var(--weight-medium);
 }
+.deadEndCurrent,
+.deadEndProposed {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.deadEndCurrent {
+  stroke: var(--dead-end);
+}
+.deadEndProposed {
+  stroke: var(--color-info);
+  stroke-dasharray: 4 3;
+}

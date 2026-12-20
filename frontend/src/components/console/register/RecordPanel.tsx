@@ -13,6 +13,7 @@ import { useStoredState } from '../storage';
 import type { Can, Request } from '../session';
 import type { AssessmentTarget } from '../assessments/AssessmentSheet';
 import { ConfirmDialog } from '../../admin/Dialog';
+import ClosuresSection from './ClosuresSection';
 import { DATA_EDIT_FIELDS, EditBanner, changedFields, proposalValues, saveEdit, useOpenEdit } from '../edits/data-edit';
 import {
   BOOLEAN_FIELDS,
@@ -634,6 +635,7 @@ export default function RecordPanel({
                 {section.id === 'history' ? historyBody : sectionBody(section.fields, section.id)}
               </Collapsible>
             ))}
+            {kind === 'roads' && record.id && !editing && <ClosuresSection roadId={String(record.id)} request={request} can={can} version={record.updatedAt} />}
           </div>
           {error && (
             <div className={styles.panelError}>

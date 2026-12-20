@@ -83,6 +83,64 @@ enum RoadSurface {
   UNKNOWN
 }
 
+/// Which end of a road has no exit (a dead end): its first point (START), its last (END), both, or none.
+enum RoadDeadEnd {
+  NONE
+  START
+  END
+  BOTH
+}
+
+/// Why a road (or part of it) is closed.
+enum ClosureReason {
+  RUBBLE
+  BARRIER
+  MAINTENANCE
+  BUILDING_COLLAPSE
+  OTHER
+}
+
+enum ClosureStatus {
+  ACTIVE
+  REOPENED
+}
+
+/// A closed road or part of one (rubble, a barrier, maintenance, a collapsed building). Proposed by data editors as a
+/// data edit (changes.closure) and written here when a reviewer approves it; reopening keeps the row as history.
+/// The part is stored as distances along the road's line from its start, plus the sub-line they cut out of it. Active
+/// closures on the same road never overlap (checked by the API).
+model RoadClosure {
+  id             String        @id @default(uuid()) @db.Uuid
+  roadId         String        @db.Uuid
+  road           Road          @relation(fields: [roadId], references: [id], onDelete: Cascade)
+  /// The whole road (from 0 to its length) rather than a part of it.
+  whole          Boolean       @default(false)
+  fromMeters     Decimal       @db.Decimal(12, 2)
+  toMeters       Decimal       @db.Decimal(12, 2)
+  /// The closed part as a LineString or MultiLineString, cut from the road's line by the API.
+  geometry       Json          @db.JsonB
+  reason         ClosureReason
+  note           String?       @db.Text
+  closedSince    DateTime      @db.Date
+  reopenExpected DateTime?     @db.Date
+  status         ClosureStatus @default(ACTIVE)
+  reopenedAt     DateTime?
+  reopenNote     String?       @db.Text
+  /// Set when a change to the road's line left this closure without a good fit (MOVED, TOO_SHORT, OVERLAP, NO_LINE):
+  /// its part was re-projected as well as possible and needs checking. Cleared when the closure is saved again.
+  needsReview    String?       @db.VarChar(20)
+  createdById    String?       @db.Uuid
+  createdBy      User?         @relation("ClosureCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById   String?       @db.Uuid
+  approvedBy     User?         @relation("ClosureApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([roadId, status])
+  @@index([status])
+  @@map("road_closures")
+}
+
 enum UtilityType {
   WATER
   WASTEWATER
@@ -171,6 +229,8 @@ model User {
   areas        UserArea[]
   assessments  Assessment[] @relation("AssessmentAuthor")
   reviews      Assessment[] @relation("AssessmentReviewer")
+  closuresCreated  RoadClosure[] @relation("ClosureCreatedBy")
+  closuresApproved RoadClosure[] @relation("ClosureApprovedBy")
 
   @@index([isActive])
 }
@@ -459,6 +519,13 @@ model Road {
   lastInspectedAt    DateTime?
   /// Internal note (shown with notes.view), like Building.editorNote.
   editorNote         String?         @db.Text
+  /// Dead end (no exit) at the road's first and/or last point; an end that touches another road cannot be one.
+  deadEnd            RoadDeadEnd     @default(NONE)
+  /// Shown with the dead-end marker on the map (public, unlike editorNote).
+  deadEndNote        String?         @db.VarChar(500)
+  /// Set when an approved or direct change to the road's line moved a dead-end end or joined it to another road
+  /// (MOVED or CONNECTED): the mark is kept but needs checking. Cleared when the dead end is saved again.
+  deadEndReview      String?         @db.VarChar(20)
   geometry           Json            @db.JsonB
   minLongitude       Decimal         @db.Decimal(11, 8)
   minLatitude        Decimal         @db.Decimal(10, 8)
@@ -469,8 +536,10 @@ model Road {
   updatedAt          DateTime        @updatedAt
   deletedAt          DateTime?
   auditEvents        AuditEvent[]
+  closures           RoadClosure[]
 
   @@index([roadClass, status])
+  @@index([deadEnd])
   @@index([district])
   @@index([deletedAt])
   @@index([minLongitude, minLatitude, maxLongitude, maxLatitude])

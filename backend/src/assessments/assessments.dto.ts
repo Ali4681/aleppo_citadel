@@ -21,9 +21,11 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { AssetCondition, AssetStatus, BuildingMaterial, BuildingUse, RoadClass, RoadSurface } from '../generated/prisma/enums.js';
+import { AssetCondition, AssetStatus, BuildingMaterial, BuildingUse, ClosureReason, RoadClass, RoadDeadEnd, RoadSurface } from '../generated/prisma/enums.js';
 import { ASSESSABLE_TYPES, ASSESSMENT_KINDS, type AssessableType, type AssessmentKindKey } from '../access/catalog.js';
-import { GeometryDto, PhotoDto } from '../assets/assets.dto.js';
+import { ClosureChangeDto, GeometryDto, PhotoDto } from '../assets/assets.dto.js';
+
+export { CLOSURE_ACTIONS, ClosureChangeDto } from '../assets/assets.dto.js';
 
 /**
  * The values an assessment may propose. Which of them apply depends on the kind and the record type: ASSESSMENT_FIELDS
@@ -58,6 +60,11 @@ export class AssessmentChangesDto {
   @IsOptional() @IsNumber() @Min(0) @Max(200) widthMeters?: number;
   @IsOptional() @IsInt() @Min(0) @Max(32) lanes?: number;
   @IsOptional() @IsBoolean() oneWay?: boolean;
+  /** Which end of the road has no exit; an end that touches another road is refused (DEAD_END_CONNECTED). */
+  @IsOptional() @IsEnum(RoadDeadEnd) deadEnd?: RoadDeadEnd;
+  @IsOptional() @IsString() @MaxLength(500) deadEndNote?: string;
+  /** Roads: a closure to add, change or reopen (see ClosureChangeDto). */
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => ClosureChangeDto) closure?: ClosureChangeDto;
   // Never proposable (declared only so they are refused with 403, see above)
   @IsOptional() @IsNumber() repairCost?: number;
   @IsOptional() @IsString() costCurrency?: string;

@@ -10,6 +10,17 @@
  */
 import { linesOf, pointOf, polygonsOf, type Position } from './geo.js';
 import type { ExportBuilding, ExportData, ExportNode, ExportRoad, ExportSegment, ExportTower } from './export-data.js';
+import { endsMarked, endsOf } from '../assets/road-ends.js';
+import { splitAt } from '../assets/closures.js';
+
+/** OSM-readable reason of a closure (note=…), in English like the other OSM values. */
+const CLOSURE_NOTE: Record<string, string> = {
+  RUBBLE: 'Closed: rubble',
+  BARRIER: 'Closed: barrier',
+  MAINTENANCE: 'Closed: maintenance',
+  BUILDING_COLLAPSE: 'Closed: building collapse',
+  OTHER: 'Closed',
+};
 
 export const SAMPLE_NOTICE =
   'Utility networks and telecom towers in this file are SIMULATED SAMPLE DATA, not surveyed assets. Do not upload this file or any part of it to the public OpenStreetMap.';
@@ -242,6 +253,13 @@ export class OsmDocument {
     this.bounds = [Math.min(this.bounds[0], lon), Math.min(this.bounds[1], lat), Math.max(this.bounds[2], lon), Math.max(this.bounds[3], lat)];
     return id;
   }
+  /** Adds tags to the node at a coordinate (a road's dead-end node: noexit=yes), creating it if needed. */
+  tagNode(position: Position, tags: Tags) {
+    this.node(position);
+    const node = this.nodes.get(`${position[0].toFixed(7)},${position[1].toFixed(7)}`)!;
+    node.tags = { ...(node.tags ?? {}), ...tags };
+  }
+
   /** A tagged point: the coordinate's node when it has no tags yet, otherwise a node of its own at the same place. */
   point(position: Position, tags: Tags, seed: string) {
     const id = this.node(position);
@@ -368,7 +386,38 @@ export function buildOsm(data: ExportData, progress?: (done: number, total: numb
       tick();
     }
   for (const road of data.roads) {
-    doc.line(road.geometry, roadTags(road), road.id, road.externalId);
+    if (road.closures?.length) {
+      // Split at the closure points: the closed parts get access=no and the reason; the first piece keeps the OSM way ID.
+      const tags = roadTags(road);
+      splitAt(
+        road.geometry,
+        road.closures.map((closure, index) => ({ from: closure.fromMeters, to: closure.toMeters, tag: index })),
+      ).forEach((piece, index) => {
+        const closure = piece.closed == null ? null : road.closures[piece.closed];
+        const pieceTags = closure
+          ? {
+              ...tags,
+              access: 'no',
+              note: [CLOSURE_NOTE[closure.reason] ?? 'Closed', closure.note].filter(Boolean).join('. '),
+              'aleppo:closure_reason': lower(closure.reason),
+              'aleppo:closed_since': closure.closedSince,
+              'aleppo:reopen_expected': closure.reopenExpected ?? undefined,
+              // A change to the road's line left this part without a good fit (OSM's fixme convention).
+              fixme: closure.needsReview ? 'Closed part needs checking after a change to the road line' : undefined,
+            }
+          : tags;
+        doc.line({ type: 'MultiLineString', coordinates: piece.lines }, pieceTags, `${road.id}:${index}`, index === 0 ? road.externalId : null);
+      });
+    } else doc.line(road.geometry, roadTags(road), road.id, road.externalId);
+    // A dead end is a property of the end node (OSM noexit=yes), not of the way.
+    const ends = endsOf(road.geometry);
+    if (ends)
+      for (const end of endsMarked(road.deadEnd))
+        doc.tagNode(ends[end], {
+          noexit: 'yes',
+          ...(road.deadEndNote ? { note: road.deadEndNote } : {}),
+          ...(road.deadEndReview ? { fixme: 'Dead end needs checking after a change to the road line' } : {}),
+        });
     tick();
   }
   for (const segment of data.segments) {

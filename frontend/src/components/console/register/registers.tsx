@@ -7,7 +7,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import styles from './register.module.css';
 import type { PageProps } from '../AdminConsole';
 import RegisterPage, { clearPageParams, statusCell, type Column, type Ctx, type RegisterConfig } from './RegisterPage';
-import { DamageChip, Empty } from '../ui';
+import { Badge, DamageChip, Empty } from '../ui';
 import { BOOLEAN_FIELDS, FIELDS, recordCentre, valueLabel, type Field } from '../../admin/model';
 import type { Asset, EditableKind } from '../../admin/api';
 import { dataLabel, type MessageKey } from '@/i18n/translate';
@@ -152,6 +152,8 @@ export const ROADS: RegisterConfig = {
     { id: 'all', label: 'console.buildings.quick.all' },
     { id: 'attention', label: 'console.roads.quick.attention' },
     { id: 'maintenance', label: 'console.roads.quick.maintenance' },
+    { id: 'deadEnds', label: 'roads.deadEnd.quick' },
+    { id: 'closed', label: 'roads.closure.quick' },
   ],
   kpis: [
     { label: 'console.roads.kpi.total', value: (facets) => facets.quick.all, note: 'console.roads.kpi.totalNote' },
@@ -171,9 +173,27 @@ export const ROADS: RegisterConfig = {
       className: ['hideNarrow', 'num'],
       cell: (record, ctx) => metres(record.lengthMeters, ctx),
     },
+    {
+      key: 'closed',
+      label: 'roads.closure.column',
+      className: ['hideNarrow'],
+      cell: (record) =>
+        Number((record._count as { closures?: number } | undefined)?.closures) > 0 ? (
+          <Badge tone="warning">{dataLabel('roads.closure.status', 'ACTIVE')}</Badge>
+        ) : (
+          <Empty />
+        ),
+    },
+    {
+      key: 'deadEnd',
+      label: 'roads.deadEnd.column',
+      className: ['hideNarrow', 'hideWithPanel'],
+      cell: (record) =>
+        record.deadEnd && record.deadEnd !== 'NONE' ? <Badge tone="neutral">{dataLabel('admin.enum', String(record.deadEnd))}</Badge> : <Empty />,
+    },
     updated,
   ],
-  details: detailsFrom('roads', ['name', 'nameAr', 'roadClass', 'district', 'status', 'condition', 'lengthMeters', 'externalId']),
+  details: detailsFrom('roads', ['name', 'nameAr', 'roadClass', 'district', 'status', 'condition', 'lengthMeters', 'deadEnd', 'externalId']),
 };
 
 const networkCounts = (record: Asset, ctx: Ctx) => {
@@ -280,7 +300,7 @@ const dataOnly = (config: RegisterConfig, description: RegisterConfig['descripti
   ...config,
   description,
   conditionFilter: false,
-  quick: config.quick.filter((item) => item.id === 'all'),
+  quick: config.quick.filter((item) => item.id === 'all' || item.id === 'deadEnds' || item.id === 'closed'),
   kpis: config.kpis.slice(0, 1),
   columns: config.columns.filter((column) => !CONDITION_KEYS.has(column.key)),
   details: (record, ctx) => config.details(record, ctx).filter(([label]) => !CONDITION_LABELS.has(label)),

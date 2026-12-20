@@ -266,6 +266,26 @@
   border-block-end: 1px solid var(--color-border);
   cursor: pointer;
 }
+/* A marking that belongs to the layer above it (dead ends under roads). */
+.subLayer {
+  padding-inline-start: var(--space-6);
+  min-block-size: 32px;
+  font-size: var(--text-13);
+}
+.subLayer:has(input:disabled) {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+.closureSwatch {
+  background: repeating-linear-gradient(45deg, var(--closure) 0 2px, var(--closure-band) 2px 5px) !important;
+}
+.deadEndSwatch {
+  background:
+    linear-gradient(var(--dead-end), var(--dead-end)) center top / 100% 3px no-repeat,
+    linear-gradient(var(--dead-end), var(--dead-end)) center bottom / 3px 9px no-repeat !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
 .layer:last-child {
   border-block-end: 0;
 }
@@ -1706,6 +1726,412 @@
 }
 .root :global(.pending-edits polygon) {
   fill: color-mix(in srgb, var(--color-info) 10%, transparent);
+}
+/* Road closures (src/lib/map/closures.ts): DOM/SVG over the canvas, slightly above the ground. Gray hatching on a pale
+ * band with a darker edge, and barriers at the ends of each closed part; the editor's proposals dashed. */
+.root :global(.closures) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.root :global(.closures [hidden]) {
+  display: none !important;
+}
+.root :global(.closures.closures-off svg g),
+.root :global(.closures.closures-off .closure-icons) {
+  display: none;
+}
+.root :global(.closures svg) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.root :global(.closure-hatch-bg) {
+  fill: var(--closure-band);
+}
+.root :global(.closure-hatch-line) {
+  stroke: var(--closure);
+  stroke-width: 2.6;
+}
+.root :global(.closure-edge),
+.root :global(.closure-band),
+.root :global(.closure-pending),
+.root :global(.closure-drawing) {
+  fill: none;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+.root :global(.closure-edge) {
+  stroke: var(--closure);
+  stroke-width: 14;
+}
+.root :global(.closure-band) {
+  stroke: url(#closure-hatch);
+  stroke-width: 11;
+  pointer-events: stroke;
+  cursor: help;
+}
+.root :global(.closure-reopening) {
+  stroke-dasharray: 10 5;
+}
+.root :global(.closure-pending),
+.root :global(.closure-drawing) {
+  stroke: var(--color-info);
+  stroke-width: 9;
+  stroke-dasharray: 9 6;
+  opacity: 0.85;
+}
+.root :global(.closure-barrier),
+.root :global(.closure-handle) {
+  position: absolute;
+  pointer-events: auto;
+  translate: -50% -100%;
+}
+.root :global(.closure-barrier) {
+  inline-size: 26px;
+  block-size: 22px;
+  cursor: help;
+  filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--color-text) 35%, transparent));
+}
+.root :global(.closure-barrier svg),
+.root :global([data-closures] svg) {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.root :global([data-closures] svg) {
+  inline-size: 18px;
+  block-size: 16px;
+}
+.root :global(.barrier-post) {
+  fill: var(--closure);
+}
+.root :global(.barrier-board) {
+  fill: var(--closure-band);
+  stroke: var(--closure);
+  stroke-width: 1.2;
+}
+.root :global(.barrier-stripe) {
+  fill: none;
+  stroke: var(--closure);
+  stroke-width: 2.2;
+}
+.root :global(.closure-barrier:focus-visible),
+.root :global(.closure-handle:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.root :global(.closure-handle) {
+  translate: -50% -50%;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 2px solid var(--color-info);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--weight-medium) var(--text-12) / 1 var(--font-ui);
+  cursor: grab;
+  touch-action: none;
+}
+.root :global(.closure-tooltip),
+.root :global(.closure-panel),
+.root :global(.closure-notice) {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-overlay);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--text-13);
+}
+.root :global(.closure-tooltip) {
+  display: grid;
+  gap: 2px;
+  max-inline-size: 260px;
+  padding: var(--space-1) var(--space-2);
+  translate: -50% -100%;
+  pointer-events: none;
+}
+/* Flipped under the point when the top bar leaves no room above it (src/lib/map/map-tip.ts). */
+.root :global(.closure-tooltip.map-tip-below),
+.root :global(.dead-end-tooltip.map-tip-below) {
+  translate: -50% 0;
+}
+.root :global(.closure-tooltip span) {
+  color: var(--color-text-muted);
+}
+.root :global(.closure-overdue) {
+  justify-self: start;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-tint);
+  color: var(--color-text);
+  font-style: normal;
+  font-size: var(--text-12);
+  font-weight: var(--weight-medium);
+}
+/* A closure or dead end a change to the road's line left needing a check (info, not a warning: nothing is late). */
+.root :global(.closure-review) {
+  background: var(--color-info-tint);
+}
+.root :global(.dead-end-tooltip .closure-review),
+.root :global(.dead-end-menu .closure-review) {
+  display: inline-block;
+  margin-block-start: var(--space-1);
+}
+.root :global(.closure-panel) {
+  inset-block-start: var(--map-top, 72px);
+  inset-inline-start: 50%;
+  translate: calc(var(--start-x) * 50%) 0;
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(440px, calc(100% - 32px));
+  max-block-size: calc(100% - 140px);
+  overflow: auto;
+  padding: var(--space-3);
+  z-index: var(--z-sticky);
+}
+.root :global(.closure-panel p),
+.root :global(.closure-panel small) {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.root :global(.closure-panel .closure-error) {
+  color: var(--color-danger);
+}
+.root :global(.closure-length) {
+  color: var(--color-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+.root :global(.closure-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  border-block-end: 1px solid var(--color-border);
+}
+.root :global(.closure-row span) {
+  flex: 1 1 160px;
+}
+.root :global(.closure-scope) {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.root :global(.closure-field) {
+  display: grid;
+  gap: 2px;
+}
+.root :global(.closure-field label) {
+  font-weight: var(--weight-medium);
+}
+.root :global(.closure-field input),
+.root :global(.closure-field select),
+.root :global(.closure-field textarea) {
+  min-block-size: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.root :global(.closure-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.root :global(.closure-panel button) {
+  min-block-size: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.root :global(.closure-panel button[data-primary]),
+.root :global(.closure-scope button[aria-checked='true']) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.root :global(.closure-panel button:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.root :global(.closure-panel button:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.root :global(.closure-notice) {
+  inset-block-start: var(--map-top, 72px);
+  inset-inline-start: 50%;
+  translate: calc(var(--start-x) * 50%) 0;
+  padding: var(--space-2) var(--space-3);
+}
+/* Dead ends (src/lib/map/dead-ends.ts): DOM/SVG over the canvas, so buildings never hide a marker. Neutral --dead-end
+ * colour (never red: damage; never violet: no service), with a surface-coloured halo so it reads on asphalt and stone. */
+.root :global(.dead-ends) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.root :global(.dead-ends[hidden]),
+.root :global(.dead-ends [hidden]) {
+  display: none !important;
+}
+.root :global(.dead-ends svg) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+.root :global(.dead-end-marker) {
+  fill: none;
+  stroke: var(--dead-end);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 1.5px var(--color-surface)) drop-shadow(0 0 1px var(--color-surface));
+}
+.root :global(.dead-end-pending) {
+  stroke: var(--color-info);
+  stroke-dasharray: 4 3;
+}
+.root :global(.dead-end-hit),
+.root :global(.dead-end-handle) {
+  position: absolute;
+  pointer-events: auto;
+  translate: -50% -50%;
+}
+.root :global(.dead-end-hit) {
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  cursor: help;
+}
+.root :global(.dead-end-hit:focus-visible),
+.root :global(.dead-end-handle:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* A 24 px target with a 12 px dot, placed just past the road's end so the "⊥" marker stays visible. */
+.root :global(.dead-end-handle) {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.root :global(.dead-end-handle::after) {
+  content: '';
+  inline-size: 12px;
+  block-size: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--dead-end);
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+}
+.root :global(.dead-end-handle[aria-expanded='true'])::after,
+.root :global(.dead-end-handle:hover)::after {
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent);
+}
+.root :global(.dead-end-tooltip),
+.root :global(.dead-end-menu),
+.root :global(.dead-end-notice) {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-overlay);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--text-13);
+}
+.root :global(.dead-end-tooltip) {
+  display: grid;
+  gap: 2px;
+  max-inline-size: 240px;
+  padding: var(--space-1) var(--space-2);
+  translate: -50% -100%;
+  pointer-events: none;
+}
+.root :global(.dead-end-tooltip span) {
+  color: var(--color-text-muted);
+}
+.root :global(.dead-end-menu) {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(280px, calc(100vw - 32px));
+  padding: var(--space-3);
+  translate: -50% 0;
+}
+.root :global(.dead-end-menu p),
+.root :global(.dead-end-menu small) {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.root :global(.dead-end-menu .dead-end-error) {
+  color: var(--color-danger);
+}
+.root :global(.dead-end-menu label) {
+  font-weight: var(--weight-medium);
+}
+.root :global(.dead-end-menu textarea) {
+  inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+.root :global(.dead-end-actions) {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.root :global(.dead-end-actions button) {
+  min-block-size: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.root :global(.dead-end-actions button[data-primary]) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.root :global(.dead-end-actions button:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.root :global(.dead-end-notice) {
+  inset-block-start: var(--map-top, 72px);
+  inset-inline-start: 50%;
+  translate: calc(var(--start-x) * 50%) 0;
+  padding: var(--space-2) var(--space-3);
 }
 .drawBar[data-edit] {
   max-inline-size: min(720px, calc(100% - 2 * var(--map-gap)));

@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { around, assertDeadEnds, connects, endsMarked, endsOf, reprojectDeadEnd, type RoadEnd } from './road-ends.js';
+import { MIN_CLOSURE_METRES, cutGeometry, lengthOf, overlap, rangeOf, reprojectClosures, todayInAleppo } from './closures.js';
 import { areaScope, can, canAny, demandUtility, inScope, utilityScope, type Actor, type RequestActor } from '../access/access.js';
 import { ALL_UTILITY_TYPES, COST_FIELDS, HERITAGE_FIELDS } from '../access/catalog.js';
 import {
@@ -148,7 +150,12 @@ const QUICK_FILTERS: Record<ListKind, Partial<Record<QuickFilter, Where>>> = {
     unassessed: { damagePercent: null },
     heritage: { heritageProtected: true },
   },
-  roads: { attention: NEEDS_ATTENTION, maintenance: { status: 'UNDER_MAINTENANCE' } },
+  roads: {
+    attention: NEEDS_ATTENTION,
+    maintenance: { status: 'UNDER_MAINTENANCE' },
+    deadEnds: { deadEnd: { not: 'NONE' } },
+    closed: { closures: { some: { status: 'ACTIVE' } } },
+  },
   networks: { active: { status: 'ACTIVE' }, attention: { status: { in: ['DAMAGED', 'DESTROYED', 'UNDER_MAINTENANCE'] } }, planned: { status: 'PLANNED' } },
 };
 
@@ -474,6 +481,8 @@ export class AssetsService {
           orderBy: listOrder('roads', query) as Prisma.RoadOrderByWithRelationInput[],
           skip: (query.page - 1) * query.limit,
           take: query.limit,
+          // Active closures, for the "Closed" badge.
+          include: { _count: { select: { closures: { where: { status: 'ACTIVE' } } } } },
         })
         .then((found) => found.map((row) => withoutHiddenNotes(row, actor))),
       this.prisma.road.count({ where }),
@@ -509,18 +518,239 @@ export class AssetsService {
     return created;
   }
 
+  /**
+   * Whether each end of a road touches another road (within CONNECT_METRES). Looks only at the roads near each end
+   * point (their bounding boxes), so it stays fast on the whole city.
+   */
+  async endsConnected(roadId: string, geometry: unknown): Promise<Record<RoadEnd, boolean> | null> {
+    const ends = endsOf(geometry);
+    if (!ends) return null;
+    const near = async (point: [number, number]) =>
+      connects(
+        point,
+        (await this.prisma.road.findMany({ where: { id: { not: roadId }, deletedAt: null, ...around(point) }, select: { geometry: true } })).map(
+          (row) => row.geometry,
+        ),
+      );
+    return { start: await near(ends.start), end: await near(ends.end) };
+  }
+
+  /** 400 DEAD_END_CONNECTED when a dead end would sit on an end that connects to another road. */
+  async assertRoadDeadEnd(roadId: string, geometry: unknown, deadEnd: string | null | undefined) {
+    if (!endsMarked(deadEnd).length) return;
+    assertDeadEnds(String(deadEnd), await this.endsConnected(roadId, geometry));
+  }
+
+  /**
+   * A proposed closure change, checked and normalised (stored in the change request, applied on approval):
+   *  - close: the whole road or a part (distances along the line, clamped to it, at least MIN_CLOSURE_METRES), a
+   *    reason, "closed since" (default today in Aleppo) and an optional expected reopening on or after it;
+   *  - update: an active closure of this road, with the fields given replacing its own;
+   *  - reopen: an active closure of this road, with an optional note.
+   * Active closures of the same road never overlap (400 CLOSURE_OVERLAP).
+   */
+  async prepareClosure(
+    road: { id: string; geometry: unknown },
+    change: Record<string, unknown>,
+    geometry: unknown = road.geometry,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    const fail = (code: string, message: string, extra: Record<string, unknown> = {}) => {
+      throw new BadRequestException({ message, code, ...extra });
+    };
+    const action = change.action as 'close' | 'update' | 'reopen';
+    const total = lengthOf(geometry);
+    if (!total) fail('CLOSURE_NO_LINE', 'This road has no line to close.');
+    const active = await client.roadClosure.findMany({ where: { roadId: road.id, status: 'ACTIVE' } });
+    const existing = change.closureId ? active.find((row) => row.id === change.closureId) : undefined;
+    if (action !== 'close' && !existing) fail('CLOSURE_NOT_ACTIVE', 'This closure is not active on this road.');
+    if (action === 'reopen') return { action, closureId: existing!.id, note: (change.note as string | undefined)?.trim() || null };
+    const base = action === 'update' ? existing! : null;
+    const day = (value: unknown) => (value instanceof Date ? value.toISOString().slice(0, 10) : value ? String(value).slice(0, 10) : null);
+    const whole = Boolean(change.whole ?? base?.whole ?? false);
+    const [from, to] = rangeOf(
+      total,
+      whole,
+      (change.fromMeters as number | undefined) ?? (base ? Number(base.fromMeters) : undefined),
+      (change.toMeters as number | undefined) ?? (base ? Number(base.toMeters) : undefined),
+    );
+    if (to - from < MIN_CLOSURE_METRES) fail('CLOSURE_TOO_SHORT', `A closed part must be at least ${MIN_CLOSURE_METRES} m long.`);
+    const reason = (change.reason as string | undefined) ?? base?.reason;
+    if (!reason) fail('CLOSURE_REASON_REQUIRED', 'Choose why the road is closed.');
+    const closedSince = day(change.closedSince) ?? day(base?.closedSince) ?? todayInAleppo();
+    const reopenExpected = change.reopenExpected === undefined ? day(base?.reopenExpected) : day(change.reopenExpected);
+    if (reopenExpected && reopenExpected < closedSince) fail('CLOSURE_DATES', 'The expected reopening cannot be before the closing date.');
+    const clash = active.find((row) => row.id !== base?.id && overlap([from, to], [Number(row.fromMeters), Number(row.toMeters)]));
+    if (clash) fail('CLOSURE_OVERLAP', 'This part overlaps another closure of the same road.', { closureId: clash.id });
+    return {
+      action,
+      ...(base ? { closureId: base.id } : {}),
+      whole,
+      fromMeters: from,
+      toMeters: to,
+      lengthMeters: Math.round((to - from) * 100) / 100,
+      reason,
+      note: change.note === undefined ? (base?.note ?? null) : (change.note as string | null)?.trim() || null,
+      closedSince,
+      reopenExpected,
+    };
+  }
+
+  /** Writes an approved closure change (inside the approval's transaction); returns the closure row. */
+  async applyClosure(
+    tx: Prisma.TransactionClient,
+    road: { id: string; geometry: unknown },
+    change: Record<string, unknown>,
+    authorId: string,
+    reviewerId: string,
+  ) {
+    if (change.action === 'reopen')
+      return tx.roadClosure.update({
+        where: { id: String(change.closureId) },
+        data: { status: 'REOPENED', reopenedAt: new Date(), reopenNote: (change.note as string | null) ?? null },
+      });
+    const data = {
+      whole: Boolean(change.whole),
+      fromMeters: new Prisma.Decimal(Number(change.fromMeters)),
+      toMeters: new Prisma.Decimal(Number(change.toMeters)),
+      geometry: cutGeometry(road.geometry, Number(change.fromMeters), Number(change.toMeters)) as Prisma.InputJsonValue,
+      reason: change.reason as 'RUBBLE' | 'BARRIER' | 'MAINTENANCE' | 'BUILDING_COLLAPSE' | 'OTHER',
+      note: (change.note as string | null) ?? null,
+      closedSince: new Date(String(change.closedSince)),
+      reopenExpected: change.reopenExpected ? new Date(String(change.reopenExpected)) : null,
+      // Saved again by a person: a flag left by a change to the road's line is resolved.
+      needsReview: null,
+    };
+    if (change.action === 'update') return tx.roadClosure.update({ where: { id: String(change.closureId) }, data: { ...data, approvedById: reviewerId } });
+    return tx.roadClosure.create({ data: { ...data, roadId: road.id, createdById: authorId, approvedById: reviewerId } });
+  }
+
+  /**
+   * Carries a road's active closures and its dead end onto a changed line (inside the transaction that changed it):
+   * closures are re-projected and re-cut (reprojectClosures), a dead end follows a reversed line, and the ones that no
+   * longer fit are flagged for review (needsReview, deadEndReview) instead of keeping the old geometry. A dead end set in
+   * the same change is the person's own choice and is left alone. Returns what changed, for the change log, or null
+   * when the line did not change.
+   */
+  async followLine(
+    tx: Prisma.TransactionClient,
+    before: { id: string; geometry: unknown; deadEnd: string; deadEndReview?: string | null },
+    geometry: unknown,
+    deadEndChanged: boolean,
+  ) {
+    if (JSON.stringify(before.geometry) === JSON.stringify(geometry)) return null;
+    const active = await tx.roadClosure.findMany({ where: { roadId: before.id, status: 'ACTIVE' } });
+    const closures = reprojectClosures(
+      geometry,
+      active.map((row) => ({ ...row, fromMeters: Number(row.fromMeters), toMeters: Number(row.toMeters) })),
+    );
+    for (const closure of closures)
+      await tx.roadClosure.update({
+        where: { id: closure.id },
+        data: {
+          whole: closure.whole,
+          fromMeters: new Prisma.Decimal(closure.fromMeters),
+          toMeters: new Prisma.Decimal(closure.toMeters),
+          geometry: closure.geometry as Prisma.InputJsonValue,
+          needsReview: closure.needsReview,
+        },
+      });
+    let road: { deadEnd: string; deadEndReview: string | null } | undefined;
+    if (!deadEndChanged && before.deadEnd !== 'NONE') {
+      const carried = reprojectDeadEnd(before.deadEnd, before.geometry, geometry);
+      const connected = await this.endsConnected(before.id, geometry);
+      const review = carried.moved.length ? 'MOVED' : endsMarked(carried.value).some((end) => connected?.[end]) ? 'CONNECTED' : null;
+      road = { deadEnd: carried.value, deadEndReview: review ?? before.deadEndReview ?? null };
+      await tx.road.update({ where: { id: before.id }, data: road as Prisma.RoadUncheckedUpdateInput });
+    }
+    return {
+      road,
+      followed: {
+        closures: closures.map(({ id, fromMeters, toMeters, needsReview }) => ({ id, fromMeters, toMeters, needsReview })),
+        ...(road ? { deadEnd: road } : {}),
+      },
+    };
+  }
+
+  /** A road's closures, active first then history, with who proposed and approved each and whether it is overdue. */
+  async roadClosures(id: string, actor: Actor) {
+    const road = await this.getRoad(id, actor);
+    const rows = await this.prisma.roadClosure.findMany({
+      where: { roadId: road.id },
+      orderBy: [{ status: 'asc' }, { closedSince: 'desc' }],
+      include: { createdBy: { select: { id: true, name: true } }, approvedBy: { select: { id: true, name: true } } },
+    });
+    const today = todayInAleppo();
+    return {
+      roadId: road.id,
+      lengthMeters: Math.round(lengthOf(road.geometry) * 100) / 100,
+      data: rows.map((row) => ({
+        ...row,
+        fromMeters: Number(row.fromMeters),
+        toMeters: Number(row.toMeters),
+        lengthMeters: Math.round((Number(row.toMeters) - Number(row.fromMeters)) * 100) / 100,
+        // Past its expected reopening and still closed (shown as "Overdue"; nothing reopens by itself).
+        overdue: row.status === 'ACTIVE' && Boolean(row.reopenExpected) && row.reopenExpected!.toISOString().slice(0, 10) < today,
+      })),
+    };
+  }
+
+  /** A road's two end points, whether each touches another road, and its dead ends (the map's end menu). */
+  async roadEnds(id: string, actor: Actor) {
+    const road = await this.getRoad(id, actor);
+    const ends = endsOf(road.geometry);
+    const connected = await this.endsConnected(road.id, road.geometry);
+    const marked = endsMarked(road.deadEnd);
+    return {
+      id: road.id,
+      deadEnd: road.deadEnd,
+      deadEndNote: road.deadEndNote,
+      deadEndReview: road.deadEndReview,
+      ends: ends
+        ? (['start', 'end'] as const).map((end) => ({
+            end,
+            position: ends[end],
+            connected: connected?.[end] ?? false,
+            deadEnd: marked.includes(end),
+            // Touches no other road: probably a dead end (a hint only, never applied by itself).
+            suggested: !(connected?.[end] ?? false) && !marked.includes(end),
+          }))
+        : [],
+    };
+  }
+
+  /**
+   * A direct road edit (roads.edit). It may carry a closure change (`closure`, the same change a data edit proposes),
+   * saved at once with the editor as both author and approver, in the same change-log entry. A line change carries
+   * the road's closures and dead end onto the new line (followLine). A dead end is checked only when it is set here: a
+   * line change alone flags a dead end that no longer fits instead of refusing the edit.
+   */
   async updateRoad(id: string, dto: UpdateRoadDto, actor: Actor, request: RequestActor) {
     const before = await this.getRoad(id, actor);
     this.assertDistrict(actor, dto.district);
-    const data = transformData(dto as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.RoadUncheckedUpdateInput;
-    if (before.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
-    else if (data.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const { closure: closureChange, ...fields } = dto;
+    const deadEndChanged = fields.deadEnd !== undefined;
+    if (deadEndChanged) await this.assertRoadDeadEnd(id, fields.geometry ?? before.geometry, fields.deadEnd);
+    const data = transformData(fields as unknown as Record<string, unknown>, ['LineString', 'MultiLineString']) as Prisma.RoadUncheckedUpdateInput;
+    if (Object.keys(fields).length) {
+      if (before.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
+      else if (data.source === importedMapSource) data.source = `${importedMapSource} (editor-updated)`;
+    }
+    if (deadEndChanged) data.deadEndReview = null;
+    return this.prisma.$transaction(async (tx) => {
       const item = await tx.road.update({ where: { id }, data });
-      await this.audit('road', id, 'UPDATE', before, item, request, tx);
-      return item;
+      const line = fields.geometry ? await this.followLine(tx, before, item.geometry, deadEndChanged) : null;
+      const road = { ...item, ...line?.road };
+      let after: Record<string, unknown> = line ? { ...road, lineFollowed: line.followed } : road;
+      if (closureChange) {
+        // Checked inside the transaction, against the closures as the line change left them (a refusal undoes it all).
+        const checked = await this.prepareClosure({ id, geometry: item.geometry }, closureChange as unknown as Record<string, unknown>, item.geometry, tx);
+        const row = await this.applyClosure(tx, { id, geometry: item.geometry }, checked, actor.id, actor.id);
+        after = { ...after, closure: { ...checked, id: row.id, status: row.status } };
+      }
+      await this.audit('road', id, 'UPDATE', before, after, request, tx);
+      return road;
     });
-    return updated;
   }
 
   async deleteRoad(id: string, actor: Actor, request: RequestActor) {
@@ -1026,9 +1256,15 @@ export class AssetsService {
                (("minLongitude" + "maxLongitude") / 2)::float8 AS longitude, (("minLatitude" + "maxLatitude") / 2)::float8 AS latitude
         FROM ${B} WHERE ${live} AND "damagePercent" > 0
         ORDER BY "damagePercent" DESC, "updatedAt" DESC, id LIMIT 10`,
-      this.prisma.$queryRaw<{ roads: number; roadsAttention: number; networks: number; nodes: number; segments: number }[]>`
+      this.prisma.$queryRaw<
+        { roads: number; roadsAttention: number; roadsClosed: number; closedMeters: number; networks: number; nodes: number; segments: number }[]
+      >`
         SELECT (SELECT count(*) FROM "Road" WHERE ${live} ${inArea})::int AS roads,
                (SELECT count(*) FROM "Road" WHERE ${live} ${inArea} AND (status::text IN ('DAMAGED', 'DESTROYED') OR condition::text IN ('POOR', 'CRITICAL')))::int AS "roadsAttention",
+               (SELECT count(DISTINCT c."roadId") FROM "road_closures" c JOIN "Road" r ON r.id = c."roadId"
+                 WHERE c.status = 'ACTIVE' AND r."deletedAt" IS NULL ${scope ? Prisma.sql`AND btrim(r.district) = ANY(${scope}::text[])` : Prisma.empty})::int AS "roadsClosed",
+               (SELECT coalesce(sum(c."toMeters" - c."fromMeters"), 0) FROM "road_closures" c JOIN "Road" r ON r.id = c."roadId"
+                 WHERE c.status = 'ACTIVE' AND r."deletedAt" IS NULL ${scope ? Prisma.sql`AND btrim(r.district) = ANY(${scope}::text[])` : Prisma.empty})::float8 AS "closedMeters",
                (SELECT count(*) FROM "UtilityNetwork" n WHERE n."deletedAt" IS NULL ${networkInArea} ${netUtility})::int AS networks,
                (SELECT count(*) FROM "NetworkNode" WHERE ${live} ${inArea} ${partUtility})::int AS nodes,
                (SELECT count(*) FROM "NetworkSegment" WHERE ${live} ${inArea} ${partUtility})::int AS segments`,
@@ -1143,7 +1379,9 @@ export class AssetsService {
           },
       byDistrict: seesBuildings ? districts : [],
       byUse: seesBuildings ? uses : [],
-      roads: seesRoads ? { total: counts.roads, attention: counts.roadsAttention } : null,
+      roads: seesRoads
+        ? { total: counts.roads, attention: counts.roadsAttention, closed: counts.roadsClosed, closedKm: Math.round(counts.closedMeters / 10) / 100 }
+        : null,
       networks: seesNetworks ? { total: counts.networks, nodes: counts.nodes, segments: counts.segments, byType: networkTypes } : null,
       mostDamaged: seesBuildings ? mostDamaged : [],
       recentChanges,
@@ -1287,7 +1525,21 @@ export class AssetsService {
       }),
       this.prisma.road.findMany({
         where: scoped(live, actor),
-        select: { id: true, externalId: true, name: true, nameAr: true, roadClass: true, status: true, condition: true, district: true, geometry: true },
+        select: {
+          id: true,
+          externalId: true,
+          name: true,
+          nameAr: true,
+          roadClass: true,
+          status: true,
+          condition: true,
+          district: true,
+          deadEnd: true,
+          deadEndNote: true,
+          deadEndReview: true,
+          geometry: true,
+          closures: { where: { status: 'ACTIVE' }, select: CLOSURE_SUMMARY },
+        },
       }),
       this.prisma.networkNode.findMany({ where: partScoped(live, actor), include: { network: { select: { utilityType: true, name: true, source: true } } } }),
       this.prisma.networkSegment.findMany({
@@ -1305,6 +1557,7 @@ export class AssetsService {
         properties: {
           kind,
           ...properties,
+          ...(Array.isArray(properties.closures) ? { closures: (properties.closures as Parameters<typeof closureOut>[0][]).map(closureOut) } : {}),
           ...(net ? { utilityType: net.utilityType, networkName: net.name, sampleData: (properties.source ?? net.source) === 'simulated' } : {}),
         },
       };
@@ -1381,7 +1634,19 @@ export class AssetsService {
       !seesRoads
         ? []
         : this.prisma.road.findMany({
-            where: scoped({ ...overlaps, deletedAt: null, OR: [...mapManagedOnly.OR, ...(editedRoads.length ? [{ id: { in: editedRoads } }] : [])] }, actor),
+            where: scoped(
+              {
+                ...overlaps,
+                deletedAt: null,
+                OR: [
+                  ...mapManagedOnly.OR,
+                  { deadEnd: { not: 'NONE' as const } },
+                  { closures: { some: { status: 'ACTIVE' as const } } },
+                  ...(editedRoads.length ? [{ id: { in: editedRoads } }] : []),
+                ],
+              },
+              actor,
+            ),
             select: { id: true },
             orderBy: { id: 'asc' },
             take: 5000,
@@ -1427,7 +1692,11 @@ export class AssetsService {
               lanes: true,
               widthMeters: true,
               oneWay: true,
+              deadEnd: true,
+              deadEndNote: true,
+              deadEndReview: true,
               geometry: true,
+              closures: { where: { status: 'ACTIVE' }, select: CLOSURE_SUMMARY },
             },
           })
         : [],
@@ -1491,6 +1760,10 @@ export class AssetsService {
             kind: 'road',
             assetId: item.id,
             edited: editedRoads.includes(item.id),
+            deadEnd: item.deadEnd,
+            deadEndNote: item.deadEndNote,
+            deadEndReview: item.deadEndReview,
+            closures: item.closures.map(closureOut),
             source: 'city-assets-database',
             name: item.name,
             nameAr: item.nameAr,
@@ -1510,6 +1783,29 @@ export class AssetsService {
     };
   }
 }
+
+/** What the map and the GeoJSON export carry about an active closure. */
+const CLOSURE_SUMMARY = {
+  id: true,
+  whole: true,
+  fromMeters: true,
+  toMeters: true,
+  geometry: true,
+  reason: true,
+  note: true,
+  closedSince: true,
+  reopenExpected: true,
+  needsReview: true,
+} as const;
+const closureOut = (
+  row: { fromMeters: Prisma.Decimal; toMeters: Prisma.Decimal; closedSince: Date; reopenExpected: Date | null } & Record<string, unknown>,
+) => ({
+  ...row,
+  fromMeters: Number(row.fromMeters),
+  toMeters: Number(row.toMeters),
+  closedSince: row.closedSince.toISOString().slice(0, 10),
+  reopenExpected: row.reopenExpected ? row.reopenExpected.toISOString().slice(0, 10) : null,
+});
 
 const pick = (source: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
 

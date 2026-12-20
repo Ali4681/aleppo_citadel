@@ -67,7 +67,7 @@ function dashboardAnswers(sql: string): unknown[] {
   if (sql.includes('AS currency')) return [{ currency: 'USD', total: 1200, buildings: 1 }];
   if (sql.includes('LIMIT 10')) return [{ id: 'b1', damagePercent: 100, externalId: 'way/1' }];
   if (sql.includes('AS "utilityType"')) return [{ utilityType: 'WATER', networks: 1, nodes: 4567, segments: 4754, simulated: true }];
-  if (sql.includes('AS "roadsAttention"')) return [{ roads: 5, roadsAttention: 1, networks: 2, nodes: 0, segments: 0 }];
+  if (sql.includes('AS "roadsAttention"')) return [{ roads: 5, roadsAttention: 1, roadsClosed: 2, closedMeters: 1234.5, networks: 2, nodes: 0, segments: 0 }];
   if (sql.includes('max("createdAt")')) return [{ at: new Date('2026-11-27T20:40:50Z') }];
   if (sql.includes('percentile_cont')) return [{ west: 37.14, east: 37.18, south: 36.19, north: 36.21 }];
   if (sql.includes('width_bucket'))
@@ -96,7 +96,7 @@ describe('AssetsService.dashboard', () => {
     });
     expect(result.buildings!.distribution).toEqual({ none: 1, light: 0, moderate: 1, heavy: 0, severe: 1, destroyed: 1 });
     expect(result.byDistrict[0].key).toBe('باب النيرب');
-    expect(result.roads).toEqual({ total: 5, attention: 1 });
+    expect(result.roads).toEqual({ total: 5, attention: 1, closed: 2, closedKm: 1.23 });
     expect(result.networks).toMatchObject({ total: 2, nodes: 0, segments: 0, byType: [{ utilityType: 'WATER', segments: 4754, simulated: true }] });
     expect(result.pendingReview).toBe(0);
   });

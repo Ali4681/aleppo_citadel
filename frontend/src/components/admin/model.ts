@@ -86,6 +86,8 @@ export const FIELDS: Record<EditableKind, Field[]> = {
     f('lit', 'admin.field.lit', 'select', { options: ['false', 'true'] }),
     f('source', 'admin.field.source', 'text', { wide: true }),
     f('editorNote', 'map.info.editorNote', 'textarea', { wide: true }),
+    f('deadEnd', 'roads.deadEnd.field', 'select', { options: ['NONE', 'START', 'END', 'BOTH'], help: 'roads.deadEnd.help' }),
+    f('deadEndNote', 'roads.deadEnd.note', 'text', { wide: true }),
   ],
   networks: [
     f('name', 'admin.field.networkName', 'text', { required: true }),
@@ -179,7 +181,7 @@ export const SECTIONS: Record<EditableKind, FormSection[]> = {
     { id: 'identity', fields: ['nameAr', 'name', 'roadClass', 'externalId'] },
     { id: 'location', fields: ['district', 'addressFrom', 'addressTo'] },
     { id: 'condition', fields: ['status', 'condition', 'lastInspectedAt'] },
-    { id: 'details', fields: ['surface', 'lanes', 'widthMeters', 'lengthMeters', 'speedLimitKph', 'oneWay', 'lit'] },
+    { id: 'details', fields: ['surface', 'lanes', 'widthMeters', 'lengthMeters', 'speedLimitKph', 'oneWay', 'lit', 'deadEnd', 'deadEndNote'] },
     { id: 'sources', fields: ['source', 'editorNote'] },
   ],
   networks: [

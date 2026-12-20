@@ -568,6 +568,8 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     ],
     "roads": {
       "attention": "number",
+      "closed": "number",
+      "closedKm": "number",
       "total": "number",
     },
     "scope": {
@@ -992,10 +994,14 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
   "GET /api/v1/assets/roads": {
     "data": [
       {
+        "_count": "object",
         "addressFrom": "null",
         "addressTo": "null",
         "condition": "string",
         "createdAt": "string",
+        "deadEnd": "string",
+        "deadEndNote": "null",
+        "deadEndReview": "null",
         "deletedAt": "null",
         "district": "string",
         "editorNote": "null",
@@ -1035,6 +1041,9 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "addressTo": "null",
     "condition": "string",
     "createdAt": "string",
+    "deadEnd": "string",
+    "deadEndNote": "null",
+    "deadEndReview": "null",
     "deletedAt": "null",
     "district": "null",
     "editorNote": "null",
@@ -1061,6 +1070,7 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "oneWay": "boolean",
     "properties": {
       "_importSource": "string",
+      "covered": "string",
       "full_id": "string",
       "highway": "string",
       "osm_id": "string",
@@ -1073,6 +1083,28 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "surface": "string",
     "updatedAt": "string",
     "widthMeters": "null",
+  },
+  "GET /api/v1/assets/roads/:id/closures": {
+    "data": [],
+    "lengthMeters": "number",
+    "roadId": "string",
+  },
+  "GET /api/v1/assets/roads/:id/ends": {
+    "deadEnd": "string",
+    "deadEndNote": "null",
+    "deadEndReview": "null",
+    "ends": [
+      {
+        "connected": "boolean",
+        "deadEnd": "boolean",
+        "end": "string",
+        "position": [
+          "number",
+        ],
+        "suggested": "boolean",
+      },
+    ],
+    "id": "string",
   },
   "GET /api/v1/assets/roads/facets": {
     "deleted": "number",
@@ -1087,6 +1119,8 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "quick": {
       "all": "number",
       "attention": "number",
+      "closed": "number",
+      "deadEnds": "number",
       "maintenance": "number",
     },
     "total": "number",
@@ -1096,6 +1130,9 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "addressTo": "null",
     "condition": "string",
     "createdAt": "string",
+    "deadEnd": "string",
+    "deadEndNote": "null",
+    "deadEndReview": "null",
     "deletedAt": "null",
     "district": "null",
     "editorNote": "null",
@@ -1122,6 +1159,7 @@ exports[`HTTP contract of every route > answers 2xx on every GET route with real
     "oneWay": "boolean",
     "properties": {
       "_importSource": "string",
+      "covered": "string",
       "full_id": "string",
       "highway": "string",
       "osm_id": "string",

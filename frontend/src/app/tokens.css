@@ -218,6 +218,11 @@
   --scene-tree: #547d3d;
   --scene-service: #edb657;
   --scene-selection: #ffda68;
+  /* Dead ends (no exit) on roads: a neutral graphite bar (never red, which is damage, or violet, which is no service). */
+  --dead-end: #2b3138;
+  /* Road closures: gray diagonal hatching on a pale band, and gray barriers (never red or violet). */
+  --closure: #5d636c;
+  --closure-band: #ece9e2;
   /* Utility networks on the 3D map (src/lib/map/networks.ts NETWORKS / OUTAGE), mirrored by the analysis legend */
   --network-water: #4f9fae;
   --network-sewer: #ba7952;
@@ -265,6 +270,9 @@
 }
 /* Telecom dark values: after the scene block and more specific than it, so they win in the dark theme. */
 :root[data-theme='dark'] {
+  --dead-end: #ece8df;
+  --closure: #b9bec6;
+  --closure-band: #2b2f35;
   --operator-blue: #6b9cf5;
   --operator-orange: #f29a4a;
   --operator-teal: #3cbcb4;

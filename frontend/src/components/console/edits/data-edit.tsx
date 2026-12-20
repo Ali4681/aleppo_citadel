@@ -35,10 +35,10 @@ export type DataEdit = {
 /** The fields a data editor may propose (the API refuses any other with 403: backend DATA_EDIT_FIELDS). */
 export const DATA_EDIT_FIELDS: Record<EditEntity, readonly string[]> = {
   building: ['name', 'nameAr', 'use', 'material', 'levels', 'heightMeters', 'address', 'district', 'displayColor', 'editorNote', 'geometry'],
-  road: ['name', 'nameAr', 'roadClass', 'surface', 'widthMeters', 'lanes', 'oneWay', 'editorNote', 'geometry'],
+  road: ['name', 'nameAr', 'roadClass', 'surface', 'widthMeters', 'lanes', 'oneWay', 'editorNote', 'deadEnd', 'deadEndNote', 'closure', 'geometry'],
 };
 /** Columns that cannot be empty: leaving them blank in the form proposes no change. */
-const REQUIRED = new Set(['use', 'material', 'roadClass', 'surface', 'oneWay']);
+const REQUIRED = new Set(['use', 'material', 'roadClass', 'surface', 'oneWay', 'deadEnd']);
 const OPEN: EditStatus[] = ['DRAFT', 'SUBMITTED', 'REJECTED'];
 
 /**

@@ -51,6 +51,22 @@ export type ExportRoad = {
   status: string;
   condition: string;
   district: string | null;
+  /** Which end has no exit (NONE, START, END, BOTH): written as noexit=yes on that end's node in the OSM file. */
+  deadEnd: string;
+  deadEndNote: string | null;
+  /** Set when a line change left the dead end needing a check (MOVED or CONNECTED). */
+  deadEndReview?: string | null;
+  /** Active closures (distances along the line): the OSM file splits the way there and tags the closed part access=no. */
+  closures: {
+    id: string;
+    fromMeters: number;
+    toMeters: number;
+    reason: string;
+    note: string | null;
+    closedSince: string;
+    reopenExpected: string | null;
+    needsReview?: string | null;
+  }[];
   geometry: unknown;
   tags: Record<string, string>;
 };
@@ -192,7 +208,13 @@ export class ExportDataService {
 
     const [buildingRows, roadRows, segmentRows, nodeRows, towerRows] = await Promise.all([
       wantBuildings ? this.prisma.building.findMany({ where: where.record, orderBy: { id: 'asc' } }) : [],
-      layers.includes('roads') ? this.prisma.road.findMany({ where: where.record, orderBy: { id: 'asc' } }) : [],
+      layers.includes('roads')
+        ? this.prisma.road.findMany({
+            where: where.record,
+            orderBy: { id: 'asc' },
+            include: { closures: { where: { status: 'ACTIVE' }, orderBy: { fromMeters: 'asc' } } },
+          })
+        : [],
       layers.includes('networks')
         ? this.prisma.networkSegment.findMany({
             where: where.part,
@@ -258,6 +280,19 @@ export class ExportDataService {
       status: row.status,
       condition: row.condition,
       district: row.district,
+      deadEnd: row.deadEnd,
+      deadEndNote: row.deadEndNote,
+      deadEndReview: row.deadEndReview,
+      closures: row.closures.map((closure) => ({
+        id: closure.id,
+        fromMeters: Number(closure.fromMeters),
+        toMeters: Number(closure.toMeters),
+        reason: closure.reason,
+        note: closure.note,
+        closedSince: closure.closedSince.toISOString().slice(0, 10),
+        reopenExpected: closure.reopenExpected ? closure.reopenExpected.toISOString().slice(0, 10) : null,
+        needsReview: closure.needsReview,
+      })),
       geometry: row.geometry,
       tags: sourceTags(row.properties),
     }));

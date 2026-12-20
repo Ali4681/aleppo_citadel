@@ -12,6 +12,8 @@ import { NETWORKS, NETWORK_KINDS, UTILITY_TYPES, kindOf, type UtilityType } from
 import type { NetworkEdge, NetworkKind, NetworkNode } from './networks';
 import { mapSession } from './map-session';
 import { mountTowers } from './towers';
+import { mountDeadEnds } from './dead-ends';
+import { mountClosures } from './closures';
 import { referenceElevation, referenceMatrix } from './reference-frame';
 import { readCafePlacement } from './cafe-placement';
 import type { ReferenceManifest } from './reference-frame';
@@ -73,6 +75,8 @@ const LEGEND: [MessageKey, string, string][] = [
   ['map.legend.walls', '--scene-fortification', 'legend-wall'],
   ['map.legend.services', '--scene-service', 'legend-service'],
   ['map.legend.selected', '--scene-selection', 'legend-ring'],
+  ['map.legend.deadEnd', '--dead-end', 'legend-dead-end'],
+  ['map.legend.closure', '--closure', 'legend-closure'],
 ];
 /** Search aliases for the Great Mosque, whose source record has no usable name tag. Matching data, not display text. */
 const GREAT_MOSQUE_ALIASES = 'الجامع الكبير جامع حلب الكبير الجامع الأموي great mosque umayyad mosque'; // i18n-ignore
@@ -810,7 +814,28 @@ export async function mountReferenceTools(options: Options) {
     close.className = 'info-close';
     label(close, 'map.info.close');
     close.innerHTML = viewerIconMarkup('close');
+    // A road: the dead-end handles on its ends (for people who may change them).
+    deadEnds.select(
+      entity.tags.highway && /LineString/.test(String(entity.feature.geometry?.type || ''))
+        ? {
+            feature: entity.feature,
+            externalId: externalIdOf(entity),
+            assetId: String(entity.feature.properties?.assetId || entity.feature.properties?.cityAssetId || '') || null,
+          }
+        : null,
+    );
+    closures.select(
+      entity.tags.highway && /LineString/.test(String(entity.feature.geometry?.type || ''))
+        ? {
+            feature: entity.feature,
+            externalId: externalIdOf(entity),
+            assetId: String(entity.feature.properties?.assetId || entity.feature.properties?.cityAssetId || '') || null,
+          }
+        : null,
+    );
     close.onclick = () => {
+      deadEnds.select(null);
+      closures.select(null);
       info.style.display = 'none';
       selection.visible = false;
       requestDraw();
@@ -902,6 +927,15 @@ export async function mountReferenceTools(options: Options) {
     }
     const actions = el('div', undefined, undefined, 'info-actions');
     actions.append(go, edit);
+    // Data editors: close the road (or a part of it), change or reopen a closure.
+    if (entity.tags.highway && /LineString/.test(String(entity.feature.geometry?.type || ''))) {
+      const closeRoad = closures.cardAction({
+        feature: entity.feature,
+        externalId: externalIdOf(entity),
+        assetId: String(entity.feature.properties?.assetId || entity.feature.properties?.cityAssetId || '') || null,
+      });
+      if (closeRoad) actions.append(closeRoad);
+    }
     // Data editors: edit this building's footprint or this road's line on the map (reviewed before it applies).
     const line = Boolean(entity.tags.highway) && /LineString/.test(String(entity.feature.geometry?.type || ''));
     if (
@@ -1245,6 +1279,42 @@ export async function mountReferenceTools(options: Options) {
     buildRoads(roads.features);
   };
   buildRoads(roads.features);
+  // Dead ends (no exit) on road ends: markers, tooltips and, on a selected road, the end handles (dead-ends.ts).
+  const screenOf = ([lon, lat]: [number, number]) => {
+    const q = project([lon, lat]);
+    const v = world(q.x, q.y, (elevation(q.x, q.y) > 0 ? 40 : 0) + 1.5).project(camera);
+    if (v.z < -1 || v.z > 1) return null;
+    return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 };
+  };
+  const deadEnds = mountDeadEnds({
+    root: ui,
+    toScreen: screenOf,
+    roads: () => roads.features as Feature[],
+    shown: () => options.roadsVisible() && !utilities.cutaway,
+    session,
+    requestDraw,
+  });
+  void deadEnds.loadPending();
+  // Road closures: hatching and barriers on closed parts, and the closures panel (closures.ts).
+  const groundOf = (clientX: number, clientY: number): [number, number] | null => {
+    const rect = canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, (-(clientY - rect.top) / rect.height) * 2 + 1), camera);
+    const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (!hit) return null;
+    const local = legacy.worldToLocal(hit.clone());
+    return [local.x / meta.kx + meta.lon0, -local.z / meta.ky + meta.lat0];
+  };
+  const closures = mountClosures({
+    root: ui,
+    toScreen: screenOf,
+    ground: groundOf,
+    roads: () => roads.features as Feature[],
+    shown: () => options.roadsVisible() && !utilities.cutaway,
+    session,
+    requestDraw,
+  });
+  void closures.loadPending();
   text(find('counts'), 'map.hud.counts', {
     buildings: options.buildingCount,
     trees: treeCount,
@@ -1500,6 +1570,8 @@ export async function mountReferenceTools(options: Options) {
       }
     }
     roadGroup.visible = options.roadsVisible();
+    deadEnds.update();
+    closures.update();
     landGroup.visible = !cutaway && options.groundVisible();
     greenGroup.visible = !cutaway && options.greenVisible();
     serviceGroup.visible = services && !cutaway;
@@ -1556,6 +1628,12 @@ export async function mountReferenceTools(options: Options) {
       selection.visible = false;
       requestDraw();
     },
+    /** Dead-end markers on or off (the toggle under the roads layer). */
+    setDeadEndsVisible: (value: boolean) => deadEnds.setVisible(value),
+    deadEndsVisible: () => deadEnds.visible,
+    /** Closure hatching and barriers on or off (the toggle under the roads layer). */
+    setClosuresVisible: (value: boolean) => closures.setVisible(value),
+    closuresVisible: () => closures.visible,
     /** Building footprints on the map, for snapping a footprint being edited. */
     buildingFeatures: () => entities.filter((entity) => entity.tags.building).map((entity) => entity.feature),
     /** Imported buildings an approved data edit changed (VoxelCity re-voxelizes them when the model has loaded). */
@@ -1601,7 +1679,12 @@ export async function mountReferenceTools(options: Options) {
       if (record.nameAr) tags['name:ar'] = String(record.nameAr);
       if (entityType === 'road') {
         const road = roads.features.find((feature) => String(feature.id || '') === String(target.feature.id || ''));
-        if (road) road.geometry = record.geometry as Feature['geometry'];
+        if (road) {
+          road.geometry = record.geometry as Feature['geometry'];
+          road.properties = { ...road.properties, assetId: record.id, deadEnd: record.deadEnd ?? 'NONE', deadEndNote: record.deadEndNote ?? null };
+        }
+        void deadEnds.loadPending();
+        void closures.refreshRoad(String(record.id), record.externalId ? String(record.externalId) : null);
         rebuildRoads();
         requestDraw();
         return null;
@@ -1715,6 +1798,8 @@ export async function mountReferenceTools(options: Options) {
       cleanupWorkspace();
       cleanupInterface();
       cleanupNetworkPanel();
+      deadEnds.dispose();
+      closures.dispose();
       utilities.dispose();
       managedNetworkModels.dispose();
       legacy.traverse((object) => {

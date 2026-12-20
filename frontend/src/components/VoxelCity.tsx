@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import styles from './VoxelCity.module.css';
 import type { Group } from 'three';
 import type { CitadelMetadata, CitadelVariant } from '@/lib/map/citadel';
@@ -119,6 +119,9 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
   // Data editors: editing a footprint or a line on the map (map-edit.ts). A request from the console that arrives
   // before the map has loaded waits here.
   const editor = useRef<MapEditor | null>(null);
+  // Road markings on the map (dead ends): the toggles under the roads layer, once the reference tools are mounted.
+  const referenceRef = useRef<{ setDeadEndsVisible: (value: boolean) => void; setClosuresVisible: (value: boolean) => void } | null>(null);
+  const [roadMarks, setRoadMarks] = useState<{ deadEnds: boolean; closures: boolean } | null>(null);
   const editRequest = useRef<{ entity: 'building' | 'road'; assetId: string | null; externalId: string | null } | null>(null);
   const [editSession, setEditSession] = useState<EditSession | null>(null);
   const [editNotice, setEditNotice] = useState<EditNotice | null>(null);
@@ -680,6 +683,8 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
         controls.removeEventListener('change', changed);
         editor.current?.dispose();
         editor.current = null;
+        referenceRef.current = null;
+        setRoadMarks(null);
         setEditSession(null);
         referenceTools?.dispose();
         draw?.dispose();
@@ -926,6 +931,8 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
             return;
           }
           draw?.refreshSnap();
+          referenceRef.current = referenceTools;
+          setRoadMarks({ deadEnds: referenceTools.deadEndsVisible(), closures: referenceTools.closuresVisible() });
           if (editor.current) {
             // Buildings changed by approved edits are redrawn from the record, then the editor's pending outlines.
             editor.current.patchEdited();
@@ -1281,11 +1288,46 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
               // Data editors work with the buildings and roads only.
               .filter((key) => !dataEditor || key === 'buildings' || key === 'roads')
               .map((key) => (
-                <label key={key} className={styles.layer}>
-                  <input type="checkbox" data-layer={key} checked={visible[key]} onChange={(e) => setVisible({ ...visible, [key]: e.target.checked })} />
-                  <i style={{ background: `var(--voxel-${key})` }} />
-                  {t(layerLabel[key])}
-                </label>
+                <Fragment key={key}>
+                  <label className={styles.layer}>
+                    <input type="checkbox" data-layer={key} checked={visible[key]} onChange={(e) => setVisible({ ...visible, [key]: e.target.checked })} />
+                    <i style={{ background: `var(--voxel-${key})` }} />
+                    {t(layerLabel[key])}
+                  </label>
+                  {/* Road markings, under the roads layer (shown only while it is on). */}
+                  {key === 'roads' && roadMarks && (
+                    <label className={`${styles.layer} ${styles.subLayer}`}>
+                      <input
+                        type="checkbox"
+                        data-road-mark="deadEnds"
+                        checked={roadMarks.deadEnds}
+                        disabled={!visible.roads}
+                        onChange={(e) => {
+                          referenceRef.current?.setDeadEndsVisible(e.target.checked);
+                          setRoadMarks((old) => (old ? { ...old, deadEnds: e.target.checked } : old));
+                        }}
+                      />
+                      <i className={styles.deadEndSwatch} aria-hidden="true" />
+                      {t('map.deadEnd.toggle')}
+                    </label>
+                  )}
+                  {key === 'roads' && roadMarks && (
+                    <label className={`${styles.layer} ${styles.subLayer}`}>
+                      <input
+                        type="checkbox"
+                        data-road-mark="closures"
+                        checked={roadMarks.closures}
+                        disabled={!visible.roads}
+                        onChange={(e) => {
+                          referenceRef.current?.setClosuresVisible(e.target.checked);
+                          setRoadMarks((old) => (old ? { ...old, closures: e.target.checked } : old));
+                        }}
+                      />
+                      <i className={styles.closureSwatch} aria-hidden="true" />
+                      {t('map.closure.toggle')}
+                    </label>
+                  )}
+                </Fragment>
               ))}
           </fieldset>
           {landmarks.length > 0 && (

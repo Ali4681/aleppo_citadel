@@ -57,7 +57,7 @@ export type Dashboard = {
   };
   byDistrict: Group[];
   byUse: Group[];
-  roads: { total: number; attention: number } | null;
+  roads: { total: number; attention: number; closed?: number; closedKm?: number } | null;
   networks: null | {
     total: number;
     nodes: number;
@@ -429,6 +429,16 @@ export default function DashboardPage({ request, navigate, openMap, select, down
               value: n(data.roads.total),
               note: t('console.dashboard.kpi.roadsNote', { count: data.roads.attention }),
               go: () => navigate('roads'),
+            },
+            // Roads closed now (rubble, barriers, maintenance…): how many, and the closed length in km.
+            {
+              id: 'closedRoads',
+              label: 'console.dashboard.kpi.closedRoads' as MessageKey,
+              value: n(data.roads.closed ?? 0),
+              note: t('console.dashboard.kpi.closedRoadsNote', {
+                km: isolate(formatNumber(data.roads.closedKm ?? 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 })),
+              }),
+              go: () => navigate('roads', { quick: 'closed' }),
             },
           ]
         : []),

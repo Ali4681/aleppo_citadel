@@ -82,7 +82,9 @@
       "trees": "Trees",
       "walls": "Walls and fences",
       "services": "Amenities and services",
-      "selected": "Selected place"
+      "selected": "Selected place",
+      "deadEnd": "Dead end (no exit)",
+      "closure": "Closed road"
     },
     "info": {
       "label": "Place details",
@@ -254,6 +256,82 @@
       "waiting": "Your edit of this record is waiting for review.",
       "notRegistered": "This record is not in the city database, so it cannot be edited here.",
       "network": "The connection to the server was interrupted. Check the network and try again."
+    },
+    "deadEnd": {
+      "label": "Dead end",
+      "pending": "Waiting for review",
+      "pendingLabel": "Proposed dead end, waiting for review",
+      "handleStart": "Start of the road",
+      "handleEnd": "End of the road",
+      "loading": "Checking this end…",
+      "loadError": "This end could not be checked. Try again.",
+      "mark": "Mark as dead end",
+      "remove": "Remove dead end",
+      "note": "Note (optional)",
+      "marked": "This end is marked as a dead end.",
+      "connected": "This end connects to another road, so it cannot be a dead end.",
+      "suggested": "This end touches no other road: it is probably a dead end.",
+      "reviewNote": "A reviewer approves it before it shows on the map.",
+      "saved": "Dead end saved.",
+      "submitted": "Sent for review. It shows dashed on your map until it is approved.",
+      "toggle": "Dead ends",
+      "needsReview": "Check this dead end: the road line changed"
+    },
+    "closure": {
+      "cardAction": "Close road",
+      "title": "Closures of this road",
+      "loading": "Loading the closures…",
+      "loadError": "The closures could not be loaded. Try again.",
+      "none": "This road has no active closure.",
+      "close": "Close road",
+      "closeTitle": "Close the road",
+      "change": "Change",
+      "changeTitle": "Change the closure",
+      "reopen": "Reopen",
+      "reopenTitle": "Reopen the road",
+      "reopenSubmit": "Propose reopening",
+      "reopenNote": "Reopening note (optional)",
+      "whole": "Whole road",
+      "part": "Part of the road",
+      "partRange": "{from} to {to}",
+      "stepWhole": "The whole road is closed.",
+      "stepA": "Click the road where the closed part starts.",
+      "stepB": "Click the road where the closed part ends.",
+      "stepAdjust": "Drag A or B along the road to adjust the closed part.",
+      "length": "Closed: {length} of {total}",
+      "offRoad": "Click on the road itself.",
+      "pointA": "Start of the closed part (A)",
+      "pointB": "End of the closed part (B)",
+      "reason": "Reason",
+      "note": "Note (optional)",
+      "sinceLabel": "Closed since",
+      "expectedLabel": "Expected to reopen (optional)",
+      "closedBecause": "Closed: {reason}",
+      "since": "Since {date}",
+      "expected": "Expected to reopen {date}",
+      "overdue": "Overdue",
+      "pending": "Proposed, waiting for review",
+      "reopenPending": "Reopening proposed, waiting for review",
+      "reviewNote": "A reviewer approves it before it shows on the map.",
+      "submitted": "Sent for review. It shows dashed on your map until it is approved.",
+      "savedDraft": "Saved as a draft. Submit it from My edits or here.",
+      "toggle": "Closed roads",
+      "error": {
+        "overlap": "This part overlaps another closure of the same road.",
+        "tooShort": "A closed part must be at least 1 m long.",
+        "dates": "The expected reopening cannot be before the closing date.",
+        "reason": "Choose why the road is closed.",
+        "notActive": "This closure is no longer active.",
+        "points": "Click two points on the road first.",
+        "dateFormat": "Write dates as YYYY-MM-DD, for example 2026-12-20."
+      },
+      "datePlaceholder": "for example 2026-12-20",
+      "needsReview": "Check the position: the road line changed",
+      "save": "Save closure",
+      "reopenSave": "Reopen road",
+      "saved": "Closure saved.",
+      "reopened": "Road reopened.",
+      "directNote": "Saved at once and recorded in the change log."
     }
   },
   "damage": {
@@ -549,7 +627,11 @@
       "TELECOMMUNICATIONS": "Telecommunications",
       "SUBMIT": "Submitted",
       "APPROVE": "Approved",
-      "REJECT": "Rejected"
+      "REJECT": "Rejected",
+      "NONE": "No",
+      "START": "Start",
+      "END": "End",
+      "BOTH": "Both ends"
     },
     "currency": {
       "USD": "US dollar",
@@ -1330,7 +1412,9 @@
         "roads": "Roads",
         "roadsNote": "Need attention: {count}",
         "networks": "Utility networks",
-        "networksNote": "Nodes: {nodes}, segments: {segments}"
+        "networksNote": "Nodes: {nodes}, segments: {segments}",
+        "closedRoads": "Closed roads",
+        "closedRoadsNote": "{km} km closed now"
       },
       "progress": {
         "title": "Damage assessment progress",
@@ -2500,6 +2584,50 @@
     "register": {
       "buildings": "Buildings in the Old City: names, use, structure and footprints. Open one to propose changes; a reviewer approves them.",
       "roads": "Roads in the Old City: names, class, surface, width and lines. Open one to propose changes; a reviewer approves them."
+    }
+  },
+  "roads": {
+    "deadEnd": {
+      "field": "Dead end",
+      "note": "Dead-end note",
+      "help": "Which end has no exit. An end that connects to another road cannot be one.",
+      "column": "Dead end",
+      "quick": "Dead ends only",
+      "change": "Dead end: {before} → {after}"
+    },
+    "closure": {
+      "field": "Closure",
+      "section": "Closures",
+      "activeCount": "{count} active",
+      "empty": "This road has never been closed.",
+      "loadError": "The closures could not be loaded.",
+      "part": "Closed part",
+      "partValue": "{from} to {to} ({length})",
+      "reopenedAt": "Reopened",
+      "people": "Proposed and approved by",
+      "peopleValue": "{author} · {reviewer}",
+      "column": "Closed",
+      "quick": "Closed roads only",
+      "actionLabel": "Change",
+      "previewCaption": "Closed part: {length} of {total}",
+      "previewClosed": "Closed part",
+      "reason": {
+        "RUBBLE": "Rubble",
+        "BARRIER": "Barrier",
+        "MAINTENANCE": "Maintenance",
+        "BUILDING_COLLAPSE": "Building collapse",
+        "OTHER": "Other"
+      },
+      "status": {
+        "ACTIVE": "Closed",
+        "REOPENED": "Reopened"
+      },
+      "action": {
+        "close": "Close",
+        "update": "Change a closure",
+        "reopen": "Reopen"
+      },
+      "needsReview": "Check position"
     }
   }
 }

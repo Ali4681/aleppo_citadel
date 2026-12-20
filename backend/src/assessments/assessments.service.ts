@@ -123,6 +123,27 @@ export class AssessmentsService {
     return JSON.parse(JSON.stringify(values)) as Record<string, unknown>;
   }
 
+  /**
+   * A road's proposed dead end must sit on an end that touches no other road (400 DEAD_END_CONNECTED). Checked when
+   * the edit is saved and again on approval (another road may have been joined to it since). A line change alone does
+   * not refuse the edit: on approval it flags a dead end that no longer fits (assets.followLine).
+   */
+  private async checkDeadEnd(type: AssessableType, record: Record<string, unknown>, changes: Record<string, unknown>) {
+    if (type !== 'road' || !('deadEnd' in changes)) return;
+    await this.assets.assertRoadDeadEnd(String(record.id), changes.geometry ?? record.geometry, changes.deadEnd as string);
+  }
+
+  /** A road closure change, checked and normalised against the road's line and its active closures (assets.prepareClosure). */
+  private async withClosure(type: AssessableType, record: Record<string, unknown>, changes: Record<string, unknown>) {
+    if (type !== 'road' || !changes.closure) return changes;
+    const closure = await this.assets.prepareClosure(
+      { id: String(record.id), geometry: record.geometry },
+      changes.closure as Record<string, unknown>,
+      changes.geometry ?? record.geometry,
+    );
+    return { ...changes, closure };
+  }
+
   private async own(id: string, actor: Actor) {
     const assessment = await this.prisma.assessment.findUnique({ where: { id } });
     if (!assessment || assessment.authorId !== actor.id) throw new NotFoundException('Assessment not found.');
@@ -186,7 +207,8 @@ export class AssessmentsService {
       }
     }
     const record = await this.record(dto.entityType, dto.entityId, actor);
-    const changes = this.clean(dto.entityType, dto.changes, kind, actor);
+    const changes = await this.withClosure(dto.entityType, record, this.clean(dto.entityType, dto.changes, kind, actor));
+    await this.checkDeadEnd(dto.entityType, record, changes);
     if (dto.submit) await this.assertNoOpenAssessment(dto.entityType, dto.entityId, undefined, kind, actor.id);
     const estimate = kind === 'DAMAGE' ? await this.estimateFor(dto.entityType, record, changes) : {};
     return this.prisma
@@ -235,7 +257,12 @@ export class AssessmentsService {
     this.demandKind(actor, kind);
     const type = assessment.entityType as AssessableType;
     const record = await this.record(type, assessment.entityId, actor);
-    const changes = dto.changes ? this.clean(type, dto.changes, kind, actor) : (assessment.changes as Record<string, unknown>);
+    const changes = await this.withClosure(
+      type,
+      record,
+      dto.changes ? this.clean(type, dto.changes, kind, actor) : (assessment.changes as Record<string, unknown>),
+    );
+    await this.checkDeadEnd(type, record, changes);
     if (dto.submit) await this.assertNoOpenAssessment(type, assessment.entityId, id, kind, actor.id);
     // Recomputed on every save before submission, with the settings in force now; a submitted estimate stays as it was.
     const estimate = kind === 'DAMAGE' ? await this.estimateFor(type, record, changes) : {};
@@ -323,6 +350,7 @@ export class AssessmentsService {
           code: 'BASELINE_CHANGED',
           fields: conflicts,
         });
+      await this.checkDeadEnd(type, before, changes);
       // The stored footprint area and road length follow the approved shape (measured here, never taken from the client).
       const measured =
         changes.geometry && type === 'building'
@@ -330,10 +358,29 @@ export class AssessmentsService {
           : changes.geometry && type === 'road'
             ? { lengthMeters: Math.round(lengthMetres(changes.geometry as never) * 100) / 100 }
             : {};
-      const after = await this.model(type, tx).update({
+      // A closure change is not a road column: it is applied to the road's closures after the road's own fields.
+      const { closure: proposedClosure, ...fields } = changes;
+      // A dead end set by this edit resolves a flag left by an earlier line change.
+      const deadEndSet = type === 'road' && 'deadEnd' in fields ? { deadEndReview: null } : {};
+      const written = await this.model(type, tx).update({
         where: { id: assessment.entityId },
-        data: transformData({ ...changes, ...measured }, GEOMETRY[type]),
+        data: transformData({ ...fields, ...measured, ...deadEndSet }, GEOMETRY[type]),
       });
+      // A new line carries the road's closures and dead end with it (re-projected, or flagged for review).
+      const line = type === 'road' && fields.geometry ? await this.assets.followLine(tx, before as never, written.geometry, 'deadEnd' in fields) : null;
+      const updated = { ...written, ...line?.road } as Record<string, unknown> & { geometry: unknown };
+      let after: Record<string, unknown> = line ? { ...updated, lineFollowed: line.followed } : updated;
+      if (proposedClosure) {
+        // Checked again now (after the line change): another closure may have been approved on the same part since.
+        const closure = await this.assets.prepareClosure(
+          { id: assessment.entityId, geometry: updated.geometry },
+          proposedClosure as Record<string, unknown>,
+          updated.geometry,
+          tx,
+        );
+        const row = await this.assets.applyClosure(tx, { id: assessment.entityId, geometry: updated.geometry }, closure, assessment.authorId, actor.id);
+        after = { ...after, closure: { ...closure, id: row.id, status: row.status } };
+      }
       const reviewed = await tx.assessment.update({
         where: { id },
         data: { status: 'APPROVED', reviewerId: actor.id, reviewedAt: new Date() },

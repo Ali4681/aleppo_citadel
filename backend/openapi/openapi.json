@@ -16,6 +16,14 @@
             "maxLength": 120,
             "type": "string"
           },
+          "closure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClosureChangeDto"
+              }
+            ],
+            "description": "Roads: a closure to add, change or reopen (see ClosureChangeDto)."
+          },
           "condition": {
             "enum": [
               "UNKNOWN",
@@ -41,6 +49,20 @@
             "maximum": 100,
             "minimum": 0,
             "type": "number"
+          },
+          "deadEnd": {
+            "description": "Which end of the road has no exit; an end that touches another road is refused (DEAD_END_CONNECTED).",
+            "enum": [
+              "NONE",
+              "START",
+              "END",
+              "BOTH"
+            ],
+            "type": "string"
+          },
+          "deadEndNote": {
+            "maxLength": 500,
+            "type": "string"
           },
           "displayColor": {
             "pattern": "^#[0-9A-Fa-f]{6}$",
@@ -239,6 +261,60 @@
           "currentPassword",
           "newPassword",
           "confirmPassword"
+        ],
+        "type": "object"
+      },
+      "ClosureChangeDto": {
+        "properties": {
+          "action": {
+            "enum": [
+              "close",
+              "update",
+              "reopen"
+            ],
+            "type": "string"
+          },
+          "closedSince": {
+            "type": "string"
+          },
+          "closureId": {
+            "description": "The active closure to change or reopen.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "fromMeters": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "OTHER",
+              "RUBBLE",
+              "BARRIER",
+              "MAINTENANCE",
+              "BUILDING_COLLAPSE"
+            ],
+            "type": "string"
+          },
+          "reopenExpected": {
+            "type": "string"
+          },
+          "toMeters": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
         ],
         "type": "object"
       },
@@ -884,6 +960,20 @@
             "maxLength": 120,
             "type": "string"
           },
+          "deadEnd": {
+            "description": "Which end has no exit (START, END, BOTH or NONE); an end that touches another road is refused (DEAD_END_CONNECTED).",
+            "enum": [
+              "NONE",
+              "START",
+              "END",
+              "BOTH"
+            ],
+            "type": "string"
+          },
+          "deadEndNote": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "editorNote": {
             "description": "Internal note (notes.view), like a building's.",
             "maxLength": 4000,
@@ -1009,8 +1099,8 @@
             "enum": [
               "PLANNED",
               "ACTIVE",
-              "DOWN",
-              "MAINTENANCE"
+              "MAINTENANCE",
+              "DOWN"
             ],
             "type": "string"
           },
@@ -1261,8 +1351,8 @@
               "heritage",
               "map",
               "buildings",
-              "dashboard",
               "review",
+              "dashboard",
               "costs",
               "edits"
             ],
@@ -1840,6 +1930,28 @@
             "maxLength": 120,
             "type": "string"
           },
+          "closure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClosureChangeDto"
+              }
+            ],
+            "description": "A closure change saved with this edit (roads.edit), written to the change log with it."
+          },
+          "deadEnd": {
+            "description": "Which end has no exit (START, END, BOTH or NONE); an end that touches another road is refused (DEAD_END_CONNECTED).",
+            "enum": [
+              "NONE",
+              "START",
+              "END",
+              "BOTH"
+            ],
+            "type": "string"
+          },
+          "deadEndNote": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "editorNote": {
             "description": "Internal note (notes.view), like a building's.",
             "maxLength": 4000,
@@ -1922,8 +2034,8 @@
               "heritage",
               "map",
               "buildings",
-              "dashboard",
               "review",
+              "dashboard",
               "costs",
               "edits"
             ],
@@ -2007,8 +2119,8 @@
             "enum": [
               "PLANNED",
               "ACTIVE",
-              "DOWN",
-              "MAINTENANCE"
+              "MAINTENANCE",
+              "DOWN"
             ],
             "type": "string"
           },
@@ -3416,6 +3528,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -3629,6 +3743,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -4086,6 +4202,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -4397,6 +4515,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -4708,6 +4828,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -5039,6 +5161,8 @@
                 "heritage",
                 "attention",
                 "maintenance",
+                "deadEnds",
+                "closed",
                 "active",
                 "planned"
               ],
@@ -5202,6 +5326,64 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/{id}/closures": {
+      "get": {
+        "operationId": "AssetsController_roadClosures",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A road's closures (active first, then history), with who proposed and approved each and whether one is overdue.",
+        "tags": [
+          "Assets"
+        ]
+      }
+    },
+    "/api/v1/assets/roads/{id}/ends": {
+      "get": {
+        "operationId": "AssetsController_roadEnds",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A road's two ends: whether each touches another road, and its dead ends (the 3D map's end menu).",
         "tags": [
           "Assets"
         ]
@@ -6901,8 +7083,8 @@
                 "enum": [
                   "PLANNED",
                   "ACTIVE",
-                  "DOWN",
-                  "MAINTENANCE"
+                  "MAINTENANCE",
+                  "DOWN"
                 ],
                 "type": "string"
               },

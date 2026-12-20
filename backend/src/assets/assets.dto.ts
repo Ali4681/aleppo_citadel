@@ -24,15 +24,29 @@ import {
   AssetStatus,
   BuildingMaterial,
   BuildingUse,
+  ClosureReason,
   NetworkAssetKind,
   NetworkNodeKind,
   RoadClass,
+  RoadDeadEnd,
   RoadSurface,
   UtilityType,
 } from '../generated/prisma/enums.js';
 import { PartialType } from '@nestjs/swagger';
 
-export const QUICK_FILTER_VALUES = ['damaged', 'severe', 'destroyed', 'unassessed', 'heritage', 'attention', 'maintenance', 'active', 'planned'] as const;
+export const QUICK_FILTER_VALUES = [
+  'damaged',
+  'severe',
+  'destroyed',
+  'unassessed',
+  'heritage',
+  'attention',
+  'maintenance',
+  'deadEnds',
+  'closed',
+  'active',
+  'planned',
+] as const;
 export type QuickFilter = (typeof QUICK_FILTER_VALUES)[number];
 export const SORT_KEYS = ['updatedAt', 'name', 'nameAr', 'damagePercent', 'repairCost', 'district', 'lengthMeters'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -179,9 +193,33 @@ export class CreateRoadDto extends BaseAssetDto {
   @IsOptional() @IsDateString() lastInspectedAt?: string;
   /** Internal note (notes.view), like a building's. */
   @IsOptional() @IsString() @MaxLength(4000) editorNote?: string;
+  /** Which end has no exit (START, END, BOTH or NONE); an end that touches another road is refused (DEAD_END_CONNECTED). */
+  @IsOptional() @IsEnum(RoadDeadEnd) deadEnd?: RoadDeadEnd;
+  @IsOptional() @IsString() @MaxLength(500) deadEndNote?: string;
 }
 
-export class UpdateRoadDto extends PartialType(CreateRoadDto) {}
+export const CLOSURE_ACTIONS = ['close', 'update', 'reopen'] as const;
+/**
+ * A road closure change, proposed in a data edit (changes.closure) or saved directly with a road edit (closure): close the whole road or a part of it (distances along the
+ * line from its start), change an active closure, or reopen one. Applied to the road's closures on approval, or at once on a direct edit.
+ */
+export class ClosureChangeDto {
+  @IsIn(CLOSURE_ACTIONS) action!: (typeof CLOSURE_ACTIONS)[number];
+  /** The active closure to change or reopen. */
+  @IsOptional() @IsUUID() closureId?: string;
+  @IsOptional() @IsBoolean() whole?: boolean;
+  @IsOptional() @IsNumber() @Min(0) @Max(100_000) fromMeters?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(100_000) toMeters?: number;
+  @IsOptional() @IsEnum(ClosureReason) reason?: ClosureReason;
+  @IsOptional() @IsString() @MaxLength(2000) note?: string;
+  @IsOptional() @IsDateString() closedSince?: string;
+  @IsOptional() @IsDateString() reopenExpected?: string;
+}
+
+export class UpdateRoadDto extends PartialType(CreateRoadDto) {
+  /** A closure change saved with this edit (roads.edit), written to the change log with it. */
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => ClosureChangeDto) closure?: ClosureChangeDto;
+}
 
 export class CreateNetworkDto {
   @IsString() @MaxLength(160) name!: string;

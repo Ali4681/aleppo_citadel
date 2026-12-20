@@ -272,7 +272,7 @@ export const ASSESSABLE_TYPES = Object.keys(ASSESSMENT_FIELDS) as AssessableType
  */
 export const DATA_EDIT_FIELDS: Partial<Record<AssessableType, readonly string[]>> = {
   building: ['name', 'nameAr', 'use', 'material', 'levels', 'heightMeters', 'address', 'district', 'displayColor', 'editorNote', 'geometry'],
-  road: ['name', 'nameAr', 'roadClass', 'surface', 'widthMeters', 'lanes', 'oneWay', 'editorNote', 'geometry'],
+  road: ['name', 'nameAr', 'roadClass', 'surface', 'widthMeters', 'lanes', 'oneWay', 'editorNote', 'deadEnd', 'deadEndNote', 'closure', 'geometry'],
 };
 /** DAMAGE: a damage assessment (assessments.submit). DATA_EDIT: a data and shape edit (edits.submit). */
 export const ASSESSMENT_KINDS = ['DAMAGE', 'DATA_EDIT'] as const;

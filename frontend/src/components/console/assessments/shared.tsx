@@ -64,6 +64,9 @@ export const FIELD_LABEL: Record<string, MessageKey> = {
   widthMeters: 'admin.field.widthMeters',
   lanes: 'admin.field.lanes',
   oneWay: 'admin.field.oneWay',
+  deadEnd: 'roads.deadEnd.field',
+  deadEndNote: 'roads.deadEnd.note',
+  closure: 'roads.closure.field',
 };
 /** A field's label in a row of this kind (a data edit's geometry is the footprint or line, not the location). */
 export const fieldLabelOf = (row: Pick<AssessmentRow, 'kind' | 'entityType'>, key: string): MessageKey =>
@@ -87,9 +90,16 @@ export function rowTitle(row: AssessmentRow, language: string, t: T) {
 export function changeValue(key: string, value: unknown, t: T): React.ReactNode {
   if (value == null || value === '') return t('console.notRecorded');
   if (key === 'damagePercent') return <DamageChip value={value} />;
-  if (key === 'condition' || key === 'status' || key === 'use' || key === 'material' || key === 'roadClass' || key === 'surface')
+  if (key === 'condition' || key === 'status' || key === 'use' || key === 'material' || key === 'roadClass' || key === 'surface' || key === 'deadEnd')
     return dataLabel('admin.enum', String(value));
   if (key === 'oneWay') return t(value === true || value === 'true' ? 'common.yes' : 'common.no');
+  if (key === 'closure' && typeof value === 'object') {
+    // A closure change: what it does, and why.
+    const closure = value as { action?: string; reason?: string };
+    return [dataLabel('roads.closure.action', String(closure.action)), closure.reason ? dataLabel('roads.closure.reason', closure.reason) : null]
+      .filter(Boolean)
+      .join(' · ');
+  }
   if (key === 'displayColor')
     return (
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
