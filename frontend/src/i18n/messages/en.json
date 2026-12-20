@@ -255,7 +255,10 @@
       "submitted": "Shape sent for review. It stays dashed on your map until it is approved.",
       "waiting": "Your edit of this record is waiting for review.",
       "notRegistered": "This record is not in the city database, so it cannot be edited here.",
-      "network": "The connection to the server was interrupted. Check the network and try again."
+      "network": "The connection to the server was interrupted. Check the network and try again.",
+      "rejected": "Your edit of this record was rejected.",
+      "rejectedReason": "Reviewer’s reason: {reason}",
+      "fixResubmit": "Fix and resubmit"
     },
     "deadEnd": {
       "label": "Dead end",
@@ -331,7 +334,8 @@
       "reopenSave": "Reopen road",
       "saved": "Closure saved.",
       "reopened": "Road reopened.",
-      "directNote": "Saved at once and recorded in the change log."
+      "directNote": "Saved at once and recorded in the change log.",
+      "rejected": "Proposal rejected: fix and resubmit it"
     }
   },
   "damage": {

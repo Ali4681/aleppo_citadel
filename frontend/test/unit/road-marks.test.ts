@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { beyond, endsOfValue, markerPath, roadEnds, valueOfEnds } from '@/lib/map/dead-ends';
-import { fitTip } from '@/lib/map/map-tip';
+import { fitMenu, fitTip } from '@/lib/map/map-tip';
 import { cutLines, lengthOf, pointAt, snapToLine } from '@/lib/map/closure-geometry';
 import { cutLines as apiCut, lengthOf as apiLength } from '../../../backend/src/assets/closures';
 
@@ -69,5 +69,20 @@ describe('dead-end handle', () => {
   it('sits past the end of the road, along its direction', () => {
     expect(beyond({ x: 100, y: 100 }, { x: 100, y: 50 }, 18)).toEqual({ x: 100, y: 118 });
     expect(beyond({ x: 100, y: 100 }, { x: 100, y: 100 }, 18)).toEqual({ x: 100, y: 100 });
+  });
+});
+
+describe('map menu placement', () => {
+  // The free map area runs from 64 px to 828 px; the menu is 300 px tall, opened 16 px from a point.
+  const box = (y: number) => ({ top: y + 16, bottom: y + 316, height: 300, left: 400, right: 680 });
+  it('opens below the point when it fits', () => {
+    expect(fitMenu(box(300), { x: 540, y: 300 }, 16, 64, 828, 1000)).toEqual({ above: false, top: null, shift: 0 });
+  });
+  it('opens above the point when below it would run under the legend', () => {
+    expect(fitMenu(box(600), { x: 540, y: 600 }, 16, 64, 828, 1000).above).toBe(true);
+  });
+  it('is pinned inside the map when it fits neither way', () => {
+    const tall = { top: 216, bottom: 916, height: 700, left: 400, right: 680 };
+    expect(fitMenu(tall, { x: 540, y: 200 }, 16, 64, 828, 1000)).toEqual({ above: false, top: 128, shift: 0 });
   });
 });

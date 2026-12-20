@@ -2082,6 +2082,10 @@
   padding: var(--space-3);
   translate: -50% 0;
 }
+/* Opened above the handle when below it would run under the legend or off the map (src/lib/map/map-tip.ts). */
+.root :global(.dead-end-menu.map-menu-above) {
+  translate: -50% -100%;
+}
 .root :global(.dead-end-menu p),
 .root :global(.dead-end-menu small) {
   margin: 0;

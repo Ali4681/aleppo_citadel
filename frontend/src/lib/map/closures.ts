@@ -20,6 +20,7 @@ import type { mapSession } from './map-session';
 import { cutLines, lengthOf, pointAt, snapToLine, type LonLat } from './closure-geometry';
 import { inView } from './dead-ends';
 import { placeTip } from './map-tip';
+import { rejectedNotice } from './dead-ends';
 
 type Session = ReturnType<typeof mapSession>;
 type Point = { x: number; y: number };
@@ -36,6 +37,8 @@ export type MapClosure = {
   reopenExpected: string | null;
   /** Set when a change to the road's line left this closure without a good fit (it needs checking). */
   needsReview?: string | null;
+  /** For the editor's own proposal: its review status (DRAFT, SUBMITTED, REJECTED). */
+  editStatus?: string;
 };
 type Drawn = { closure: MapClosure; lines: LonLat[][]; pending: 'close' | 'reopen' | null };
 type Selected = { feature: Feature; externalId: string; assetId: string | null };
@@ -106,6 +109,18 @@ export function mountClosures(options: {
   /** The editor's proposals: closures to add or change (by road), and closures to reopen (by id). */
   let proposals = new Map<string, MapClosure[]>();
   let reopening = new Set<string>();
+  /**
+   * The editor's open closure edit of each road (by id and external id): SUBMITTED waits for review; a REJECTED one,
+   * with the reviewer's reason, is fixed and sent again (the API merges the new change into it).
+   */
+  let roadEdits = new Map<string, { status: string; reason: string | null }>();
+  const editOf = (keys: (string | null | undefined)[]) =>
+    keys
+      .filter(Boolean)
+      .map((key) => roadEdits.get(key!))
+      .find(Boolean);
+  const submitLabel = (edit: { status: string } | undefined, fallback: MessageKey): MessageKey =>
+    edit?.status === 'REJECTED' ? 'map.edit.fixResubmit' : fallback;
   let selected: Selected | null = null;
   /** The closure being drawn in the panel (part of the road). */
   let draft: { roadId: string; geometry: Feature['geometry']; whole: boolean; from: number | null; to: number | null } | null = null;
@@ -128,7 +143,7 @@ export function mountClosures(options: {
   function showTooltip(item: Drawn, at: Point) {
     const { closure } = item;
     tooltip.replaceChildren(el('strong', 'map.closure.closedBecause', { reason: dataLabel('roads.closure.reason', closure.reason) }));
-    if (item.pending === 'close') tooltip.append(el('span', 'map.closure.pending'));
+    if (item.pending === 'close') tooltip.append(closure.editStatus === 'REJECTED' ? el('span', 'map.closure.rejected') : el('span', 'map.closure.pending'));
     if (item.pending === 'reopen') tooltip.append(el('span', 'map.closure.reopenPending'));
     tooltip.append(el('span', 'map.closure.since', { date: formatDate(closure.closedSince) }));
     if (closure.reopenExpected) tooltip.append(el('span', 'map.closure.expected', { date: formatDate(closure.reopenExpected) }));
@@ -416,6 +431,9 @@ export function mountClosures(options: {
     }
     const active = list.data.filter((closure) => closure.status === 'ACTIVE');
     panel.replaceChildren(el('strong', 'map.closure.title'));
+    const edit = canSave ? undefined : editOf([id, target.externalId]);
+    if (edit?.status === 'SUBMITTED') panel.append(el('p', 'map.edit.waiting', undefined, 'closure-status'));
+    if (edit?.status === 'REJECTED') panel.append(...rejectedNotice(edit.reason));
     for (const closure of active) {
       const row = el('div', undefined, undefined, 'closure-row');
       const what = el('span');
@@ -506,7 +524,7 @@ export function mountClosures(options: {
     cancel.onclick = closePanel;
     const saveDraft = button('map.edit.saveDraft');
     saveDraft.hidden = canSave;
-    const submit = button(canSave ? 'map.closure.save' : 'map.edit.submit', true);
+    const submit = button(canSave ? 'map.closure.save' : submitLabel(editOf([id, target.externalId]), 'map.edit.submit'), true);
     const send = async (asSubmit: boolean) => {
       if (!draft) return;
       error.hidden = true;
@@ -555,7 +573,11 @@ export function mountClosures(options: {
           closedSince: sinceValue,
           reopenExpected: expectedValue || null,
         };
-        for (const key of [roadKey, ...keysOf(target.feature)]) proposals.set(key, [proposal]);
+        proposal.editStatus = asSubmit ? 'SUBMITTED' : 'DRAFT';
+        for (const key of [roadKey, ...keysOf(target.feature)]) {
+          proposals.set(key, [proposal]);
+          roadEdits.set(key, { status: proposal.editStatus, reason: null });
+        }
         closePanel();
         say(asSubmit ? 'map.closure.submitted' : 'map.closure.savedDraft');
       } catch (reason_) {
@@ -601,7 +623,7 @@ export function mountClosures(options: {
     const actions = el('div', undefined, undefined, 'closure-actions');
     const cancel = button('common.cancel');
     cancel.onclick = closePanel;
-    const submit = button(canSave ? 'map.closure.reopenSave' : 'map.closure.reopenSubmit', true);
+    const submit = button(canSave ? 'map.closure.reopenSave' : submitLabel(editOf([id]), 'map.closure.reopenSubmit'), true);
     submit.onclick = async () => {
       submit.disabled = true;
       try {
@@ -612,6 +634,7 @@ export function mountClosures(options: {
           return;
         }
         reopening.add(closure.id);
+        roadEdits.set(id, { status: 'SUBMITTED', reason: null });
         say('map.closure.submitted');
       } catch (reason) {
         error.textContent = messageOf(reason);
@@ -629,19 +652,29 @@ export function mountClosures(options: {
     if (!canPropose) return;
     try {
       const result = await json<{
-        data: { status: string; entityId: string; changes: Record<string, unknown>; road?: { externalId?: string | null } | null }[];
+        data: {
+          status: string;
+          entityId: string;
+          changes: Record<string, unknown>;
+          rejectionReason?: string | null;
+          road?: { externalId?: string | null } | null;
+        }[];
       }>(await session.fetch('/assessments?mine=true&kind=DATA_EDIT&entityType=road&limit=100'));
       proposals = new Map();
       reopening = new Set();
+      roadEdits = new Map();
       for (const row of result.data) {
         const closure = row.changes.closure as (MapClosure & { action: string; closureId?: string }) | undefined;
         if (!closure || !['DRAFT', 'SUBMITTED', 'REJECTED'].includes(row.status)) continue;
+        const keys = [row.entityId, row.road?.externalId].filter(Boolean) as string[];
+        for (const key of keys) roadEdits.set(key, { status: row.status, reason: row.rejectionReason ?? null });
         if (closure.action === 'reopen') {
-          if (closure.closureId) reopening.add(closure.closureId);
+          // Shown as "reopening proposed" only while it waits for review.
+          if (closure.closureId && row.status === 'SUBMITTED') reopening.add(closure.closureId);
           continue;
         }
-        const value = { ...closure, id: closure.closureId ?? `proposal:${row.entityId}` };
-        for (const key of [row.entityId, row.road?.externalId].filter(Boolean) as string[]) proposals.set(key, [value]);
+        const value = { ...closure, id: closure.closureId ?? `proposal:${row.entityId}`, editStatus: row.status };
+        for (const key of keys) proposals.set(key, [value]);
       }
     } catch {
       proposals = new Map();

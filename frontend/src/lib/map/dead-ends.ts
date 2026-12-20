@@ -14,12 +14,13 @@ import { toLatinDigits } from '@/i18n/format';
 import type { Feature } from './types';
 import { linesOf } from './types';
 import type { mapSession } from './map-session';
-import { placeTip } from './map-tip';
+import { placeMenu, placeTip } from './map-tip';
 
 type Session = ReturnType<typeof mapSession>;
 type LonLat = [number, number];
 type Point = { x: number; y: number };
 type EndName = 'start' | 'end';
+type Pending = { deadEnd: DeadEndValue; note: string; status: string; reason: string | null };
 type Marker = { position: LonLat; previous: LonLat; note: string; pending: boolean; review?: boolean };
 type EndInfo = { end: EndName; position: LonLat; connected: boolean; suggested: boolean; deadEnd: boolean };
 export type DeadEndValue = 'NONE' | 'START' | 'END' | 'BOTH';
@@ -76,6 +77,20 @@ export function beyond(end: Point, previous: Point, distance: number): Point {
   return length ? { x: end.x + (dx / length) * distance, y: end.y + (dy / length) * distance } : end;
 }
 
+/**
+ * "Your edit of this record was rejected" and the reviewer's reason (the person's own words, in either direction), for
+ * the map's edit menus and panels.
+ */
+export function rejectedNotice(reason: string | null) {
+  const parts = [el('p', 'map.edit.rejected', undefined, 'dead-end-error')];
+  if (reason) {
+    const why = el('p', 'map.edit.rejectedReason', { reason: toLatinDigits(reason) }, 'dead-end-status');
+    why.dir = 'auto';
+    parts.push(why);
+  }
+  return parts;
+}
+
 /** Whether a screen point is in the window (with a margin for a marker half outside it). */
 export const inView = (point: Point, margin = 24) =>
   point.x >= -margin && point.y >= -margin && point.x <= window.innerWidth + margin && point.y <= window.innerHeight + margin;
@@ -108,7 +123,8 @@ export function mountDeadEnds(options: {
   options.root.append(layer);
 
   let visible = readVisible();
-  let pending = new Map<string, { deadEnd: DeadEndValue; note: string }>();
+  /** The editor's open dead-end edits by road: SUBMITTED waits for review; DRAFT and REJECTED can be changed and sent again. */
+  let pending = new Map<string, Pending>();
   let selected: { feature: Feature; externalId: string; assetId: string | null } | null = null;
   let menuFor: EndName | null = null;
 
@@ -261,9 +277,7 @@ export function mountDeadEnds(options: {
     if (!selected) return;
     menuFor = end;
     menu.replaceChildren(el('p', 'map.deadEnd.loading', undefined, 'dead-end-status'));
-    menu.hidden = false;
-    menu.style.left = `${at.x}px`;
-    menu.style.top = `${at.y + 16}px`;
+    placeMenu(menu, at, 16);
     attr(menu, 'aria-label', end === 'start' ? 'map.deadEnd.handleStart' : 'map.deadEnd.handleEnd');
     const target = selected;
     let id = target.assetId,
@@ -283,7 +297,10 @@ export function mountDeadEnds(options: {
       closeMenu();
       return;
     }
-    const waiting = pending.has(id);
+    const open = pending.get(id);
+    // Only an edit waiting for review blocks a new one; a rejected one is fixed and sent again (the API merges it).
+    const waiting = open?.status === 'SUBMITTED';
+    const rejected = open?.status === 'REJECTED';
     const heading = el('strong', end === 'start' ? 'map.deadEnd.handleStart' : 'map.deadEnd.handleEnd');
     const status = el(
       'p',
@@ -303,7 +320,7 @@ export function mountDeadEnds(options: {
     const error = el('p', undefined, undefined, 'dead-end-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
-    const action = el('button', here.deadEnd ? 'map.deadEnd.remove' : 'map.deadEnd.mark');
+    const action = el('button', rejected ? 'map.edit.fixResubmit' : here.deadEnd ? 'map.deadEnd.remove' : 'map.deadEnd.mark');
     action.type = 'button';
     action.dataset.primary = '';
     action.disabled = (!here.deadEnd && here.connected) || waiting;
@@ -316,9 +333,12 @@ export function mountDeadEnds(options: {
     // Saving the dead end again (or removing it) clears the flag a line change left.
     if (here.deadEnd && info.deadEndReview) menu.append(el('em', 'map.deadEnd.needsReview', undefined, 'closure-overdue closure-review'));
     if (waiting) menu.append(el('p', 'map.edit.waiting', undefined, 'dead-end-status'));
+    if (rejected) menu.append(...rejectedNotice(open.reason));
     if (!here.deadEnd) menu.append(noteLabel, note);
     menu.append(error, buttons);
     if (canPropose && !canSave) menu.append(el('small', 'map.deadEnd.reviewNote'));
+    // Placed again now its content is in: above the handle when below it would run under the legend or off the map.
+    placeMenu(menu, at, 16);
     action.onclick = async () => {
       const marked = new Set(endsOfValue(info.deadEnd));
       if (here.deadEnd) marked.delete(end);
@@ -346,8 +366,9 @@ export function mountDeadEnds(options: {
               body: { kind: 'DATA_EDIT', entityType: 'road', entityId: id, changes: { deadEnd, ...(deadEndNote ? { deadEndNote } : {}) }, submit: true },
             }),
           );
-          pending.set(id, { deadEnd, note: deadEndNote ?? '' });
-          for (const key of keyOf(target.feature)) pending.set(key, { deadEnd, note: deadEndNote ?? '' });
+          const sent: Pending = { deadEnd, note: deadEndNote ?? '', status: 'SUBMITTED', reason: null };
+          pending.set(id, sent);
+          for (const key of keyOf(target.feature)) pending.set(key, sent);
           notice('map.deadEnd.submitted');
         }
         closeMenu();
@@ -379,12 +400,24 @@ export function mountDeadEnds(options: {
     if (!canPropose) return;
     try {
       const result = await json<{
-        data: { status: string; entityType: string; entityId: string; changes: Record<string, unknown>; road?: { externalId?: string | null } | null }[];
+        data: {
+          status: string;
+          entityType: string;
+          entityId: string;
+          changes: Record<string, unknown>;
+          rejectionReason?: string | null;
+          road?: { externalId?: string | null } | null;
+        }[];
       }>(await session.fetch('/assessments?mine=true&kind=DATA_EDIT&entityType=road&limit=100'));
       pending = new Map();
       for (const row of result.data)
         if (['DRAFT', 'SUBMITTED', 'REJECTED'].includes(row.status) && 'deadEnd' in row.changes) {
-          const value = { deadEnd: row.changes.deadEnd as DeadEndValue, note: String(row.changes.deadEndNote ?? '') };
+          const value: Pending = {
+            deadEnd: row.changes.deadEnd as DeadEndValue,
+            note: String(row.changes.deadEndNote ?? ''),
+            status: row.status,
+            reason: row.rejectionReason ?? null,
+          };
           pending.set(row.entityId, value);
           if (row.road?.externalId) pending.set(row.road.externalId, value);
         }

@@ -7,27 +7,14 @@
  *    dashed until review.
  * Everything changed is put back afterwards (the proposal is approved and the administrator clears the mark, so no open edit is left).
  */
-import { expect, test, type Browser, type FrameLocator } from '@playwright/test';
+import { expect, test, type FrameLocator } from '@playwright/test';
+import { API, signIn } from './support/session';
 
 const PASSWORD = process.env.E2E_PASSWORD ?? '';
 const EDITOR_PASSWORD = process.env.E2E_DATA_EDITOR_PASSWORD ?? PASSWORD;
-const API = (process.env.E2E_API_URL ?? 'http://localhost:8010/api/v1').replace(/\/$/, '');
 
 test.skip(!PASSWORD, 'Set E2E_PASSWORD (and E2E_DATA_EDITOR_PASSWORD when it differs).');
 
-async function signIn(browser: Browser, email: string, password: string, locale: 'en' | 'ar' = 'en') {
-  const context = await browser.newContext({ locale: locale === 'ar' ? 'ar-SY' : 'en-GB' });
-  await context.addCookies([{ name: 'locale', value: locale, url: test.info().project.use.baseURL! }]);
-  await context.addInitScript((value) => localStorage.setItem('locale', value), locale);
-  const page = await context.newPage();
-  await page.goto('/admin/assets');
-  await page.fill('#login-email', email);
-  await page.fill('#login-password', password);
-  await page.click('button[type=submit]');
-  await page.waitForSelector('#console-main h1', { timeout: 30_000 });
-  const token = await page.evaluate(() => sessionStorage.getItem('aleppo-assets-token') ?? '');
-  return { page, token, close: () => context.close() };
-}
 const api = async <T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
   const response = await fetch(`${API}${path}`, {
     method: init.method ?? 'GET',
@@ -75,8 +62,8 @@ async function roadsWithFreeEnd(token: string, count: number, skip = new Set<str
 }
 
 test.describe.serial('road markings', () => {
-  // Each test loads the 3D map two or three times (one of them right to left).
-  test.describe.configure({ timeout: 480_000 });
+  // Each test loads the 3D map up to four times (one of them right to left).
+  test.describe.configure({ timeout: 600_000 });
   test('dead ends: approved marker and tooltip; the editor proposes one on the map', async ({ browser }) => {
     const admin = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD);
     const editor = await signIn(browser, 'data.editor@test.aleppo.local', EDITOR_PASSWORD);
@@ -133,7 +120,7 @@ test.describe.serial('road markings', () => {
       await admin.page.screenshot({ path: '.browser-test/playwright/dead-end-marker.png' });
 
       // Right to left (Arabic): the same marker and a tooltip that fits.
-      const arabic = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD, 'ar');
+      const arabic = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD, { locale: 'ar' });
       try {
         await arabic.page.goto(`/admin/assets?section=map&focus=${encodeURIComponent(shown.road.externalId!)}`);
         const rtlMap = arabic.page.frameLocator('iframe');
@@ -181,6 +168,26 @@ test.describe.serial('road markings', () => {
       await connected.click({ force: true });
       await expect(menu).toContainText('connects to another road');
       await expect(menu.getByRole('button', { name: 'Mark as dead end' })).toBeDisabled();
+
+      // While it waits for review the free end says so and offers nothing to send.
+      await handle.click({ force: true });
+      await expect(menu).toContainText('waiting for review');
+      await expect(menu.getByRole('button', { name: 'Mark as dead end' })).toBeDisabled();
+      // Rejected with a reason: the menu says it was rejected, shows the reason and offers "Fix and resubmit".
+      await api(admin.token, `/assessments/${editId}/reject`, { method: 'POST', body: { reason: 'E2E: check the end on site' } });
+      await editor.page.reload();
+      await expect(handle).toBeAttached({ timeout: 180_000 });
+      await editor.page.waitForTimeout(2500);
+      await handle.click({ force: true });
+      await expect(menu).toContainText('was rejected');
+      await expect(menu).toContainText('E2E: check the end on site');
+      await expect(menu).not.toContainText('waiting for review');
+      await editor.page.screenshot({ path: '.browser-test/playwright/dead-end-rejected.png' });
+      await menu.getByRole('button', { name: 'Fix and resubmit' }).click();
+      await expect(editorMap.locator('.dead-end-notice')).toContainText('Sent for review');
+      // The same edit, sent again.
+      const again = await api<{ data: { id: string; status: string }[] }>(editor.token, '/assessments?mine=true&kind=DATA_EDIT&entityType=road');
+      expect(again.data.find((row) => row.id === editId)?.status).toBe('SUBMITTED');
     } finally {
       await clearProposals().catch(() => undefined);
       await api(admin.token, `/assets/roads/${shown.road.id}`, { method: 'PATCH', body: { deadEnd: 'NONE', deadEndNote: '' } }).catch(() => undefined);
@@ -256,7 +263,7 @@ test.describe.serial('road markings', () => {
       await map.locator('[data-road-mark="closures"]').evaluate((input) => (input as HTMLInputElement).click());
 
       // Right to left (Arabic): both barriers' tooltips fit.
-      const arabic = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD, 'ar');
+      const arabic = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD, { locale: 'ar' });
       try {
         await arabic.page.goto(`/admin/assets?section=map&focus=${encodeURIComponent(road!.externalId!)}`);
         const rtlMap = arabic.page.frameLocator('iframe');

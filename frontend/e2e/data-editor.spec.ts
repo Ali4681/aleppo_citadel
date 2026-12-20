@@ -9,11 +9,11 @@
  *     The original footprint is put back afterwards (E2E_ADMIN_PASSWORD).
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { API, signIn as signInAs } from './support/session';
 
 const PASSWORD = process.env.E2E_PASSWORD ?? '';
 const EDITOR_PASSWORD = process.env.E2E_DATA_EDITOR_PASSWORD ?? PASSWORD;
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? PASSWORD;
-const API = (process.env.E2E_API_URL ?? 'http://localhost:8010/api/v1').replace(/\/$/, '');
 const EDITOR = 'data.editor@test.aleppo.local',
   REVIEWER = 'reviewer@test.aleppo.local',
   ADMIN = 'system.admin@test.aleppo.local';
@@ -21,22 +21,8 @@ const NO_ACCESS = /no permission|not allowed|access denied|لا تملك|غير 
 
 test.skip(!PASSWORD, 'Set E2E_PASSWORD (and E2E_DATA_EDITOR_PASSWORD when it differs).');
 
-async function signIn(browser: Browser, email: string, password: string) {
-  const context = await browser.newContext({ locale: 'en-GB' });
-  await context.addCookies([{ name: 'locale', value: 'en', url: test.info().project.use.baseURL! }]);
-  await context.addInitScript(() => {
-    localStorage.setItem('locale', 'en');
-    localStorage.setItem('console.sidebar', 'expanded');
-  });
-  const page = await context.newPage();
-  await page.goto('/admin/assets');
-  await page.fill('#login-email', email);
-  await page.fill('#login-password', password);
-  await page.click('button[type=submit]');
-  await page.waitForSelector('#console-main h1', { timeout: 30_000 });
-  const token = await page.evaluate(() => sessionStorage.getItem('aleppo-assets-token') ?? '');
-  return { page, token, close: () => context.close() };
-}
+/** Signed in through the API (no password in the browser), with the sidebar expanded. */
+const signIn = (browser: Browser, email: string, password: string) => signInAs(browser, email, password, { storage: { 'console.sidebar': 'expanded' } });
 
 const api = async <T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
   const response = await fetch(`${API}${path}`, {
