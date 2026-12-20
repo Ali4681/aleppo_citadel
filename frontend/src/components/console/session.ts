@@ -55,6 +55,9 @@ export function initials(user: Pick<ConsoleUser, 'name' | 'email'> | null): stri
 export const roleNames = (roles: RoleSummary[] | undefined, language: string) =>
   (roles ?? []).map((role) => (language === 'en' ? role.nameEn : role.nameAr) || role.key).join(language === 'en' ? ', ' : '، ');
 
+/** System administrators may also decide their own change requests; everyone else needs another reviewer. */
+export const isSystemAdmin = (user: Pick<ConsoleUser, 'roles'> | null) => (user?.roles ?? []).some((role) => role.key === 'system_admin');
+
 /** What the signed-in person may see and use (src/lib/access.ts). */
 export const accessFor = (user: ConsoleUser | null): Access => accessOf(user?.permissions);
 export const permissionsOf = (user: ConsoleUser | null): Can => accessFor(user).can;

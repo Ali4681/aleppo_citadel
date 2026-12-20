@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { around, assertDeadEnds, connects, endsMarked, endsOf, reprojectDeadEnd, type RoadEnd } from './road-ends.js';
 import { MIN_CLOSURE_METRES, cutGeometry, lengthOf, overlap, rangeOf, reprojectClosures, todayInAleppo } from './closures.js';
-import { areaScope, can, canAny, demandUtility, inScope, utilityScope, type Actor, type RequestActor } from '../access/access.js';
+import { areaScope, can, canAny, decidableBy, demandUtility, inScope, utilityScope, type Actor, type RequestActor } from '../access/access.js';
 import { ALL_UTILITY_TYPES, COST_FIELDS, HERITAGE_FIELDS } from '../access/catalog.js';
 import {
   CreateBuildingDto,
@@ -1190,10 +1190,10 @@ export class AssetsService {
       ${limit}) AS "Building"`;
   }
 
-  /** Approvals waiting for this actor (0 without assessments.approve). */
+  /** Approvals waiting for this actor (0 without assessments.approve); their own requests count only for a system admin. */
   async pendingCount(actor: Actor) {
     if (!can(actor, 'assessments.approve')) return 0;
-    return this.prisma.assessment.count({ where: scoped({ status: 'SUBMITTED' }, actor) });
+    return this.prisma.assessment.count({ where: scoped({ status: 'SUBMITTED', ...decidableBy(actor) }, actor) });
   }
 
   /**

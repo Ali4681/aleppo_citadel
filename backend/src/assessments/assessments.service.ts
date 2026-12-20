@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { can, inScope, type Actor, type RequestActor } from '../access/access.js';
+import { can, decidableBy, inScope, isSystemAdmin, type Actor, type RequestActor } from '../access/access.js';
 import { ASSESSMENT_FIELDS, DATA_EDIT_FIELDS, type AssessableType, type AssessmentKindKey, type Permission } from '../access/catalog.js';
 import { areaSqm, assertValidShape, lengthMetres } from './shape.js';
 import { AssetsService, geometry, scoped, transformData, withoutHiddenNotes, type GeometryKind } from '../assets/assets.service.js';
@@ -327,7 +327,10 @@ export class AssessmentsService {
     if (!assessment || !inScope(actor, assessment.district)) throw new NotFoundException('Assessment not found.');
     if (assessment.status !== 'SUBMITTED')
       throw new ConflictException({ message: 'This assessment is not waiting for review.', code: 'ASSESSMENT_NOT_SUBMITTED' });
-    if (assessment.authorId === actor.id) throw new ForbiddenException({ message: 'You cannot review your own assessment.', code: 'OWN_ASSESSMENT' });
+    // Four eyes: someone else decides, even when one person holds both the proposing and the reviewing role. System
+    // administrators can do everything, so they may decide their own requests too.
+    if (assessment.authorId === actor.id && !isSystemAdmin(actor))
+      throw new ForbiddenException({ message: 'You cannot review your own change request. Another reviewer has to decide.', code: 'OWN_ASSESSMENT' });
     return assessment;
   }
 
@@ -522,7 +525,7 @@ export class AssessmentsService {
     const only = kind ? { kind } : {};
     const [pending, mine] = await Promise.all([
       can(actor, 'assessments.approve')
-        ? this.prisma.assessment.count({ where: scoped({ status: 'SUBMITTED', ...only }, actor) as Prisma.AssessmentWhereInput })
+        ? this.prisma.assessment.count({ where: scoped({ status: 'SUBMITTED', ...only, ...decidableBy(actor) }, actor) as Prisma.AssessmentWhereInput })
         : Promise.resolve(0),
       this.prisma.assessment.groupBy({ by: ['status'], where: { authorId: actor.id, ...only }, _count: { _all: true } }),
     ]);

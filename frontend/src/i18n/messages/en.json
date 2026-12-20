@@ -1605,7 +1605,7 @@
       "roleInUse": "Move the users of this role to another role first.",
       "assessmentPending": "This record already has an assessment waiting for review. Wait for the review, then try again.",
       "assessmentLocked": "Only drafts and rejected assessments can be edited.",
-      "ownAssessment": "You cannot review your own assessment. Another reviewer has to decide.",
+      "ownAssessment": "You cannot review your own change request. Another reviewer has to decide.",
       "notSubmitted": "This assessment is no longer waiting for review. Refresh the list.",
       "recordGone": "The record was deleted after this assessment was submitted.",
       "locked": "Too many failed sign-ins. Try again in {minutes} min.",
@@ -1719,14 +1719,14 @@
       "areaCount": "{count} of {total}"
     },
     "security": {
-      "description": "Sign-ins, failed attempts, lockouts, password changes and account administration.",
-      "search": "Search by e-mail or IP",
+      "description": "Sign-ins, failed attempts, lockouts, password changes, account administration, and every role, neighbourhood and permission change.",
+      "search": "Search by e-mail, IP or role",
       "type": "Event",
       "allTypes": "All events",
       "from": "From",
       "to": "To",
       "when": "When",
-      "account": "Account",
+      "account": "Account or role",
       "by": "By",
       "ip": "IP address",
       "detail": "Detail",
@@ -1757,8 +1757,33 @@
         "NEIGHBORHOOD_CREATED": "Neighbourhood added",
         "NEIGHBORHOOD_UPDATED": "Neighbourhood renamed",
         "NEIGHBORHOOD_DELETED": "Neighbourhood deleted",
-        "SETTINGS_UPDATED": "Settings changed"
-      }
+        "SETTINGS_UPDATED": "Settings changed",
+        "USER_ROLES_CHANGED": "Roles changed",
+        "USER_AREAS_CHANGED": "Neighbourhoods changed",
+        "ROLE_PERMISSIONS_CHANGED": "Role permissions changed"
+      },
+      "accessChanges": "Role, area and permission changes",
+      "added": "Added",
+      "removed": "Removed",
+      "before": "Before",
+      "after": "After",
+      "beforeAfter": "Before and after",
+      "none": "None",
+      "allAreas": "Every neighbourhood",
+      "allAreasChange": "Every neighbourhood: {before} → {after}",
+      "on": "on",
+      "off": "off",
+      "system": "System",
+      "cause": {
+        "USER_CREATED": "New account",
+        "ROLE_CREATED": "New role",
+        "ROLE_DELETED": "Role deleted",
+        "NEIGHBORHOOD_DELETED": "The neighbourhood was deleted",
+        "ACCESS_GRANT": "One-time permission update",
+        "CATALOG_SYNC": "Permission list updated",
+        "ADMIN_PROVISIONED": "First administrator set up"
+      },
+      "fieldChange": "{before} → {after}"
     },
     "settings": {
       "description": "Neighbourhoods, defaults and the security policy.",
@@ -1889,7 +1914,10 @@
       "reasonRequired": "Give a reason for the rejection (at least 3 characters).",
       "approved": "{name}: changes approved and applied.",
       "rejected": "{name}: assessment rejected.",
-      "approveNote": "Approving changes these fields on the record: {count}."
+      "approveNote": "Approving changes these fields on the record: {count}.",
+      "waitingOther": "Waiting for another reviewer",
+      "waitingOtherBody": "You proposed this change, so another reviewer has to approve or reject it.",
+      "ownAdmin": "You proposed this change. As a system administrator you may decide it yourself."
     },
     "submissions": {
       "description": "Your assessments: drafts, waiting for review, approved, and rejected with the reviewer’s reason.",

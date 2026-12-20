@@ -7,6 +7,7 @@ import { PERMISSION_KEYS, SYSTEM_ADMIN } from '../access/catalog.js';
 import { AuthService, LOCKOUT_MINUTES, MAX_FAILED_LOGINS, SESSION_SECONDS } from '../auth/auth.service.js';
 import { PASSWORD_MIN_LENGTH, passwordProblem } from '../auth/password-policy.js';
 import { SecurityLogService, type SecurityContext, type SecurityEventType } from '../security/security-log.service.js';
+import { accessChange, permissionItems, pick, roleTarget, userTarget, type AccessChange, type ChangeItem } from '../security/access-changes.js';
 import { CreateUserDto, NeighborhoodDto, ResetPasswordDto, RoleDto, SettingsDto, UpdateNeighborhoodDto, UpdateRoleDto, UpdateUserDto } from './admin.dto.js';
 
 const USER_SELECT = {
@@ -26,12 +27,19 @@ const USER_SELECT = {
   areas: { select: { neighborhood: { select: { id: true, name: true, nameEn: true } } } },
 } satisfies Prisma.UserSelect;
 type UserRow = Prisma.UserGetPayload<{ select: typeof USER_SELECT }>;
+/** A user's roles and neighbourhoods as access-change items (src/security/access-changes.ts). */
+const roleItems = (user: UserRow): ChangeItem[] => user.roles.map(({ role }) => ({ id: role.id, key: role.key, nameAr: role.nameAr, nameEn: role.nameEn }));
+const areaItems = (user: UserRow): ChangeItem[] =>
+  user.areas.map(({ neighborhood }) => ({ id: neighborhood.id, name: neighborhood.name, nameEn: neighborhood.nameEn }));
 const presentUser = ({ roles, areas, ...user }: UserRow) => ({
   ...user,
   locked: Boolean(user.lockedUntil && user.lockedUntil > new Date()),
   roles: roles.map(({ role }) => role),
   neighborhoods: areas.map(({ neighborhood }) => neighborhood),
 });
+
+/** A role's own fields, apart from its permissions. */
+const ROLE_FIELDS = ['nameAr', 'nameEn', 'descriptionAr', 'descriptionEn', 'landing'] as const;
 
 export const DEFAULT_SETTINGS = { defaultCurrency: 'USD', showSampleDataBadge: true, reviewOverdueDays: 7 };
 const RECORD_TABLES = ['Building', 'Road', 'UtilityNetwork', 'NetworkNode', 'NetworkSegment', 'assessments'] as const;
@@ -68,8 +76,27 @@ export class AdminService {
     after: unknown,
     tx: Prisma.TransactionClient,
     email?: string,
+    change?: AccessChange | null,
   ) {
-    await this.security.record(type, { ...context, actor, targetId: entityId, email, details: { before, after } as Record<string, unknown> }, tx);
+    await this.security.record(
+      type,
+      { ...context, actor, targetId: entityId, email, details: { before, after, ...(change ? { change } : {}) } as Record<string, unknown> },
+      tx,
+    );
+    await this.audit(type, actor, context, entityType, entityId, before, after, tx);
+  }
+
+  /** The change-log half of log(), for a change whose security-log entry is written separately. */
+  private async audit(
+    type: SecurityEventType,
+    actor: Actor,
+    context: SecurityContext,
+    entityType: string,
+    entityId: string | null,
+    before: unknown,
+    after: unknown,
+    tx: Prisma.TransactionClient,
+  ) {
     const action = type.endsWith('CREATED') ? 'CREATE' : type.endsWith('DELETED') ? 'DELETE' : 'UPDATE';
     await tx.auditEvent.create({
       data: {
@@ -85,6 +112,51 @@ export class AdminService {
         after: (after ?? undefined) as Prisma.InputJsonValue | undefined,
       },
     });
+  }
+
+  /**
+   * Writes who gained or lost which role or neighbourhood, or which permissions a role gained or lost, to the security
+   * log, by whoever made the change (whatever role gave them users.manage or roles.manage). Nothing when unchanged.
+   */
+  private async logAccess(
+    type: 'USER_ROLES_CHANGED' | 'USER_AREAS_CHANGED' | 'ROLE_PERMISSIONS_CHANGED',
+    change: AccessChange | null,
+    actor: Actor,
+    context: SecurityContext,
+    tx: Prisma.TransactionClient,
+  ) {
+    if (!change) return;
+    const email = change.target.kind === 'user' ? change.target.email : undefined;
+    await this.security.record(type, { ...context, actor, targetId: change.target.id, email, details: { change } as unknown as Record<string, unknown> }, tx);
+  }
+
+  /** The role-and-area changes between two states of a user. */
+  private async logUserAccess(before: UserRow | null, after: UserRow, actor: Actor, context: SecurityContext, tx: Prisma.TransactionClient) {
+    const target = userTarget(after);
+    const cause = before ? undefined : ('USER_CREATED' as const);
+    await this.logAccess('USER_ROLES_CHANGED', accessChange('roles', target, before ? roleItems(before) : [], roleItems(after), { cause }), actor, context, tx);
+    await this.logAccess(
+      'USER_AREAS_CHANGED',
+      accessChange('areas', target, before ? areaItems(before) : [], areaItems(after), {
+        allAreas: { before: before?.allAreas ?? false, after: after.allAreas },
+        cause,
+      }),
+      actor,
+      context,
+      tx,
+    );
+  }
+
+  /** A role's permissions as access-change items, before and after. */
+  private async permissionChange(
+    tx: Prisma.TransactionClient,
+    role: { id: string; key: string; nameAr: string; nameEn: string },
+    before: string[],
+    after: string[],
+    cause?: 'ROLE_CREATED' | 'ROLE_DELETED',
+  ) {
+    const items = await permissionItems(tx, [...before, ...after]);
+    return accessChange('permissions', roleTarget(role), pick(items, before), pick(items, after), { cause });
   }
 
   private adminRoleId(tx: Prisma.TransactionClient = this.prisma) {
@@ -142,6 +214,7 @@ export class AdminService {
       });
       const after = presentUser(created);
       await this.log('USER_CREATED', actor, context, 'user', created.id, null, after, tx, email);
+      await this.logUserAccess(null, created, actor, context, tx);
       return after;
     });
   }
@@ -171,6 +244,7 @@ export class AdminService {
       });
       const after = presentUser(updated);
       await this.log('USER_UPDATED', actor, context, 'user', id, presentUser(before), after, tx, before.email);
+      await this.logUserAccess(before, updated, actor, context, tx);
       return after;
     });
   }
@@ -272,7 +346,8 @@ export class AdminService {
         },
       });
       const after = await this.role(created.id, tx);
-      await this.log('ROLE_CREATED', actor, context, 'role', created.id, null, after, tx);
+      const change = await this.permissionChange(tx, after, [], after.permissions, 'ROLE_CREATED');
+      await this.log('ROLE_CREATED', actor, context, 'role', created.id, null, after, tx, undefined, change);
       return after;
     });
   }
@@ -292,7 +367,13 @@ export class AdminService {
         await tx.rolePermission.createMany({ data: dto.permissions.map((permissionKey) => ({ roleId: id, permissionKey })) });
       }
       const after = await this.role(id, tx);
-      await this.log('ROLE_UPDATED', actor, context, 'role', id, before, after, tx);
+      // One security-log entry per kind of change: ROLE_UPDATED for the role's own fields (name, description, landing
+      // page), ROLE_PERMISSIONS_CHANGED for its permissions. The change log keeps the whole save either way.
+      const permissions = await this.permissionChange(tx, after, before.permissions, after.permissions);
+      const fieldsChanged = ROLE_FIELDS.some((field) => before[field] !== after[field]);
+      if (fieldsChanged || !permissions) await this.log('ROLE_UPDATED', actor, context, 'role', id, before, after, tx);
+      else await this.audit('ROLE_UPDATED', actor, context, 'role', id, before, after, tx);
+      await this.logAccess('ROLE_PERMISSIONS_CHANGED', permissions, actor, context, tx);
       return after;
     });
   }
@@ -303,7 +384,8 @@ export class AdminService {
       if (before.isSystem) throw new ConflictException({ message: 'Built-in roles cannot be deleted.', code: 'SYSTEM_ROLE' });
       if (before.userCount) throw new ConflictException({ message: 'Move the users of this role to another role first.', code: 'ROLE_IN_USE' });
       await tx.role.delete({ where: { id } });
-      await this.log('ROLE_DELETED', actor, context, 'role', id, before, null, tx);
+      const change = await this.permissionChange(tx, before, before.permissions, [], 'ROLE_DELETED');
+      await this.log('ROLE_DELETED', actor, context, 'role', id, before, null, tx, undefined, change);
       return { id, deleted: true };
     });
   }
@@ -363,8 +445,24 @@ export class AdminService {
           + (SELECT count(*) FROM "NetworkNode" WHERE btrim(district) = ${before.name}) + (SELECT count(*) FROM "NetworkSegment" WHERE btrim(district) = ${before.name}))::int AS used`;
       if (used)
         throw new ConflictException({ message: `${used} records are in this neighbourhood. Move them first.`, code: 'NEIGHBORHOOD_IN_USE', records: used });
+      // The people assigned to it lose it (the assignments cascade): each loss is logged like any other area change.
+      const assigned = await tx.user.findMany({ where: { areas: { some: { neighborhoodId: id } } }, select: USER_SELECT });
       await tx.neighborhood.delete({ where: { id } });
       await this.log('NEIGHBORHOOD_DELETED', actor, context, 'neighborhood', id, before, null, tx);
+      for (const user of assigned) {
+        const areas = areaItems(user);
+        const change = accessChange(
+          'areas',
+          userTarget(user),
+          areas,
+          areas.filter((area) => area.id !== id),
+          {
+            allAreas: { before: user.allAreas, after: user.allAreas },
+            cause: 'NEIGHBORHOOD_DELETED',
+          },
+        );
+        await this.logAccess('USER_AREAS_CHANGED', change, actor, context, tx);
+      }
       return { id, deleted: true };
     });
   }

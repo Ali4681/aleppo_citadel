@@ -20,7 +20,7 @@ import {
 import { PERMISSION_KEYS } from '../access/catalog.js';
 import { READABLE_NAME, UNREADABLE_NAME_MESSAGE } from '../auth/auth.dto.js';
 import { IsStrongPassword } from '../auth/password-policy.js';
-import { SECURITY_EVENT_TYPES } from '../security/security-log.service.js';
+import { SECURITY_CATEGORY_KEYS, SECURITY_EVENT_TYPES, type SecurityEventCategory } from '../security/security-log.service.js';
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 export const LANDINGS = ['dashboard', 'buildings', 'review', 'costs', 'heritage', 'map', 'edits'] as const;
@@ -91,6 +91,8 @@ export class SecurityQueryDto {
   @Transform(({ value }) => Number(value)) @IsInt() @Min(1) page = 1;
   @Transform(({ value }) => Number(value)) @IsInt() @Min(1) @Max(100) limit = 25;
   @IsOptional() @IsIn(SECURITY_EVENT_TYPES) type?: string;
+  /** A group of event types: "access" is every role, area and permission change. */
+  @IsOptional() @IsIn(SECURITY_CATEGORY_KEYS) category?: SecurityEventCategory;
   @IsOptional() @IsString() @MaxLength(254) search?: string;
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;

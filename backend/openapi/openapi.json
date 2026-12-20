@@ -2488,6 +2488,18 @@
             }
           },
           {
+            "description": "A group of event types: \"access\" is every role, area and permission change.",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "access"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "search",
             "required": false,

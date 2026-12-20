@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SYSTEM_ADMIN } from '../access/catalog.js';
 import { AccessService } from '../access/access.service.js';
 import { SecurityLogService, type SecurityContext } from '../security/security-log.service.js';
+import { accessChange, userTarget } from '../security/access-changes.js';
 import { passwordProblem } from './password-policy.js';
 import { LoginDto, READABLE_NAME } from './auth.dto.js';
 
@@ -47,7 +48,7 @@ export class AuthService implements OnModuleInit {
       await this.prisma.user.update({ where: { id: provisioned.id }, data: { name } });
       this.logger.log(`Repaired the unreadable name of ${email}; rename it in the console under Users.`);
     }
-    const role = await this.prisma.role.findUnique({ where: { key: SYSTEM_ADMIN }, select: { id: true } });
+    const role = await this.prisma.role.findUnique({ where: { key: SYSTEM_ADMIN }, select: { id: true, key: true, nameAr: true, nameEn: true } });
     if (!role) {
       this.logger.warn('The system_admin role is missing; run the migrations.');
       return;
@@ -56,8 +57,15 @@ export class AuthService implements OnModuleInit {
     if (provisioned) return;
     const weak = passwordProblem(password) !== null;
     if (weak) this.logger.warn('ADMIN_PASSWORD does not meet the password policy; the administrator must change it at first sign-in.');
-    await this.prisma.user.create({
+    const created = await this.prisma.user.create({
       data: { email, name, passwordHash: await this.hashPassword(password), mustChangePassword: weak, roles: { create: { roleId: role.id } } },
+      select: { id: true, email: true, name: true },
+    });
+    // Like every role assignment, the first administrator's is in the security log (no actor: the server set it up).
+    await this.security.record('USER_ROLES_CHANGED', {
+      targetId: created.id,
+      email: created.email,
+      details: { change: accessChange('roles', userTarget(created), [], [role], { cause: 'ADMIN_PROVISIONED' }) },
     });
   }
 

@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext, ForbiddenException, SetMetadata } from '@nestjs/common';
 import type { Request } from 'express';
-import { utilityTypesOf, type Permission, type UtilityTypeKey } from './catalog.js';
+import { SYSTEM_ADMIN, utilityTypesOf, type Permission, type UtilityTypeKey } from './catalog.js';
 
 /** The signed-in person, loaded from the database on every request (permissions apply as soon as a role changes). */
 export type Actor = {
@@ -76,6 +76,15 @@ export const visibleUtilityTypes = <T extends string>(actor: Pick<Actor, 'permis
 
 /** Telecom towers and coverage: towers.view and the telecommunications network. */
 export const canSeeTowers = (actor: Pick<Actor, 'permissions'>) => can(actor, 'towers.view') && canSeeUtility(actor, 'TELECOMMUNICATIONS');
+
+/** System administrators: the only people who may approve or reject their own change requests. */
+export const isSystemAdmin = (actor: Pick<Actor, 'roles'> | null | undefined) => (actor?.roles ?? []).some((role) => role.key === SYSTEM_ADMIN);
+
+/**
+ * The requests an actor can decide, for "waiting for review" counts: everyone else's, and their own too only for a
+ * system administrator (the same rule as AssessmentsService.reviewable).
+ */
+export const decidableBy = (actor: Actor) => (isSystemAdmin(actor) ? {} : { authorId: { not: actor.id } });
 
 /** The actor's role keys, comma-separated, as stored with change-log and security-log entries. */
 export const roleKeys = (actor: Actor | null | undefined) => (actor?.roles ?? []).map((role) => role.key).join(',');

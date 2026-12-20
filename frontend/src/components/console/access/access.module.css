@@ -498,3 +498,92 @@
   block-size: 100%;
   border-radius: 3px;
 }
+
+/* Security log: one access change (src/components/console/access/AccessChange.tsx). */
+.change {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 220px;
+  white-space: normal;
+  font-size: var(--text-13);
+  line-height: var(--leading-13);
+}
+.changeCause {
+  color: var(--color-text-muted);
+}
+.changeRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.changeLabel {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.changeItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changeItems li {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+.changeItems[data-tone='added'] li {
+  border-color: var(--color-success);
+  background: var(--color-success-tint);
+}
+.changeItems[data-tone='removed'] li {
+  border-color: var(--color-danger);
+  background: var(--color-danger-tint);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-danger);
+}
+.changeLists summary {
+  inline-size: fit-content;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.changeLists summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.changeLists dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0 0;
+}
+.changeLists dt {
+  color: var(--color-text-muted);
+}
+.changeLists dd {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.roleFields {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-13);
+  line-height: var(--leading-13);
+  white-space: normal;
+}
+.roleFields div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.roleFields dt {
+  color: var(--color-text-muted);
+}
+.roleFields dd {
+  margin: 0;
+}

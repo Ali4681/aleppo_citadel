@@ -456,7 +456,7 @@ describe('data edits (data_editor)', () => {
     expect(target.name).toBe('Khan');
   });
 
-  it('never lets the author review their own edit', async () => {
+  it('never lets a non-admin author approve or reject their own edit, even holding both roles', async () => {
     const { service, buildings } = store();
     const both = actor('data_editor', 'both', { allAreas: true, permissions: ['buildings.view', 'edits.submit', 'assessments.approve'] });
     const edit = await service.create(
@@ -464,6 +464,42 @@ describe('data edits (data_editor)', () => {
       both,
       request(both),
     );
-    await expect(service.approve(edit.id, both, request(both))).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.approve(edit.id, both, request(both))).rejects.toMatchObject({ response: { code: 'OWN_ASSESSMENT' } });
+    await expect(service.reject(edit.id, { reason: 'Mine' }, both, request(both))).rejects.toMatchObject({ response: { code: 'OWN_ASSESSMENT' } });
+    // Another reviewer can.
+    await service.reject(edit.id, { reason: 'Not this time' }, reviewer, request(reviewer));
+  });
+
+  it("leaves a non-admin reviewer's own requests out of their pending count, not an admin's", async () => {
+    const { service, buildings, assessments } = store();
+    const both = actor('data_editor', 'both', { allAreas: true, permissions: ['buildings.view', 'edits.submit', 'assessments.approve'] });
+    const admin = actor('system_admin', 'adm');
+    await service.create(
+      { kind: 'DATA_EDIT', entityType: 'building', entityId: buildings[0].id, changes: { name: 'Khan' }, submit: true },
+      both,
+      request(both),
+    );
+    expect(assessments.filter((row) => row.status === 'SUBMITTED')).toHaveLength(1);
+    expect((await service.counts(both)).pending).toBe(0);
+    expect((await service.counts(reviewer)).pending).toBe(1);
+    await service.create(
+      { kind: 'DATA_EDIT', entityType: 'building', entityId: buildings[1].id, changes: { name: 'Hammam' }, submit: true },
+      admin,
+      request(admin),
+    );
+    expect((await service.counts(admin)).pending).toBe(2);
+    expect((await service.counts(both)).pending).toBe(1);
+  });
+
+  it('lets a system administrator decide their own edit', async () => {
+    const { service, buildings } = store();
+    const admin = actor('system_admin', 'adm');
+    const edit = await service.create(
+      { kind: 'DATA_EDIT', entityType: 'building', entityId: buildings[0].id, changes: { name: 'Khan' }, submit: true },
+      admin,
+      request(admin),
+    );
+    await service.approve(edit.id, admin, request(admin));
+    expect(buildings[0].name).toBe('Khan');
   });
 });

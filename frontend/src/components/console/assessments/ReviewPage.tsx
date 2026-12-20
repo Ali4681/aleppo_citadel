@@ -17,6 +17,7 @@ import EditDiff from '../edits/EditDiff';
 import type { EstimateResult } from '@/lib/estimate';
 import { FIELD_LABEL, TYPE_LABEL, changeSummary, changeValue, fieldLabelOf, rowTitle, statusTone, type AssessmentRow } from './shared';
 import { useI18n } from '@/i18n/react';
+import { isSystemAdmin } from '../session';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, formatNumber, isolate } from '@/i18n/format';
 
@@ -125,7 +126,11 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
     }
   };
 
-  const own = open?.author.id === user?.id;
+  // Four eyes: someone else decides a request; only system administrators may decide their own (the API enforces it).
+  const admin = isSystemAdmin(user);
+  const mine = (row: { author: { id: string } }) => row.author.id === user?.id;
+  const blocked = (row: { author: { id: string }; status: string }) => row.status === 'SUBMITTED' && mine(row) && !admin;
+  const own = open ? blocked(open) : false;
   const dataEdit = open?.kind === 'DATA_EDIT';
   const conflicts = (dataEdit && open?.status === 'SUBMITTED' && open.conflicts) || [];
   const keys = open ? Object.keys(open.changes) : [];
@@ -244,9 +249,18 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
                         <span className={styles.date}>{formatDateTime((tab === 'SUBMITTED' ? row.submittedAt : row.reviewedAt) ?? row.updatedAt)}</span>
                       </td>
                       <td className={styles.actionsCell}>
-                        <button type="button" className={button(tab === 'SUBMITTED' ? 'primary' : 'secondary', 'sm')} onClick={() => void show(row)}>
-                          {t(tab === 'SUBMITTED' ? 'access.review.open' : 'access.review.view')}
-                        </button>
+                        {blocked(row) ? (
+                          <span className={styles.waitingOther}>
+                            <Badge tone="neutral">{t('access.review.waitingOther')}</Badge>
+                            <button type="button" className={button('secondary', 'sm')} onClick={() => void show(row)}>
+                              {t('access.review.view')}
+                            </button>
+                          </span>
+                        ) : (
+                          <button type="button" className={button(tab === 'SUBMITTED' ? 'primary' : 'secondary', 'sm')} onClick={() => void show(row)}>
+                            {t(tab === 'SUBMITTED' ? 'access.review.open' : 'access.review.view')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -399,7 +413,12 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
             )}
             {open.status === 'SUBMITTED' && (
               <>
-                {own && <Banner tone="info">{t('access.error.ownAssessment')}</Banner>}
+                {own && (
+                  <Banner tone="info">
+                    <strong>{t('access.review.waitingOther')}</strong> {t('access.review.waitingOtherBody')}
+                  </Banner>
+                )}
+                {admin && mine(open) && <Banner tone="info">{t('access.review.ownAdmin')}</Banner>}
                 {rejecting && (
                   <div className={ui.field}>
                     <label htmlFor="review-reason">{t('access.review.reason')}</label>
@@ -429,10 +448,10 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
                 )}
                 <div className={styles.sheetActions}>
                   <button type="button" className={button('secondary')} onClick={() => setOpen(null)} disabled={busy}>
-                    {t('common.cancel')}
+                    {t(own ? 'common.close' : 'common.cancel')}
                   </button>
-                  {rejecting ? (
-                    <button type="button" className={button('danger')} onClick={() => void decide(false)} disabled={busy || own}>
+                  {own ? null : rejecting ? (
+                    <button type="button" className={button('danger')} onClick={() => void decide(false)} disabled={busy}>
                       {t('access.review.confirmReject')}
                     </button>
                   ) : (
@@ -443,19 +462,19 @@ export default function ReviewPage({ request, user, notify, refreshCounts, selec
                         setRejecting(true);
                         window.requestAnimationFrame(() => document.getElementById('review-reason')?.focus());
                       }}
-                      disabled={busy || own}
+                      disabled={busy}
                     >
                       {t('access.review.reject')}
                     </button>
                   )}
-                  {!rejecting && (
-                    <button type="button" className={button('primary')} onClick={() => void decide(true)} disabled={busy || own}>
+                  {!own && !rejecting && (
+                    <button type="button" className={button('primary')} onClick={() => void decide(true)} disabled={busy}>
                       <Icon name="check" />
                       {t(conflicts.length ? 'edits.conflict.approveAnyway' : 'access.review.approve')}
                     </button>
                   )}
                 </div>
-                <p className={ui.muted}>{t('access.review.approveNote', { count: formatNumber(keys.length) })}</p>
+                {!own && <p className={ui.muted}>{t('access.review.approveNote', { count: formatNumber(keys.length) })}</p>}
               </>
             )}
           </div>

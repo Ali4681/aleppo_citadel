@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { SYSTEM_ROLES, utilityTypesOf, type Permission } from './catalog.js';
+import { PERMISSION_KEYS, SYSTEM_ROLES, utilityTypesOf, type Permission } from './catalog.js';
 import { canSeeTowers, canSeeUtility, demandUtility, visibleUtilityTypes, type Actor } from './access.js';
 import { networkScope } from '../assets/assets.service.js';
 import { AssetsService } from '../assets/assets.service.js';
@@ -169,18 +169,27 @@ describe('access catalog sync', () => {
     const markers = new Set<string>();
     const granted: { roleId: string; permissionKey: string }[] = [];
     const roleQueries: unknown[] = [];
+    const events: { type: string; details: { change: { cause: string; added: { key: string }[] } } }[] = [];
     const tx = {
-      permission: { count: async () => 0, upsert: async () => undefined, deleteMany: async () => undefined },
+      permission: { count: async () => 0, upsert: async () => undefined, deleteMany: async () => undefined, findMany: async () => [] },
+      securityEvent: {
+        create: async ({ data }: { data: (typeof events)[number] }) => {
+          events.push(data);
+        },
+      },
       role: {
         findUnique: async ({ where }: { where: { key: string } }) => ({ id: SYSTEM_ROLES.find((item) => item.key === where.key)?.id ?? 'exists' }),
         update: async () => undefined,
         create: async () => undefined,
-        findMany: async (args: unknown) => {
+        findMany: async (args: { where: Record<string, unknown> }) => {
+          // The first query looks for roles holding a permission dropped from the catalog: none here.
+          if (JSON.stringify(args.where).includes('notIn')) return [];
           roleQueries.push(args);
-          return [{ id: 'r1' }];
+          return [{ id: 'r1', key: 'custom', nameAr: 'دور', nameEn: 'Role', permissions: [] }];
         },
       },
       rolePermission: {
+        findMany: async () => PERMISSION_KEYS.map((permissionKey) => ({ permissionKey })),
         createMany: async ({ data }: { data: typeof granted }) => {
           granted.push(...data);
         },
@@ -199,7 +208,14 @@ describe('access catalog sync', () => {
     expect(granted.filter((row) => row.roleId === 'r1' && row.permissionKey === 'utilities.all')).toHaveLength(1);
     // The utilities.all grant skips roles that already have a utility.* scope (the companies).
     expect(JSON.stringify(roleQueries[0])).toContain('utility.water');
+    // Each grant that gave a role a permission is in the security log, with no actor and its cause.
+    const grants = events.filter((event) => event.details.change.cause === 'ACCESS_GRANT');
+    expect(grants).toHaveLength(3);
+    expect(grants.every((event) => event.type === 'ROLE_PERMISSIONS_CHANGED' && event.details.change.added.length === 1)).toBe(true);
+    // The administrator role already holds every permission: no catalog top-up to log.
+    expect(events.filter((event) => event.details.change.cause === 'CATALOG_SYNC')).toEqual([]);
     const second = await syncAccessCatalog(prisma as never);
     expect(second.grantsApplied).toEqual([]);
+    expect(events).toHaveLength(3);
   });
 });

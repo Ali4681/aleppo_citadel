@@ -18,12 +18,26 @@ export const SECURITY_EVENT_TYPES = [
   'ROLE_CREATED',
   'ROLE_UPDATED',
   'ROLE_DELETED',
+  'USER_ROLES_CHANGED',
+  'USER_AREAS_CHANGED',
+  'ROLE_PERMISSIONS_CHANGED',
   'NEIGHBORHOOD_CREATED',
   'NEIGHBORHOOD_UPDATED',
   'NEIGHBORHOOD_DELETED',
   'SETTINGS_UPDATED',
 ] as const;
 export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number];
+
+/**
+ * Groups of event types the security log can be filtered by. "access": who gained or lost a role or a neighbourhood,
+ * and every change to a role (created, renamed, its permissions edited, deleted). These events carry a `change`
+ * with the target, what was added and removed, and the lists before and after (src/security/access-changes.ts).
+ */
+export const SECURITY_EVENT_CATEGORIES = {
+  access: ['USER_ROLES_CHANGED', 'USER_AREAS_CHANGED', 'ROLE_CREATED', 'ROLE_UPDATED', 'ROLE_PERMISSIONS_CHANGED', 'ROLE_DELETED'],
+} as const satisfies Record<string, readonly SecurityEventType[]>;
+export type SecurityEventCategory = keyof typeof SECURITY_EVENT_CATEGORIES;
+export const SECURITY_CATEGORY_KEYS = Object.keys(SECURITY_EVENT_CATEGORIES) as SecurityEventCategory[];
 
 export type SecurityContext = { ipAddress?: string; userAgent?: string };
 
@@ -65,13 +79,24 @@ export class SecurityLogService {
     }
   }
 
-  async list(query: { page: number; limit: number; type?: string; search?: string; from?: string; to?: string }) {
+  async list(query: { page: number; limit: number; type?: string; category?: SecurityEventCategory; search?: string; from?: string; to?: string }) {
     const clauses: Prisma.SecurityEventWhereInput[] = [];
     if (query.type) clauses.push({ type: query.type });
+    if (query.category) clauses.push({ type: { in: [...SECURITY_EVENT_CATEGORIES[query.category]] } });
     const term = query.search?.trim();
     if (term)
       clauses.push({
-        OR: [{ email: { contains: term, mode: 'insensitive' } }, { actorEmail: { contains: term, mode: 'insensitive' } }, { ipAddress: { contains: term } }],
+        OR: [
+          { email: { contains: term, mode: 'insensitive' } },
+          { actorEmail: { contains: term, mode: 'insensitive' } },
+          { ipAddress: { contains: term } },
+          // The role an event is about (role events have no e-mail): an access change's target, or the role itself.
+          ...(['key', 'nameEn', 'nameAr'] as const).flatMap((field) => [
+            { details: { path: ['change', 'target', field], string_contains: term } },
+            { details: { path: ['after', field], string_contains: term } },
+            { details: { path: ['before', field], string_contains: term } },
+          ]),
+        ],
       });
     if (query.from) clauses.push({ createdAt: { gte: new Date(`${query.from.slice(0, 10)}T00:00:00+03:00`) } });
     if (query.to) clauses.push({ createdAt: { lte: new Date(`${query.to.slice(0, 10)}T23:59:59.999+03:00`) } });

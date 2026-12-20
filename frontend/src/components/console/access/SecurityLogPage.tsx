@@ -1,7 +1,9 @@
 'use client';
 /**
  * Security log (security.view): sign-ins, failed attempts, lockouts, password changes and account administration,
- * newest first, filtered by event type, e-mail or IP, and date range. IP addresses are shown here only.
+ * newest first, filtered by event type, e-mail or IP, and date range. IP addresses are shown here only. The "role, area
+ * and permission changes" filter (the API's access category) lists who gained or lost which role or neighbourhood and
+ * every role change, with the actor, the target account or role, and the lists before and after.
  */
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../register/register.module.css';
@@ -12,6 +14,7 @@ import { DatePicker } from '../DatePicker';
 import { useI18n } from '@/i18n/react';
 import { dataLabel } from '@/i18n/translate';
 import { formatDateTime, toLatinDigits } from '@/i18n/format';
+import AccessChange, { RoleFieldChanges, changeOf, itemLabel } from './AccessChange';
 
 type Event = {
   id: string;
@@ -39,11 +42,16 @@ const TYPES = [
   'ROLE_CREATED',
   'ROLE_UPDATED',
   'ROLE_DELETED',
+  'USER_ROLES_CHANGED',
+  'USER_AREAS_CHANGED',
+  'ROLE_PERMISSIONS_CHANGED',
   'NEIGHBORHOOD_CREATED',
   'NEIGHBORHOOD_UPDATED',
   'NEIGHBORHOOD_DELETED',
   'SETTINGS_UPDATED',
 ];
+/** The filter value for the API's access category (every role, area and permission change). */
+const ACCESS = 'category:access';
 const tone = (type: string): Tone =>
   type === 'LOGIN_FAILED' || type === 'LOGIN_BLOCKED'
     ? 'warning'
@@ -54,7 +62,7 @@ const tone = (type: string): Tone =>
         : 'neutral';
 
 export default function SecurityLogPage({ request }: PageProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
@@ -76,7 +84,8 @@ export default function SecurityLogPage({ request }: PageProps) {
     setLoading(true);
     setError('');
     const params = new URLSearchParams({ page: String(page), limit: '25' });
-    if (type) params.set('type', type);
+    if (type === ACCESS) params.set('category', 'access');
+    else if (type) params.set('type', type);
     if (term) params.set('search', term);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
@@ -98,6 +107,20 @@ export default function SecurityLogPage({ request }: PageProps) {
     if (d.passwordChangeRequired) return t('access.security.mustChange');
     return '';
   };
+  /** The account or role the event is about: an access change names its target; role events without one carry the role. */
+  const target = (event: Event) => {
+    const change = changeOf(event.details);
+    const role =
+      change?.target.kind === 'role'
+        ? change.target
+        : event.type.startsWith('ROLE_')
+          ? ((event.details?.after ?? event.details?.before) as { nameAr?: string; nameEn?: string; key?: string } | undefined)
+          : undefined;
+    if (role) return <bdi>{itemLabel(role, language)}</bdi>;
+    const email = change?.target.kind === 'user' ? change.target.email : event.email;
+    return email ? <bdi dir="ltr">{email}</bdi> : <Empty />;
+  };
+  const accessOnly = type === ACCESS;
 
   return (
     <div className={styles.listColumn}>
@@ -153,6 +176,7 @@ export default function SecurityLogPage({ request }: PageProps) {
               }}
               options={[
                 { value: '', label: t('access.security.allTypes') },
+                { value: ACCESS, label: t('access.security.accessChanges') },
                 ...TYPES.map((value) => ({ value, label: dataLabel('access.security.event', value) })),
               ]}
             />
@@ -196,7 +220,7 @@ export default function SecurityLogPage({ request }: PageProps) {
                 <th scope="col" className={styles.hideNarrow}>
                   {t('access.security.ip')}
                 </th>
-                <th scope="col" className={styles.hideNarrow}>
+                <th scope="col" className={accessOnly ? undefined : styles.hideNarrow}>
                   {t('access.security.detail')}
                 </th>
               </tr>
@@ -222,9 +246,15 @@ export default function SecurityLogPage({ request }: PageProps) {
                       <td>
                         <Badge tone={tone(event.type)}>{dataLabel('access.security.event', event.type)}</Badge>
                       </td>
-                      <td>{event.email ? <bdi dir="ltr">{event.email}</bdi> : <Empty />}</td>
+                      <td>{target(event)}</td>
                       <td className={styles.hideNarrow}>
-                        {event.actorEmail && event.actorEmail !== event.email ? <bdi dir="ltr">{event.actorEmail}</bdi> : <Empty />}
+                        {event.actorEmail && event.actorEmail !== event.email ? (
+                          <bdi dir="ltr">{event.actorEmail}</bdi>
+                        ) : !event.actorEmail && changeOf(event.details)?.cause ? (
+                          t('access.security.system')
+                        ) : (
+                          <Empty />
+                        )}
                       </td>
                       <td className={styles.hideNarrow}>
                         {event.ipAddress ? (
@@ -235,7 +265,15 @@ export default function SecurityLogPage({ request }: PageProps) {
                           <Empty />
                         )}
                       </td>
-                      <td className={styles.hideNarrow}>{detail(event) || <Empty />}</td>
+                      <td className={accessOnly ? undefined : styles.hideNarrow}>
+                        {(() => {
+                          const change = changeOf(event.details);
+                          if (change) return <AccessChange change={change} />;
+                          if (event.type === 'ROLE_UPDATED' && event.details?.before && event.details.after)
+                            return <RoleFieldChanges before={event.details.before as never} after={event.details.after as never} />;
+                          return detail(event) || <Empty />;
+                        })()}
+                      </td>
                     </tr>
                   ))}
               {result && !result.data.length && (
