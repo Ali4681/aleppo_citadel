@@ -592,9 +592,11 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
         // Drawing a line: a click places a point, a short right-click takes the last one back.
         if (draw?.active) {
           if (event.button === 2) draw.undo();
-          else if (event.button === 0) draw.click(event.clientX, event.clientY);
+          else if (event.button === 0) draw.click(event.clientX, event.clientY, event.shiftKey);
           return;
         }
+        // The closure form is open: a click moves A or B (or does nothing) and never selects something else.
+        if (event.button === 0 && referenceTools?.closureClick(event.clientX, event.clientY)) return;
         if (embedded) {
           if (!event.isPrimary) return;
           const now = performance.now();
@@ -802,7 +804,7 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
         draw.setWidth(drawRequest.current.width);
         if (drawRequest.current.enabled) draw.setActive(true, drawRequest.current.points);
         const session = mapSession();
-        if (session.access.proposesEdits) {
+        if (session.access.proposesEdits || session.access.savesRoadLines) {
           const { mountMapEditor } = await import('@/lib/map/map-edit');
           if (signal.aborted) return;
           editor.current = mountMapEditor({
@@ -1552,11 +1554,13 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
             >
               {t('common.cancel')}
             </button>
-            <button type="button" disabled={editSession.busy || !drawState.valid} onClick={() => void editor.current?.save(false)}>
-              {t('map.edit.saveDraft')}
-            </button>
+            {!editSession.direct && (
+              <button type="button" disabled={editSession.busy || !drawState.valid} onClick={() => void editor.current?.save(false)}>
+                {t('map.edit.saveDraft')}
+              </button>
+            )}
             <button type="button" data-primary disabled={editSession.busy || !drawState.valid} onClick={() => void editor.current?.save(true)}>
-              {editSession.busy ? t('common.saving') : t('map.edit.submit')}
+              {editSession.busy ? t('common.saving') : t(editSession.direct ? 'map.edit.saveLine' : 'map.edit.submit')}
             </button>
           </div>
           {!drawState.valid ? (
@@ -1564,7 +1568,7 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
           ) : editSession.error ? (
             <small data-error="">{editSession.error.startsWith('map.edit.') ? t(editSession.error as MessageKey) : editSession.error}</small>
           ) : (
-            <small>{t('map.edit.reviewNote')}</small>
+            <small>{t(editSession.direct ? 'map.edit.directNote' : 'map.edit.reviewNote')}</small>
           )}
         </div>
       )}

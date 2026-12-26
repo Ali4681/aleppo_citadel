@@ -937,10 +937,11 @@ export async function mountReferenceTools(options: Options) {
       if (closeRoad) actions.append(closeRoad);
     }
     // Data editors: edit this building's footprint or this road's line on the map (reviewed before it applies).
+    // Administrators: edit a road's line, saved at once.
     const line = Boolean(entity.tags.highway) && /LineString/.test(String(entity.feature.geometry?.type || ''));
     if (
       options.onEditShape &&
-      access.proposesEdits &&
+      (access.proposesEdits || (line && access.savesRoadLines)) &&
       (entity.tags.building || line) &&
       /Polygon|LineString/.test(String(entity.feature.geometry?.type || ''))
     ) {
@@ -1634,6 +1635,8 @@ export async function mountReferenceTools(options: Options) {
     /** Closure hatching and barriers on or off (the toggle under the roads layer). */
     setClosuresVisible: (value: boolean) => closures.setVisible(value),
     closuresVisible: () => closures.visible,
+    /** A map click while the closure form is open (true: handled, select nothing). */
+    closureClick: (clientX: number, clientY: number) => closures.click(clientX, clientY),
     /** Building footprints on the map, for snapping a footprint being edited. */
     buildingFeatures: () => entities.filter((entity) => entity.tags.building).map((entity) => entity.feature),
     /** Imported buildings an approved data edit changed (VoxelCity re-voxelizes them when the model has loaded). */

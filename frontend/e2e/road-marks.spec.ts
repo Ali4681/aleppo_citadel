@@ -317,7 +317,17 @@ test.describe.serial('road markings', () => {
       await expect(panel.getByRole('radio', { name: 'Whole road' })).toHaveAttribute('aria-checked', 'true');
       await expect(panel.getByRole('button', { name: 'Save draft' })).toBeHidden();
       await expect(panel).toContainText('Saved at once and recorded in the change log.');
-      await panel.locator('select').selectOption('MAINTENANCE');
+      // The reason is the console's dropdown and the dates its calendar (not the browser's own controls).
+      await panel.getByRole('combobox', { name: 'Reason' }).click();
+      await expect(map.getByRole('listbox')).toBeVisible();
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-reason-menu.png' });
+      await map.getByRole('option', { name: 'Maintenance' }).click();
+      await expect(panel.getByRole('combobox', { name: 'Reason' })).toContainText('Maintenance');
+      await panel.locator('#closure-expected').click();
+      await expect(map.locator('#closure-expected-calendar').getByRole('grid')).toBeVisible();
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-calendar.png' });
+      await admin.page.keyboard.press('Escape');
+      await expect(panel).toBeVisible();
       await panel.locator('textarea').first().fill('E2E admin closure');
       await panel.getByRole('button', { name: 'Save closure' }).click();
       await expect(map.locator('.closure-notice')).toContainText('Closure saved.');
@@ -333,12 +343,221 @@ test.describe.serial('road markings', () => {
         '/assets/audit?entityType=road&action=UPDATE&limit=10',
       );
       expect(log.data.some((entry) => entry.entityId === road!.id && entry.after?.closure?.id === saved.id)).toBe(true);
+
+      // A click on the closure (its barrier) opens the road's closures with "Reopen" ready; reopening it there works.
+      const barrier = map.locator('.closure-barrier').first();
+      await expect(barrier).toBeAttached();
+      await barrier.click({ force: true });
+      await expect(panel).toBeVisible();
+      const reopen = panel.getByRole('button', { name: 'Reopen', exact: true });
+      await expect(reopen).toBeFocused();
+      await reopen.click();
+      await panel.getByRole('button', { name: 'Reopen road' }).click();
+      await expect(map.locator('.closure-notice')).toContainText('Road reopened.');
+      await expect.poll(async () => (await active()).length).toBe(0);
     } finally {
       for (const row of await active().catch(() => []))
         await api(admin.token, `/assets/roads/${road!.id}`, {
           method: 'PATCH',
           body: { closure: { action: 'reopen', closureId: row.id, note: 'End-to-end test' } },
         }).catch(() => undefined);
+      await admin.close();
+    }
+  });
+  test('closures: choosing part of a road (A and B placed at once, a real drag, a click moves the nearer point; nothing saved)', async ({ browser }) => {
+    const admin = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD, { locale: 'ar', storage: { theme: 'dark' } });
+    await admin.page.setViewportSize({ width: 1600, height: 900 });
+    const list = await api<{ data: (Road & { lengthMeters: string | null })[] }>(admin.token, '/assets/roads?limit=100');
+    const road = list.data.find((row) => row.externalId && Number(row.lengthMeters) > 150);
+    expect(road, 'a mapped road over 150 m').toBeTruthy();
+    try {
+      await admin.page.goto(`/admin/assets?section=map&focus=${encodeURIComponent(road!.externalId!)}`);
+      const frame = admin.page.locator('iframe');
+      const map = admin.page.frameLocator('iframe');
+      await map.locator('[data-closures]').evaluate((item) => (item as HTMLElement).click(), undefined, { timeout: 180_000 });
+      const panel = map.locator('.closure-panel');
+      await panel.locator('.closure-actions button[data-primary]').click();
+      // The docked panel takes the road card's place.
+      await expect(map.locator('#info')).toBeHidden();
+      // The camera has flown to the road before the part is chosen (A and B go on the stretch in view).
+      await admin.page.waitForTimeout(2500);
+      await panel.getByRole('radio').nth(1).click();
+      const a = map.locator('.closure-handle').nth(0),
+        b = map.locator('.closure-handle').nth(1);
+      await expect(a).toBeVisible();
+      await expect(b).toBeVisible();
+      await expect(map.locator('polyline.closure-track').first()).toBeAttached();
+      await expect(map.locator('polyline.closure-drawing').first()).toBeAttached();
+      const lengthText = () => panel.locator('.closure-length').textContent();
+      const value = async (handle: typeof a) => Number(await handle.getAttribute('aria-valuenow'));
+
+      // A save with a problem shows the error; changing the points clears it.
+      await map.locator('.closure-panel .closure-error').evaluate((node) => ((node as HTMLElement).hidden = false));
+      await a.focus();
+      await admin.page.keyboard.press('ArrowRight');
+      await expect(map.locator('.closure-panel .closure-error')).toBeHidden();
+
+      // A real drag: B moves with the pointer over many steps (not one jump) and ends near it.
+      const offset = (await frame.boundingBox())!;
+      // Points of the road on screen, clear of the panel and the edges (iframe coordinates).
+      const visible = () =>
+        map.locator('.closures').evaluate((layer) => {
+          const rect = layer.querySelector('.closure-panel')!.getBoundingClientRect();
+          const out: number[][] = [];
+          for (const line of layer.querySelectorAll('polyline.closure-track')) {
+            const pts = line
+              .getAttribute('points')!
+              .split(' ')
+              .map((pair) => pair.split(',').map(Number));
+            for (let i = 1; i < pts.length; i++)
+              for (let k = 0; k < 10; k++) {
+                const x = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * k) / 10,
+                  y = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * k) / 10;
+                const inside = x > rect.left - 20 && x < rect.right + 20 && y > rect.top - 20 && y < rect.bottom + 20;
+                if (!inside && x > 80 && y > 140 && x < innerWidth - 80 && y < innerHeight - 120) out.push([x, y]);
+              }
+          }
+          return out;
+        });
+      const centre = async (handle: typeof a) => {
+        const r = (await handle.boundingBox())!;
+        return [r.x + r.width / 2 - offset.x, r.y + r.height / 2 - offset.y];
+      };
+      const dist = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+      const onScreen = await visible();
+      expect(onScreen.length, 'part of the road on screen').toBeGreaterThan(4);
+      const bAt = await centre(b);
+      const target = onScreen.reduce((best, p) => (dist(p, bAt) > dist(best, bAt) ? p : best));
+      const before = { b: await value(b), length: await lengthText() };
+      const box = (await b.boundingBox())!;
+      await admin.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await admin.page.mouse.down();
+      await admin.page.mouse.move(offset.x + target[0], offset.y + target[1], { steps: 12 });
+      await admin.page.mouse.up();
+      const after = (await b.boundingBox())!;
+      expect(
+        Math.hypot(after.x + after.width / 2 - (offset.x + target[0]), after.y + after.height / 2 - (offset.y + target[1])),
+        'B ends at the pointer',
+      ).toBeLessThan(30);
+      expect(await value(b)).not.toBe(before.b);
+      expect(await lengthText()).not.toBe(before.length);
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-part-dragged.png' });
+
+      // A click on the road moves the nearer point there; a click off the road keeps the form.
+      const aAt = await centre(a);
+      const near = (await visible()).filter((p) => dist(p, aAt) > 40).sort((p, q) => dist(p, aAt) - dist(q, aAt))[0];
+      expect(near, 'a road point near A').toBeTruthy();
+      const aBefore = await value(a);
+      await admin.page.mouse.click(offset.x + near[0], offset.y + near[1]);
+      await expect.poll(() => value(a)).not.toBe(aBefore);
+      // The camera saw the button go up: moving the mouse afterwards (no button held) does not turn the map.
+      const still = async () => {
+        const at = await centre(a);
+        await admin.page.mouse.move(offset.x + 700, offset.y + 500, { steps: 8 });
+        await admin.page.mouse.move(offset.x + 900, offset.y + 600, { steps: 8 });
+        await admin.page.waitForTimeout(300);
+        expect(dist(await centre(a), at), 'the map did not move').toBeLessThan(2);
+      };
+      await still();
+      await admin.page.mouse.click(offset.x + 40, offset.y + (await frame.boundingBox())!.height - 140);
+      await expect(panel).toBeVisible();
+      await expect(map.locator('.closure-handle').nth(0)).toBeVisible();
+      await still();
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-part-rtl-dark.png' });
+      // Tablet and phone: the panel stays clear of most of the map (a bottom sheet on phones).
+      await admin.page.setViewportSize({ width: 800, height: 900 });
+      await admin.page.waitForTimeout(800);
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-part-800.png' });
+      await admin.page.setViewportSize({ width: 390, height: 844 });
+      await admin.page.waitForTimeout(800);
+      await admin.page.screenshot({ path: '.browser-test/playwright/closure-part-390.png' });
+      await admin.page.setViewportSize({ width: 1600, height: 900 });
+      await admin.page.waitForTimeout(500);
+
+      // Cancel: nothing was saved; the card comes back.
+      await panel.locator('.closure-actions button').first().click();
+      await expect(panel).toBeHidden();
+      await expect(map.locator('#info')).toBeVisible();
+    } finally {
+      await admin.close();
+    }
+  });
+  test('route: an administrator changes a road’s line on the map, saved at once (no draft, no review), in the change log', async ({ browser }) => {
+    const admin = await signIn(browser, 'system.admin@test.aleppo.local', PASSWORD);
+    const list = await api<{ data: (Road & { lengthMeters: string | null })[] }>(admin.token, '/assets/roads?limit=100');
+    let road: Road | undefined;
+    for (const candidate of list.data) {
+      if (!candidate.externalId || candidate.deadEnd !== 'NONE' || Number(candidate.lengthMeters) < 60) continue;
+      const closures = await api<{ data: { status: string }[] }>(admin.token, `/assets/roads/${candidate.id}/closures`);
+      if (!closures.data.length) {
+        road = candidate;
+        break;
+      }
+    }
+    expect(road, 'a mapped road without closures or dead ends').toBeTruthy();
+    const original = (await api<{ geometry: unknown }>(admin.token, `/assets/roads/${road!.id}`)).geometry;
+    try {
+      // The road's card offers "Edit route" to the administrator too.
+      await admin.page.goto(`/admin/assets?section=map&focus=${encodeURIComponent(road!.externalId!)}`);
+      const map = admin.page.frameLocator('iframe');
+      const button = map.locator('[data-edit-shape="road"]');
+      await expect(button).toBeAttached({ timeout: 180_000 });
+      await button.evaluate((item) => (item as HTMLElement).click());
+      const bar = map.locator('[data-edit-bar]');
+      await expect(bar).toBeVisible();
+      await expect(map.locator('.road-draw-marker').first()).toBeVisible();
+      await admin.page.waitForTimeout(2000);
+      // Saved at once: no draft, no review.
+      await expect(bar.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
+      await expect(bar).toContainText('Saved at once and recorded in the change log');
+      // A point well inside the map (not under the bar, the rail or the window's edges).
+      let marker: { x: number; y: number; width: number; height: number } | null = null;
+      for (const box of await Promise.all((await map.locator('.road-draw-marker').all()).map((item) => item.boundingBox())))
+        if (box && box.x > 360 && box.x < 1300 && box.y > 300 && box.y < 780) {
+          marker = box;
+          break;
+        }
+      expect(marker, 'a point of the line in view').toBeTruthy();
+      const x = marker!.x + marker!.width / 2,
+        y = marker!.y + marker!.height / 2;
+      await admin.page.mouse.move(x, y);
+      await admin.page.mouse.down();
+      for (let step = 1; step <= 8; step++) await admin.page.mouse.move(x + (30 * step) / 8, y + (20 * step) / 8);
+      await admin.page.mouse.up();
+      await expect(bar.getByRole('button', { name: 'Undo' })).toBeEnabled();
+      // Shift while dragging a bend curves the line through it (the saved line is the curve, sampled).
+      const markers = map.locator('.road-draw-marker');
+      const count = await markers.count();
+      let bend = -1;
+      for (let index = 1; index < count - 1; index++) {
+        const box = await markers.nth(index).boundingBox();
+        if (box && box.x > 360 && box.x < 1300 && box.y > 300 && box.y < 780 && Math.hypot(box.x - marker!.x, box.y - marker!.y) > 30) {
+          bend = index;
+          break;
+        }
+      }
+      if (bend > 0) {
+        const box = (await markers.nth(bend).boundingBox())!;
+        const bx = box.x + box.width / 2,
+          by = box.y + box.height / 2;
+        await admin.page.keyboard.down('Shift');
+        await admin.page.mouse.move(bx, by);
+        await admin.page.mouse.down();
+        for (let step = 1; step <= 8; step++) await admin.page.mouse.move(bx - (25 * step) / 8, by + (25 * step) / 8);
+        await admin.page.mouse.up();
+        await admin.page.keyboard.up('Shift');
+        await expect(markers.nth(bend)).toHaveAttribute('data-curved', '');
+      }
+      await admin.page.screenshot({ path: '.browser-test/playwright/route-admin-edit.png' });
+      await bar.getByRole('button', { name: 'Save route' }).click();
+      await expect(map.locator('[data-edit-notice]')).toContainText('Road route saved.');
+      const saved = (await api<{ geometry: { coordinates: unknown[] } }>(admin.token, `/assets/roads/${road!.id}`)).geometry;
+      expect(JSON.stringify(saved)).not.toBe(JSON.stringify(original));
+      if (bend > 0) expect(saved.coordinates.length, 'the curve is saved as more points than the bends').toBeGreaterThan(count);
+      const log = await api<{ data: { entityId: string; actorId?: string }[] }>(admin.token, '/assets/audit?entityType=road&action=UPDATE&limit=5');
+      expect(log.data.some((entry) => entry.entityId === road!.id)).toBe(true);
+    } finally {
+      await api(admin.token, `/assets/roads/${road!.id}`, { method: 'PATCH', body: { geometry: original } }).catch(() => undefined);
       await admin.close();
     }
   });

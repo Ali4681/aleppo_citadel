@@ -1738,11 +1738,11 @@
 .root :global(.closures [hidden]) {
   display: none !important;
 }
-.root :global(.closures.closures-off svg g),
+.root :global(.closures.closures-off > svg g),
 .root :global(.closures.closures-off .closure-icons) {
   display: none;
 }
-.root :global(.closures svg) {
+.root :global(.closures > svg) {
   position: absolute;
   inset: 0;
   inline-size: 100%;
@@ -1778,12 +1778,25 @@
 .root :global(.closure-reopening) {
   stroke-dasharray: 10 5;
 }
-.root :global(.closure-pending),
-.root :global(.closure-drawing) {
+.root :global(.closure-pending) {
   stroke: var(--color-info);
   stroke-width: 9;
   stroke-dasharray: 9 6;
   opacity: 0.85;
+}
+/* Choosing a part: the whole road as a faint track (where a click lands), the closed part strong on it. */
+.root :global(.closure-track) {
+  fill: none;
+  stroke: var(--color-info);
+  stroke-opacity: 0.3;
+  stroke-width: 18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.root :global(.closure-drawing) {
+  stroke: var(--color-info);
+  stroke-width: 9;
+  stroke-linecap: round;
 }
 .root :global(.closure-barrier),
 .root :global(.closure-handle) {
@@ -1826,16 +1839,62 @@
 }
 .root :global(.closure-handle) {
   translate: -50% -50%;
-  inline-size: 24px;
-  block-size: 24px;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
   padding: 0;
-  border: 2px solid var(--color-info);
+  border: 2px solid var(--color-surface);
   border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: var(--weight-medium) var(--text-12) / 1 var(--font-ui);
+  background: var(--color-info);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  font: var(--weight-medium) var(--text-13) / 1 var(--font-ui);
   cursor: grab;
   touch-action: none;
+  transition: scale var(--dur-micro) var(--ease-out);
+}
+/* A 40px target around the 30px dot. */
+.root :global(.closure-handle::before) {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+.root :global(.closure-handle:hover),
+.root :global(.closure-handle[data-active]) {
+  scale: 1.12;
+}
+.root :global(.closure-handle[data-active]) {
+  cursor: grabbing;
+}
+/* The docked panel replaces the road card; the dead-end handles give way to A and B. */
+.root :global(.voxel-map-tools.closure-editing #info[style*='block']) {
+  display: none !important;
+}
+.root :global(.closure-part-editing .dead-end-handle) {
+  display: none !important;
+}
+/* For people who keep closures up to date, a closed stretch or its barrier opens the road's closures (change, reopen). */
+.root :global(.closures-editable .closure-band),
+.root :global(.closures-editable .closure-barrier) {
+  cursor: pointer;
+}
+/* While the form is open, clicks go to the road under them: names, closed stretches and barriers let them through. */
+.root :global(.voxel-map-tools.closure-editing .map-label),
+.root :global(.voxel-map-tools.closure-editing .closure-band),
+.root :global(.voxel-map-tools.closure-editing .closure-barrier) {
+  pointer-events: none !important;
+}
+/* Phones: the panel is a sheet at the bottom, so the road stays in view above it. */
+@media (max-width: 767.98px) {
+  .root :global(.closures .closure-panel) {
+    inset-block-start: auto;
+    inset-block-end: calc(var(--foot-h, 24px) + var(--map-gap, 8px));
+    inset-inline: var(--map-gap, 8px);
+    inline-size: auto;
+    max-block-size: 48%;
+  }
 }
 .root :global(.closure-tooltip),
 .root :global(.closure-panel),
@@ -1884,20 +1943,20 @@
   display: inline-block;
   margin-block-start: var(--space-1);
 }
+/* Docked where the road card sits (which it hides), so the map's centre and the road stay clear. */
 .root :global(.closure-panel) {
   inset-block-start: var(--map-top, 72px);
-  inset-inline-start: 50%;
-  translate: calc(var(--start-x) * 50%) 0;
+  inset-inline-end: var(--map-gap, 12px);
   display: grid;
   gap: var(--space-2);
-  inline-size: min(440px, calc(100% - 32px));
-  max-block-size: calc(100% - 140px);
+  inline-size: min(var(--info-w, 384px), calc(100% - 2 * var(--map-gap, 12px)));
+  max-block-size: calc(100% - var(--map-top, 72px) - 88px);
   overflow: auto;
   padding: var(--space-3);
   z-index: var(--z-sticky);
 }
-.root :global(.closure-panel p),
-.root :global(.closure-panel small) {
+.root :global(.closure-panel > p),
+.root :global(.closure-panel > small) {
   margin: 0;
   color: var(--color-text-muted);
 }
@@ -1927,12 +1986,12 @@
   display: grid;
   gap: 2px;
 }
-.root :global(.closure-field label) {
+.root :global(.closure-field > label) {
   font-weight: var(--weight-medium);
 }
-.root :global(.closure-field input),
-.root :global(.closure-field select),
-.root :global(.closure-field textarea) {
+.root :global(.closure-field > input),
+.root :global(.closure-field > select),
+.root :global(.closure-field > textarea) {
   min-block-size: 32px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border-strong);
@@ -1947,7 +2006,7 @@
   justify-content: flex-end;
   gap: var(--space-1);
 }
-.root :global(.closure-panel button) {
+.root :global(.closure-panel button:not(.map-react-field *)) {
   min-block-size: 32px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
@@ -1957,17 +2016,17 @@
   font: inherit;
   cursor: pointer;
 }
-.root :global(.closure-panel button[data-primary]),
+.root :global(.closure-panel button[data-primary]:not(.map-react-field *)),
 .root :global(.closure-scope button[aria-checked='true']) {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.root :global(.closure-panel button:disabled) {
+.root :global(.closure-panel button:disabled:not(.map-react-field *)) {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.root :global(.closure-panel button:focus-visible) {
+.root :global(.closure-panel button:focus-visible:not(.map-react-field *)) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -2229,6 +2288,12 @@
   color: var(--color-accent-text);
   border-color: var(--color-accent);
   font-size: 11px;
+}
+/* A smooth bend (Shift while dragging, Shift-click on the line, or C): round and dashed, so it reads apart from a corner. */
+.root :global(.road-draw .road-draw-marker[data-role='vertex'][data-curved]) {
+  border-style: dashed;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-info) 18%, var(--color-surface));
 }
 .root :global(.road-draw-marker[data-dragging]) {
   cursor: grabbing;

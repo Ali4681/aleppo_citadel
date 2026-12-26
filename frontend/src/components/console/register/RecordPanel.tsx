@@ -560,7 +560,7 @@ export default function RecordPanel({
                 {t('access.assessment.new')}
               </button>
             )}
-            {dataOnly && !editing && !record.deletedAt && onEditShape && !waiting && (
+            {(dataOnly || (kind === 'roads' && can('roads.edit'))) && !editing && !record.deletedAt && onEditShape && !waiting && (
               <button type="button" className={button('secondary', 'sm')} onClick={() => onEditShape(record)}>
                 <Icon name="map" />
                 {t('edits.action.editLine')}

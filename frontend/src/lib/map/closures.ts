@@ -7,20 +7,22 @@
  *    the note and, for editors and reviewers, "Overdue" once the expected reopening has passed (nothing reopens by
  *    itself);
  *  - the data editor's own proposals not applied yet: the closed part dashed (nobody else sees them);
- *  - on a selected road, for data editors: the closures panel. Close the whole road or a part of it (two clicks on
- *    the road, snapped to its line, with draggable handles and the live length), with a reason, a note, the date it
- *    closed and the expected reopening; change or reopen an active closure. Every one is a change request: nothing
- *    changes until a reviewer approves it.
+ *  - on a selected road, for data editors and administrators: the closures panel, docked where the road card sits.
+ *    Close the whole road or a part of it (A and B placed on the stretch in view, then dragged along the road, moved by
+ *    a click on the road or by the arrow keys, with the live length), with a reason, a note, the date it closed and the
+ *    expected reopening; change or reopen an active closure. A data editor's is a change request (nothing changes
+ *    until a reviewer approves it); an administrator's is saved at once.
  */
-import { attr, el, label, text } from '@/i18n/dom';
+import { el, label, text } from '@/i18n/dom';
 import { dataLabel, t, type MessageKey } from '@/i18n/translate';
 import { formatDate, formatNumber, isolate, toLatinDigits, todayIsoDay } from '@/i18n/format';
-import type { Feature } from './types';
+import { getTags, type Feature } from './types';
 import type { mapSession } from './map-session';
 import { cutLines, lengthOf, pointAt, snapToLine, type LonLat } from './closure-geometry';
 import { inView } from './dead-ends';
 import { placeTip } from './map-tip';
 import { rejectedNotice } from './dead-ends';
+import { mountDatePicker, mountSelect, type MountedField } from './react-fields';
 
 type Session = ReturnType<typeof mapSession>;
 type Point = { x: number; y: number };
@@ -40,14 +42,12 @@ export type MapClosure = {
   /** For the editor's own proposal: its review status (DRAFT, SUBMITTED, REJECTED). */
   editStatus?: string;
 };
-type Drawn = { closure: MapClosure; lines: LonLat[][]; pending: 'close' | 'reopen' | null };
+type Drawn = { closure: MapClosure; lines: LonLat[][]; pending: 'close' | 'reopen' | null; feature: Feature };
 type Selected = { feature: Feature; externalId: string; assetId: string | null };
 
 const SVG = 'http://www.w3.org/2000/svg';
 const STORAGE = 'aleppo.map.closures';
 export const CLOSURE_REASONS: Reason[] = ['RUBBLE', 'BARRIER', 'MAINTENANCE', 'BUILDING_COLLAPSE', 'OTHER'];
-/** How far from the road a click may land and still pick a point on it (metres). */
-const PICK_METRES = 15;
 /** A barrier: two posts and a striped board (neutral tokens, see VoxelCity.module.css). */
 const BARRIER =
   '<svg viewBox="0 0 24 20" aria-hidden="true"><rect class="barrier-post" x="4" y="9" width="2.5" height="10" rx="1"/><rect class="barrier-post" x="17.5" y="9" width="2.5" height="10" rx="1"/><rect class="barrier-board" x="1" y="3" width="22" height="7" rx="1.5"/><path class="barrier-stripe" d="M4 3l-3 4.5M9.5 3L5 10M15 3l-4.5 7M20.5 3L16 10M23 6.5L20.5 10"/></svg>';
@@ -78,6 +78,8 @@ export function mountClosures(options: {
   const canPropose = session.can('edits.submit');
   // Administrators save closures at once (a road edit, in the change log), like their dead ends; data editors propose.
   const canSave = session.can('roads.edit');
+  // Who may change or reopen a closure (a data editor proposes, an administrator saves).
+  const canEdit = canPropose || canSave;
   // Overdue closures, and closures a line change left without a good fit, are flagged to the people who keep them up to date.
   const seesOverdue = canPropose || canSave || session.can('assessments.approve');
   const flags = (closure: MapClosure, overdue: boolean) => [
@@ -103,6 +105,7 @@ export function mountClosures(options: {
   notice.setAttribute('role', 'status');
   notice.hidden = true;
   layer.append(svg, icons, handles, tooltip, panel, notice);
+  layer.classList.toggle('closures-editable', canEdit);
   options.root.append(layer);
 
   let visible = readVisible();
@@ -132,10 +135,10 @@ export function mountClosures(options: {
     const list: Drawn[] = [];
     for (const feature of options.roads()) {
       for (const closure of (feature.properties?.closures as MapClosure[] | undefined) ?? [])
-        list.push({ closure, lines: cutLines(closure.geometry as never, 0, Infinity), pending: reopening.has(closure.id) ? 'reopen' : null });
+        list.push({ closure, lines: cutLines(closure.geometry as never, 0, Infinity), pending: reopening.has(closure.id) ? 'reopen' : null, feature });
       for (const key of keysOf(feature))
         for (const closure of proposals.get(key) ?? [])
-          list.push({ closure, lines: cutLines(feature.geometry as never, closure.fromMeters, closure.toMeters), pending: 'close' });
+          list.push({ closure, lines: cutLines(feature.geometry as never, closure.fromMeters, closure.toMeters), pending: 'close', feature });
     }
     return list;
   }
@@ -185,6 +188,20 @@ export function mountClosures(options: {
     icon.addEventListener('focus', show);
     icon.addEventListener('pointerleave', hide);
     icon.addEventListener('blur', hide);
+    // People who keep closures up to date open the road's closures (change, reopen) from a barrier.
+    if (canEdit) {
+      icon.setAttribute('role', 'button');
+      const open = () => {
+        const data = iconData.get(icon);
+        if (data) openFor(data.item);
+      };
+      icon.addEventListener('click', open);
+      icon.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open();
+      });
+    }
     return (pool[index] = icon);
   }
 
@@ -209,6 +226,7 @@ export function mountClosures(options: {
                 showTooltip(item, { x: (event as PointerEvent).clientX, y: (event as PointerEvent).clientY }),
               );
               polyline.addEventListener('pointerleave', hideTooltip);
+              if (canEdit) polyline.addEventListener('click', () => openFor(item));
             }
             lines.append(polyline);
           }
@@ -238,104 +256,190 @@ export function mountClosures(options: {
     placeHandles();
   }
 
-  // The part being drawn: its two handles (draggable along the road) and the closed part dashed between them.
-  function placeHandles() {
-    handles.replaceChildren();
-    if (!draft || draft.whole) return;
-    const ends = [draft.from, draft.to];
-    if (draft.from != null && draft.to != null) {
-      for (const line of cutLines(draft.geometry as never, Math.min(draft.from, draft.to), Math.max(draft.from, draft.to))) {
-        const points = line.map(options.toScreen);
-        if (points.some((p) => !p)) continue;
-        const polyline = document.createElementNS(SVG, 'polyline');
-        polyline.setAttribute('points', points.map((p) => `${p!.x},${p!.y}`).join(' '));
-        polyline.setAttribute('class', 'closure-drawing');
-        lines.append(polyline);
+  /*
+   * The part being closed. Choosing "Part of the road" places A and B on the stretch in view at once; then:
+   *  - drag A or B along the road (it follows the nearest point of the road, however far the pointer strays);
+   *  - click the road to move the nearer point there (a click that misses the road says so);
+   *  - or focus a point and use the arrow keys (Shift: ten times the step), Home and End.
+   * The whole road is drawn as a faint track with the closed part strong on it. While the form is open a click on the
+   * map never selects anything else (that would close the form); dragging the camera still works.
+   */
+  const round = (value: number) => Math.round(value * 100) / 100;
+  /** How far (px) from the drawn road a click may land and still move a point. */
+  const PICK_PX = 28;
+  /** Screen runs of a line: a vertex the camera cannot project splits the line instead of hiding all of it. */
+  const runs = (line: LonLat[]) => {
+    const out: Point[][] = [];
+    let run: Point[] = [];
+    for (const coordinate of line) {
+      const p = options.toScreen(coordinate);
+      if (p) run.push(p);
+      else {
+        if (run.length > 1) out.push(run);
+        run = [];
       }
     }
-    ends.forEach((along, index) => {
-      if (along == null) return;
-      const at = pointAt(draft!.geometry as never, along);
+    if (run.length > 1) out.push(run);
+    return out;
+  };
+  const polylineOf = (points: Point[], className: string) => {
+    const polyline = document.createElementNS(SVG, 'polyline');
+    polyline.setAttribute('points', points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+    polyline.setAttribute('class', className);
+    return polyline;
+  };
+  // The two handles are made once and only moved, so a drag keeps its pointer and a focused handle keeps its focus.
+  let dragging: 0 | 1 | null = null;
+  const handleEls = ([0, 1] as const).map((index) => {
+    const handle = el('button', undefined, undefined, 'closure-handle');
+    handle.type = 'button';
+    handle.textContent = index === 0 ? 'A' : 'B';
+    handle.setAttribute('role', 'slider');
+    handle.setAttribute('aria-valuemin', '0');
+    label(handle, index === 0 ? 'map.closure.pointA' : 'map.closure.pointB');
+    handle.hidden = true;
+    handle.addEventListener('pointerdown', (event) => drag(event, handle, index));
+    handle.addEventListener('keydown', (event) => nudge(event, index));
+    handles.append(handle);
+    return handle;
+  });
+
+  function placeHandles() {
+    // The road card gives way to the docked panel; the dead-end handles hide while A and B are on the road.
+    options.root.classList.toggle('closure-editing', !panel.hidden);
+    const part = Boolean(draft && !draft.whole);
+    options.root.classList.toggle('closure-part-editing', part);
+    if (!draft || draft.whole) {
+      for (const handle of handleEls) handle.hidden = true;
+      return;
+    }
+    for (const line of cutLines(draft.geometry as never, 0, Infinity)) for (const run of runs(line)) lines.append(polylineOf(run, 'closure-track'));
+    if (draft.from != null && draft.to != null)
+      for (const line of cutLines(draft.geometry as never, Math.min(draft.from, draft.to), Math.max(draft.from, draft.to)))
+        for (const run of runs(line)) lines.append(polylineOf(run, 'closure-drawing'));
+    const total = Math.round(lengthOf(draft.geometry as never));
+    [draft.from, draft.to].forEach((along, index) => {
+      const handle = handleEls[index];
+      const at = along == null ? null : pointAt(draft!.geometry as never, along);
       const p = at && options.toScreen(at);
-      if (!p) return;
-      const handle = el('button', undefined, undefined, 'closure-handle');
-      handle.type = 'button';
-      handle.textContent = index === 0 ? 'A' : 'B';
-      label(handle, index === 0 ? 'map.closure.pointA' : 'map.closure.pointB');
+      // A handle being dragged stays shown (hiding it would drop the drag).
+      handle.hidden = !p || (dragging !== index && !inView(p));
+      if (!p || along == null) return;
       handle.style.left = `${p.x}px`;
       handle.style.top = `${p.y}px`;
-      handle.addEventListener('pointerdown', (event) => drag(event, handle, index as 0 | 1));
-      handles.append(handle);
+      handle.setAttribute('aria-valuemax', String(total));
+      handle.setAttribute('aria-valuenow', String(Math.round(along)));
+      handle.setAttribute('aria-valuetext', metres(along));
     });
+  }
+  function setPoint(index: 0 | 1, along: number) {
+    if (!draft) return;
+    if (index === 0) draft.from = along;
+    else draft.to = along;
+    refreshLength();
+    update();
+    options.requestDraw();
+  }
+  /** A and B on the stretch of the road in view (a quarter and three quarters along it), or on the whole road. */
+  function initialPoints() {
+    if (!draft) return;
+    const total = lengthOf(draft.geometry as never);
+    let low = Infinity,
+      high = -Infinity;
+    // Not under the panel, nor above its top (the search bar and the top bar sit there).
+    const box = panel.getBoundingClientRect();
+    const covered = (p: Point) => p.y < box.top + 24 || (p.x > box.left - 24 && p.x < box.right + 24 && p.y < box.bottom + 24);
+    for (let i = 0; i <= 48; i++) {
+      const along = (total * i) / 48;
+      const at = pointAt(draft.geometry as never, along);
+      const p = at && options.toScreen(at);
+      if (p && inView(p, -48) && !covered(p)) {
+        low = Math.min(low, along);
+        high = Math.max(high, along);
+      }
+    }
+    if (!(high > low)) {
+      low = 0;
+      high = total;
+    }
+    draft.from = round(low + (high - low) * 0.25);
+    draft.to = round(low + (high - low) * 0.75);
   }
   function drag(event: PointerEvent, handle: HTMLElement, index: 0 | 1) {
     if (event.button !== 0 || !draft) return;
     event.preventDefault();
     event.stopPropagation();
     handle.setPointerCapture(event.pointerId);
+    handle.focus({ preventScroll: true });
+    dragging = index;
+    handle.dataset.active = '';
     const move = (next: PointerEvent) => {
-      const along = snap(next.clientX, next.clientY);
-      if (along == null || !draft) return;
-      if (index === 0) draft.from = along;
-      else draft.to = along;
-      refreshLength();
-      update();
-      options.requestDraw();
+      const along = nearest(next.clientX, next.clientY);
+      if (along != null) setPoint(index, along);
     };
     const end = () => {
+      dragging = null;
+      delete handle.dataset.active;
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', end);
       handle.removeEventListener('pointercancel', end);
+      update();
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
   }
-  /** Distance along the drawn road of the point under the pointer, or null when it is not on (near) the road. */
-  function snap(clientX: number, clientY: number) {
+  function nudge(event: KeyboardEvent, index: 0 | 1) {
+    if (!draft || draft.whole) return;
+    const total = lengthOf(draft.geometry as never);
+    const current = (index === 0 ? draft.from : draft.to) ?? 0;
+    const step = Math.max(1, Math.round(total / 100)) * (event.shiftKey ? 10 : 1);
+    const moves: Record<string, number> = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: step * 10, PageDown: -step * 10 };
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? total : event.key in moves ? current + moves[event.key] : null;
+    if (next == null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setPoint(index, round(Math.min(total, Math.max(0, next))));
+  }
+  /** Distance along the road of its point nearest the pointer (no limit: a drag never sticks), or null off the ground. */
+  function nearest(clientX: number, clientY: number) {
     if (!draft) return null;
     const point = options.ground(clientX, clientY);
-    if (!point) return null;
-    const { along, distance } = snapToLine(draft.geometry as never, point);
-    return distance <= PICK_METRES ? Math.round(along * 100) / 100 : null;
+    return point ? round(snapToLine(draft.geometry as never, point).along) : null;
   }
 
-  // Clicks on the road while a part is drawn: the first two place A and B (captured before the map's own selection).
-  let downAt: Point | null = null;
-  const down = (event: PointerEvent) => {
-    downAt = { x: event.clientX, y: event.clientY };
-  };
-  const up = (event: PointerEvent) => {
-    if (!draft || draft.whole || (draft.from != null && draft.to != null) || !downAt) return;
-    if (Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
-    if (!(event.target instanceof HTMLCanvasElement)) return;
-    event.stopPropagation();
-    const along = snap(event.clientX, event.clientY);
-    if (along == null) {
+  /**
+   * A click on the map (not a camera drag) while the form is open, from the map's own click handler: true when it is
+   * handled here, so the map selects nothing else (which would close the form). The pointer events themselves are left
+   * alone, so the camera controls always see the button go up.
+   */
+  function click(clientX: number, clientY: number) {
+    if (!draft) return false;
+    if (draft.whole) return true;
+    const along = nearest(clientX, clientY);
+    const at = along == null ? null : pointAt(draft.geometry as never, along);
+    const p = at && options.toScreen(at);
+    if (along == null || !p || Math.hypot(p.x - clientX, p.y - clientY) > PICK_PX) {
       say('map.closure.offRoad');
-      return;
+      return true;
     }
-    if (draft.from == null) draft.from = along;
-    else draft.to = along;
-    refreshLength();
-    update();
-    options.requestDraw();
-  };
-  const host = options.root.parentElement ?? options.root;
-  host.addEventListener('pointerdown', down, true);
-  host.addEventListener('pointerup', up, true);
+    const index: 0 | 1 = draft.from == null ? 0 : draft.to == null ? 1 : Math.abs(along - draft.from) <= Math.abs(along - draft.to) ? 0 : 1;
+    setPoint(index, along);
+    handleEls[index].focus({ preventScroll: true });
+    return true;
+  }
 
   let lengthOut: HTMLElement | null = null,
-    stepOut: HTMLElement | null = null;
+    stepOut: HTMLElement | null = null,
+    formError: HTMLElement | null = null;
   function refreshLength() {
     if (!draft || !lengthOut || !stepOut) return;
+    // Whatever was wrong before the points or the scope changed is no longer the question.
+    if (formError) formError.hidden = true;
     const total = lengthOf(draft.geometry as never);
     const length = draft.whole ? total : draft.from != null && draft.to != null ? Math.abs(draft.to - draft.from) : 0;
     lengthOut.textContent = t('map.closure.length', { length: metres(length), total: metres(total) });
-    text(
-      stepOut,
-      draft.whole ? 'map.closure.stepWhole' : draft.from == null ? 'map.closure.stepA' : draft.to == null ? 'map.closure.stepB' : 'map.closure.stepAdjust',
-    );
+    text(stepOut, draft.whole ? 'map.closure.stepWhole' : 'map.closure.stepAdjust');
   }
 
   async function json<T>(response: Response): Promise<T> {
@@ -389,11 +493,18 @@ export function mountClosures(options: {
   }
   const savingNote = () => el('small', canSave ? 'map.closure.directNote' : 'map.closure.reviewNote');
 
+  /** The React fields (dropdown, dates) of the panel's current form: unmounted whenever the panel is cleared. */
+  let fields: MountedField[] = [];
+  const clearFields = () => {
+    for (const item of fields) item.unmount();
+    fields = [];
+  };
   function closePanel() {
     panel.hidden = true;
+    clearFields();
     panel.replaceChildren();
     draft = null;
-    lengthOut = stepOut = null;
+    lengthOut = stepOut = formError = null;
     update();
     options.requestDraw();
   }
@@ -403,18 +514,31 @@ export function mountClosures(options: {
     if (primary) item.dataset.primary = '';
     return item;
   };
-  const field = (key: MessageKey, input: HTMLElement, id: string) => {
+  const field = (key: MessageKey, input: HTMLElement | MountedField, id: string) => {
     const wrap = el('div', undefined, undefined, 'closure-field');
     const caption = el('label', key);
     caption.htmlFor = id;
-    input.id = id;
-    wrap.append(caption, input);
+    if (input instanceof HTMLElement) input.id = id;
+    wrap.append(caption, input instanceof HTMLElement ? input : input.host);
     return wrap;
   };
 
   /** The panel for the selected road: its active closures (change, reopen) and "Close road". */
-  async function openPanel(target: Selected) {
+  /** A click on a closed stretch or its barrier: that road's closures panel, with the clicked closure's "Reopen" focused. */
+  function openFor(item: Drawn) {
+    const properties = item.feature.properties ?? {};
+    const tags = getTags(properties);
+    const externalId = tags.osm_type && tags.osm_id ? `${tags.osm_type}/${tags.osm_id}` : String(item.feature.id || '');
+    const target: Selected = { feature: item.feature, externalId, assetId: String(properties.assetId || properties.cityAssetId || '') || null };
+    hideTooltip();
+    selected = target;
+    void openPanel(target, item.closure.id);
+  }
+
+  async function openPanel(target: Selected, focusClosure?: string) {
     panel.hidden = false;
+    update();
+    clearFields();
     panel.replaceChildren(el('p', 'map.closure.loading', undefined, 'closure-status'));
     let id: string, list: { data: (MapClosure & { status: string; overdue: boolean })[] };
     try {
@@ -445,6 +569,7 @@ export function mountClosures(options: {
       const reopen = button('map.closure.reopen');
       reopen.disabled = reopening.has(closure.id);
       reopen.onclick = () => reopenForm(id, closure);
+      if (closure.id === focusClosure) reopen.dataset.focus = '';
       row.append(change, reopen);
       panel.append(row);
     }
@@ -456,7 +581,7 @@ export function mountClosures(options: {
     add.onclick = () => form(target, id, null);
     actions.append(cancel, add);
     panel.append(actions);
-    add.focus();
+    (panel.querySelector<HTMLButtonElement>('button[data-focus]:not(:disabled)') ?? add).focus();
   }
 
   /** Close the road (or change an active closure): whole or part, reason, note and dates. */
@@ -465,9 +590,11 @@ export function mountClosures(options: {
       roadId: id,
       geometry: target.feature.geometry,
       whole: closure ? closure.whole : true,
-      from: closure ? closure.fromMeters : null,
-      to: closure ? closure.toMeters : null,
+      // A whole closure switched to a part gets A and B on the stretch in view (initialPoints), not its two ends.
+      from: closure && !closure.whole ? closure.fromMeters : null,
+      to: closure && !closure.whole ? closure.toMeters : null,
     };
+    clearFields();
     panel.replaceChildren(el('strong', closure ? 'map.closure.changeTitle' : 'map.closure.closeTitle'));
     const scope = el('div', undefined, undefined, 'closure-scope');
     scope.setAttribute('role', 'radiogroup');
@@ -482,6 +609,7 @@ export function mountClosures(options: {
       option.onclick = () => {
         if (!draft) return;
         draft.whole = whole;
+        if (!whole && (draft.from == null || draft.to == null)) initialPoints();
         for (const item of scope.querySelectorAll('button')) item.setAttribute('aria-checked', String(item === option));
         refreshLength();
         update();
@@ -492,31 +620,21 @@ export function mountClosures(options: {
     stepOut = el('p', undefined, undefined, 'closure-status');
     stepOut.setAttribute('aria-live', 'polite');
     lengthOut = el('p', undefined, undefined, 'closure-length');
-    const reason = document.createElement('select');
-    for (const value of CLOSURE_REASONS) {
-      const item = document.createElement('option');
-      item.value = value;
-      item.textContent = dataLabel('roads.closure.reason', value);
-      reason.append(item);
-    }
-    reason.value = closure?.reason ?? 'RUBBLE';
+    const reason = mountSelect({
+      id: 'closure-reason',
+      value: closure?.reason ?? 'RUBBLE',
+      options: CLOSURE_REASONS.map((value) => ({ value, label: dataLabel('roads.closure.reason', value) })),
+    });
     const note = document.createElement('textarea');
     note.rows = 2;
     note.maxLength = 2000;
     note.dir = 'auto';
     note.value = closure?.note ?? '';
-    const dateInput = (value: string) => {
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.inputMode = 'numeric';
-      input.dir = 'ltr';
-      attr(input, 'placeholder', 'map.closure.datePlaceholder');
-      input.value = value;
-      return input;
-    };
-    const since = dateInput(closure?.closedSince ?? today());
-    const expected = dateInput(closure?.reopenExpected ?? '');
+    const since = mountDatePicker({ id: 'closure-since', value: closure?.closedSince ?? today(), required: true });
+    const expected = mountDatePicker({ id: 'closure-expected', value: closure?.reopenExpected ?? '' });
+    fields.push(reason, since, expected);
     const error = el('p', undefined, undefined, 'closure-error');
+    formError = error;
     error.setAttribute('role', 'alert');
     error.hidden = true;
     const actions = el('div', undefined, undefined, 'closure-actions');
@@ -610,6 +728,7 @@ export function mountClosures(options: {
   /** Reopen an active closure (a change request too), with an optional note. */
   function reopenForm(id: string, closure: MapClosure) {
     draft = null;
+    clearFields();
     panel.replaceChildren(el('strong', 'map.closure.reopenTitle'));
     const what = el('p', undefined, undefined, 'closure-status');
     what.textContent = `${dataLabel('roads.closure.reason', closure.reason)} · ${t('map.closure.since', { date: formatDate(closure.closedSince) })}`;
@@ -708,6 +827,7 @@ export function mountClosures(options: {
 
   return {
     update,
+    click,
     loadPending,
     refreshRoad,
     /** A road was selected (or none): the closures panel closes. */
@@ -748,8 +868,7 @@ export function mountClosures(options: {
     dispose() {
       window.clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
-      host.removeEventListener('pointerdown', down, true);
-      host.removeEventListener('pointerup', up, true);
+      clearFields();
       layer.remove();
     },
   };

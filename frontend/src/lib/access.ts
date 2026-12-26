@@ -112,6 +112,8 @@ export type Access = {
   seesDamage: boolean;
   /** Proposes data and shape edits that a reviewer approves (data editors). */
   proposesEdits: boolean;
+  /** Changes a road's line on the map and saves it at once, in the change log (administrators, roads.edit). */
+  savesRoadLines: boolean;
   canOpen: (section: NavId) => boolean;
   inSidebar: (section: NavId) => boolean;
   /** Where the person lands: their role's landing section if they may open it, else the first section they may. */
@@ -172,6 +174,7 @@ export function accessOf(permissions: readonly string[] | null | undefined): Acc
     utilityOnly: utilityTypes.length > 0 && utilityTypes.length < UTILITY_TYPES.length,
     seesDamage: can('buildings.view') && canAny('dashboard.view', 'assessments.submit', 'assessments.approve', 'costs.edit', 'heritage.edit', 'buildings.edit'),
     proposesEdits: can('edits.submit') && !can('buildings.edit'),
+    savesRoadLines: can('roads.edit'),
     canOpen,
     inSidebar,
     home,

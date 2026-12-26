@@ -22,8 +22,9 @@ type Tools = {
   applyApproved: (entityType: string, record: Record<string, unknown>) => { key: string; before: Feature['geometry'] } | null;
 };
 /** What the edit bar shows: the record being edited, and a message (saving, an error from the API). */
-export type EditSession = { entity: 'building' | 'road'; busy: boolean; error: string; blocked: boolean };
-export type EditNotice = 'map.edit.savedDraft' | 'map.edit.submitted' | 'map.edit.waiting' | 'map.edit.notRegistered';
+/** direct: an administrator's road line, saved at once (no draft, no review). */
+export type EditSession = { entity: 'building' | 'road'; busy: boolean; error: string; blocked: boolean; direct: boolean };
+export type EditNotice = 'map.edit.savedDraft' | 'map.edit.submitted' | 'map.edit.waiting' | 'map.edit.notRegistered' | 'map.edit.savedLine';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const MIN_FOOTPRINT_SQM = 4;
@@ -143,9 +144,11 @@ export function mountMapEditor(options: {
 
   /** Starts editing: the record's stored shape (or the editor's own draft of it) with draggable points. */
   async function start(target: { entity: 'building' | 'road'; assetId?: string | null; externalId?: string | null; geometry?: Geometry }) {
-    if (!session.access.proposesEdits) return;
+    // Administrators save a road's line at once (PATCH, in the change log); data editors propose it for review.
+    const direct = target.entity === 'road' && session.access.savesRoadLines;
+    if (!session.access.proposesEdits && !direct) return;
     cancel();
-    emit({ entity: target.entity, busy: true, error: '', blocked: false });
+    emit({ entity: target.entity, busy: true, error: '', blocked: false, direct });
     const path = target.entity === 'building' ? 'buildings' : 'roads';
     let record: { id: string; geometry: Geometry } | null = null;
     try {
@@ -162,20 +165,21 @@ export function mountMapEditor(options: {
       return;
     }
     let geometry: Geometry = record!.geometry ?? target.geometry;
-    try {
-      const mine = await json<{ data: Row[] }>(
-        await session.fetch(`/assessments?mine=true&kind=DATA_EDIT&entityType=${target.entity}&entityId=${encodeURIComponent(record!.id)}&limit=10`),
-      );
-      const open = mine.data.find((row) => ['DRAFT', 'SUBMITTED', 'REJECTED'].includes(row.status));
-      if (open?.status === 'SUBMITTED') {
-        emit(null);
-        options.onNotice('map.edit.waiting');
-        return;
+    if (!direct)
+      try {
+        const mine = await json<{ data: Row[] }>(
+          await session.fetch(`/assessments?mine=true&kind=DATA_EDIT&entityType=${target.entity}&entityId=${encodeURIComponent(record!.id)}&limit=10`),
+        );
+        const open = mine.data.find((row) => ['DRAFT', 'SUBMITTED', 'REJECTED'].includes(row.status));
+        if (open?.status === 'SUBMITTED') {
+          emit(null);
+          options.onNotice('map.edit.waiting');
+          return;
+        }
+        if (open?.changes.geometry) geometry = open.changes.geometry as Geometry;
+      } catch {
+        /* start from the record */
       }
-      if (open?.changes.geometry) geometry = open.changes.geometry as Geometry;
-    } catch {
-      /* start from the record */
-    }
     const points = target.entity === 'building' ? ringOf(geometry) : lineOf(geometry);
     if (points.length < (target.entity === 'building' ? 3 : 2)) {
       emit(null);
@@ -192,7 +196,7 @@ export function mountMapEditor(options: {
     options.fly({ x: (Math.max(...xs) + Math.min(...xs)) / 2, z: (Math.max(...zs) + Math.min(...zs)) / 2 }, Math.min(400, Math.max(70, span * 2.5)));
     draw.setWidth(0);
     draw.setActive(true, points, { closed: target.entity === 'building', edit: true });
-    emit({ entity: target.entity, busy: false, error: '', blocked: false });
+    emit({ entity: target.entity, busy: false, error: '', blocked: false, direct });
     void loadPending();
   }
 
@@ -213,6 +217,23 @@ export function mountMapEditor(options: {
       return;
     }
     emit({ ...state, busy: true, error: '' });
+    if (state.direct) {
+      try {
+        const record = await json<Record<string, unknown>>(
+          await session.fetch(`/assets/roads/${encodeURIComponent(current.id)}`, undefined, {
+            method: 'PATCH',
+            body: { geometry: rebuild(current.entity, current.geometry, points) },
+          }),
+        );
+        // Drawn from the saved road at once (its closures and dead ends follow the new line).
+        options.tools()?.applyApproved('road', record);
+        cancel();
+        options.onNotice('map.edit.savedLine');
+      } catch (reason) {
+        emit({ ...state!, busy: false, error: reason instanceof TypeError ? 'map.edit.network' : reason instanceof Error ? reason.message : String(reason) });
+      }
+      return;
+    }
     const body = {
       kind: 'DATA_EDIT',
       entityType: current.entity,

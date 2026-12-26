@@ -11,6 +11,10 @@
  * in place. Its points are draggable, a click on an edge adds a corner or bend there, right-click or Delete removes
  * one, Undo steps back through every change, and a footprint snaps to the corners and edges of neighbouring
  * buildings and shows its live area (state.area, state.valid: no edge crosses another).
+ *
+ * Curves (lines only): Shift while dragging a bend, or Shift-click on the line to add one, makes that bend smooth
+ * (the line passes through it in a curve); a drag without Shift makes it a sharp corner again; C toggles it from the
+ * keyboard. The line the form and the save get is the curve itself, sampled every few metres.
  */
 import * as THREE from 'three';
 import { attr, el, label, localizeTree, text } from '@/i18n/dom';
@@ -142,9 +146,9 @@ export function mountRoadDraw(options: Options) {
     closed = false,
     width = 0;
   /** Every earlier set of points (edit mode), for Undo. */
-  let history: LonLat[][] = [];
+  let history: { points: LonLat[]; curved: boolean[] }[] = [];
   const remember = () => {
-    history.push(lonLats.map((p) => [...p] as LonLat));
+    history.push({ points: lonLats.map((p) => [...p] as LonLat), curved: [...curved] });
     if (history.length > 100) history.shift();
   };
   const minimum = () => (closed ? 3 : 2);
@@ -153,7 +157,50 @@ export function mountRoadDraw(options: Options) {
     edges = new Map<string, [Scene2, Scene2][]>(),
     buildingsBuilt = false;
   let points: Scene2[] = [],
-    lonLats: LonLat[] = [];
+    lonLats: LonLat[] = [],
+    /** Per point: a smooth bend (the line curves through it) rather than a corner. Never the ends, never a footprint. */
+    curved: boolean[] = [];
+  const canCurve = (index: number) => !closed && index > 0 && index < points.length - 1;
+  /**
+   * The line as drawn and saved: straight between corners, a cubic Hermite curve (Catmull-Rom tangents) on each side
+   * of a smooth bend, sampled every 3 m (6 to 24 samples a segment). The points themselves are kept exactly.
+   */
+  function shape(): { scene: Scene2[]; lonLat: LonLat[] } {
+    if (closed || points.length < 3 || !curved.some((flag, index) => flag && canCurve(index))) return { scene: points, lonLat: lonLats };
+    const scene: Scene2[] = [points[0]],
+      lonLat: LonLat[] = [lonLats[0]];
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i],
+        b = points[i + 1];
+      const smoothA = curved[i] && canCurve(i),
+        smoothB = curved[i + 1] && canCurve(i + 1);
+      if (!smoothA && !smoothB) {
+        scene.push(b);
+        lonLat.push(lonLats[i + 1]);
+        continue;
+      }
+      const chord = { x: b.x - a.x, z: b.z - a.z };
+      const ta = smoothA ? { x: (b.x - points[i - 1].x) / 2, z: (b.z - points[i - 1].z) / 2 } : chord,
+        tb = smoothB ? { x: (points[i + 2].x - a.x) / 2, z: (points[i + 2].z - a.z) / 2 } : chord;
+      const count = Math.min(24, Math.max(6, Math.ceil(Math.hypot(chord.x, chord.z) / 3)));
+      for (let k = 1; k < count; k++) {
+        const t = k / count,
+          t2 = t * t,
+          t3 = t2 * t;
+        const h00 = 2 * t3 - 3 * t2 + 1,
+          h10 = t3 - 2 * t2 + t,
+          h01 = -2 * t3 + 3 * t2,
+          h11 = t3 - t2;
+        const sample = { x: h00 * a.x + h10 * ta.x + h01 * b.x + h11 * tb.x, z: h00 * a.z + h10 * ta.z + h01 * b.z + h11 * tb.z };
+        scene.push(sample);
+        lonLat.push(options.toLonLat(sample));
+      }
+      scene.push(b);
+      lonLat.push(lonLats[i + 1]);
+    }
+    return { scene, lonLat };
+  }
+  const output = () => shape().lonLat.map((p) => [...p] as LonLat);
   let cursor: Scene2 | null = null,
     snap: Node | null = null,
     hoverSnap: Node | null = null;
@@ -164,7 +211,7 @@ export function mountRoadDraw(options: Options) {
     active,
     count: points.length,
     finished,
-    length: lengthOf(closed && points.length > 2 ? [...points, points[0]] : points),
+    length: lengthOf(closed && points.length > 2 ? [...points, points[0]] : shape().scene),
     closed,
     area: closed && points.length > 2 ? areaOf(points) : 0,
     valid: !closed || (points.length > 2 && !ringCrossesItself(points)),
@@ -176,13 +223,13 @@ export function mountRoadDraw(options: Options) {
     if (now) {
       cancelAnimationFrame(pending);
       pending = 0;
-      options.onPoints(lonLats.map((p) => [...p] as LonLat));
+      options.onPoints(output());
       return;
     }
     if (!pending)
       pending = requestAnimationFrame(() => {
         pending = 0;
-        options.onPoints(lonLats.map((p) => [...p] as LonLat));
+        options.onPoints(output());
       });
   };
 
@@ -339,6 +386,8 @@ export function mountRoadDraw(options: Options) {
       markerElements.push(marker);
     }
     markerElements.forEach((marker, index) => {
+      if (curved[index] && canCurve(index)) marker.dataset.curved = '';
+      else delete marker.dataset.curved;
       const role = closed ? 'vertex' : index === 0 ? 'start' : index === points.length - 1 && points.length > 1 ? 'end' : 'vertex';
       if (marker.dataset.role === role && marker.dataset.index === String(index)) return;
       marker.dataset.role = role;
@@ -370,7 +419,8 @@ export function mountRoadDraw(options: Options) {
     svg.setAttribute('viewBox', `0 0 ${width_} ${height}`);
     const projected = points.map(screen);
     markerElements.forEach((marker, index) => place(marker, projected[index]));
-    const visible = projected.filter((p): p is { x: number; y: number } => Boolean(p));
+    const drawn = shape().scene;
+    const visible = (drawn === points ? projected : drawn.map(screen)).filter((p): p is { x: number; y: number } => Boolean(p));
     if (closed && visible.length > 2 && finished) visible.push(visible[0]);
     const line = visible.map((p) => `${p.x},${p.y}`).join(' ');
     if (closed) placed.dataset.closed = '';
@@ -383,9 +433,9 @@ export function mountRoadDraw(options: Options) {
     // The planned width: one quad per segment on the ground, projected.
     ribbon.replaceChildren();
     if (width > 0)
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1],
-          b = points[i],
+      for (let i = 1; i < drawn.length; i++) {
+        const a = drawn[i - 1],
+          b = drawn[i],
           length = Math.hypot(b.x - a.x, b.z - a.z);
         if (!length) continue;
         const nx = ((-(b.z - a.z) / length) * width) / 2,
@@ -431,11 +481,11 @@ export function mountRoadDraw(options: Options) {
       labelAt = null;
     } else if (!labelAt && points.length > 1) {
       // The whole line's length at its middle (by distance along it).
-      const total = lengthOf(points);
+      const total = lengthOf(drawn);
       let walked = 0;
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1],
-          b = points[i],
+      for (let i = 1; i < drawn.length; i++) {
+        const a = drawn[i - 1],
+          b = drawn[i],
           step = Math.hypot(b.x - a.x, b.z - a.z);
         if (walked + step >= total / 2 && step) {
           const f = (total / 2 - walked) / step;
@@ -458,8 +508,9 @@ export function mountRoadDraw(options: Options) {
   }
 
   // Placing, moving and removing points.
-  function setLonLats(next: LonLat[], emit: boolean) {
+  function setLonLats(next: LonLat[], emit: boolean, nextCurved?: boolean[]) {
     if (emit) remember();
+    curved = nextCurved ?? (next.length === lonLats.length ? curved : next.map(() => false));
     lonLats = next;
     points = next.map(options.toScene);
     syncMarkers();
@@ -468,7 +519,7 @@ export function mountRoadDraw(options: Options) {
     if (emit) emitPoints(true);
   }
   /** A click on an edge of the line or footprint: a new bend or corner there (edit mode). */
-  function insertAt(clientX: number, clientY: number) {
+  function insertAt(clientX: number, clientY: number, smooth = false) {
     const hit = options.ground(clientX, clientY);
     if (!hit || points.length < 2) return false;
     const limit = 10 * metresPerPixel(hit);
@@ -486,9 +537,11 @@ export function mountRoadDraw(options: Options) {
       }
     }
     if (best < 0 || !at) return false;
-    const next = [...lonLats];
+    const next = [...lonLats],
+      flags = [...curved];
     next.splice(best + 1, 0, options.toLonLat(at));
-    setLonLats(next, true);
+    flags.splice(best + 1, 0, smooth && !closed);
+    setLonLats(next, true, flags);
     markerElements[best + 1]?.focus({ preventScroll: true });
     return true;
   }
@@ -497,12 +550,14 @@ export function mountRoadDraw(options: Options) {
     setLonLats(
       lonLats.filter((_, i) => i !== index),
       true,
+      curved.filter((_, i) => i !== index),
     );
     markerElements[Math.min(index, markerElements.length - 1)]?.focus();
   }
-  function click(clientX: number, clientY: number) {
+  /** shift: a new bend on the line is a smooth one. */
+  function click(clientX: number, clientY: number, shift = false) {
     if (active && finished) {
-      insertAt(clientX, clientY);
+      insertAt(clientX, clientY, shift);
       return;
     }
     if (!active || finished) return;
@@ -511,20 +566,20 @@ export function mountRoadDraw(options: Options) {
     // The second click of a double-click lands on the point just placed: keep one.
     const last = points[points.length - 1];
     if (last && Math.hypot(found.point.x - last.x, found.point.z - last.z) < Math.max(0.3, 4 * metresPerPixel(last))) return;
-    setLonLats([...lonLats, found.lonLat], true);
+    setLonLats([...lonLats, found.lonLat], true, [...curved, false]);
   }
   function undo() {
     if (!active) return;
     // Edit mode: step back through the changes; drawing a new line: take the last point back.
     if (finished && history.length) {
       const previous = history.pop()!;
-      setLonLats(previous, false);
+      setLonLats(previous.points, false, previous.curved);
       emitPoints(true);
       return;
     }
     if (!points.length) return;
     finished = false;
-    setLonLats(lonLats.slice(0, -1), true);
+    setLonLats(lonLats.slice(0, -1), true, curved.slice(0, -1));
   }
   function finish() {
     if (!active || points.length < 2) return;
@@ -562,7 +617,15 @@ export function mountRoadDraw(options: Options) {
     remember();
     controls.enabled = false;
     marker.dataset.dragging = '';
+    // Shift held while dragging: a smooth bend; without it, a corner (the ends are always corners).
+    const smoothen = (shift: boolean) => {
+      if (!canCurve(dragIndex) || curved[dragIndex] === shift) return;
+      curved[dragIndex] = shift;
+      syncMarkers();
+    };
+    smoothen(event.shiftKey);
     const move = (next: PointerEvent) => {
+      smoothen(next.shiftKey);
       const found = locate(next.clientX, next.clientY);
       if (!found) return;
       snap = found.node;
@@ -600,8 +663,22 @@ export function mountRoadDraw(options: Options) {
       event.stopPropagation();
       const next = lonLats.filter((_, i) => i !== index);
       if (next.length < 2) finished = false;
-      setLonLats(next, true);
+      setLonLats(
+        next,
+        true,
+        curved.filter((_, i) => i !== index),
+      );
       markerElements[Math.min(index, markerElements.length - 1)]?.focus();
+      return;
+    }
+    // C: a smooth bend or a corner (lines, not the ends).
+    if ((event.key === 'c' || event.key === 'C') && !event.ctrlKey && !event.metaKey && !event.altKey && canCurve(index)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const flags = [...curved];
+      flags[index] = !flags[index];
+      setLonLats([...lonLats], true, flags);
+      markerElements[index]?.focus();
       return;
     }
     const step = steps[event.key];
@@ -648,7 +725,7 @@ export function mountRoadDraw(options: Options) {
       return closed;
     },
     /** The current points (longitude, latitude), for saving an edit. */
-    points: () => lonLats.map((p) => [...p] as LonLat),
+    points: output,
     state,
     get dragging() {
       return dragging;
@@ -670,7 +747,7 @@ export function mountRoadDraw(options: Options) {
         canvas.style.cursor = '';
         controls.enabled = true;
       }
-      setLonLats(enabled ? next : [], false);
+      setLonLats(enabled ? next : [], false, enabled ? next.map(() => false) : []);
       options.requestDraw();
     },
     /** Coordinates typed in the form: move the markers, no echo. */
