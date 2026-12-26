@@ -750,6 +750,23 @@
   [dir='rtl'] .sidebar[data-anim='expand'] {
     animation-name: openRtl;
   }
+  /* The main column snapped too; it slides from where it was to where it is, in step with the clip (transform only). */
+  .shell:has(> .sidebar[data-anim]) {
+    overflow-x: clip;
+  }
+  .sidebar[data-anim] ~ .main {
+    animation-duration: var(--dur-base);
+    animation-timing-function: var(--ease-in-out);
+    animation-fill-mode: both;
+  }
+  [dir='ltr'] .sidebar[data-anim='collapse'] ~ .main,
+  [dir='rtl'] .sidebar[data-anim='expand'] ~ .main {
+    animation-name: mainFromEnd;
+  }
+  [dir='ltr'] .sidebar[data-anim='expand'] ~ .main,
+  [dir='rtl'] .sidebar[data-anim='collapse'] ~ .main {
+    animation-name: mainFromStart;
+  }
   .sidebar[data-anim='collapse'] :is(.navLabel, .navCount, .navExternal, .userText, .userMore, .groupHead) {
     animation: fadeOut var(--dur-exit) var(--ease-in) both;
   }
@@ -787,6 +804,23 @@
   }
   to {
     clip-path: inset(0 0 0 calc(-1 * var(--space-4)));
+  }
+}
+/* Physical directions: "from end" starts the main column 196px to the right, "from start" 196px to the left. */
+@keyframes mainFromEnd {
+  from {
+    transform: translateX(calc(var(--sidebar-w) - var(--sidebar-w-collapsed)));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mainFromStart {
+  from {
+    transform: translateX(calc(var(--sidebar-w-collapsed) - var(--sidebar-w)));
+  }
+  to {
+    transform: none;
   }
 }
 @keyframes fadeIn {
