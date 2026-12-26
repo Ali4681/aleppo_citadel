@@ -1,3 +1,18 @@
 accounts.local.md
 accounts.local.txt
 node_modules/
+
+# Word lock files and temporary files
+~$*
+*.tmp
+~WRL*
+.~lock.*
+
+# Original phone screenshots that show an e-mail, a server address or GPS coordinates (the blurred copies are committed)
+docs/thesis/assets/manual/mobile/02_login.PNG
+docs/thesis/assets/manual/mobile/11_assessment_details.PNG
+docs/thesis/assets/manual/mobile/13_settings.PNG
+docs/thesis/assets/manual/mobile/14_change_password.PNG
+
+# Project documents (thesis, papers) stay on this computer only
+/docs/
