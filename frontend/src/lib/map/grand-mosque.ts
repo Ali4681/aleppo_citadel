@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { disposeCitadel } from './citadel';
+import { sha256Hex } from './sha256';
 
 export type MosqueMetadata = {
   name: string;
@@ -25,9 +26,7 @@ export async function loadGrandMosque(origin: [number, number], signal: AbortSig
   if (!asset.ok) throw new Error(`Grand mosque: HTTP ${asset.status}`);
   const buffer = await asset.arrayBuffer();
   if (buffer.byteLength !== metadata.glb_bytes) throw new Error('Grand mosque asset length mismatch');
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
-  if (Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') !== metadata.sha256)
-    throw new Error('Grand mosque asset checksum mismatch');
+  if ((await sha256Hex(buffer)) !== metadata.sha256) throw new Error('Grand mosque asset checksum mismatch');
   signal.throwIfAborted();
   const gltf = await new GLTFLoader().parseAsync(buffer, '/grand-mosque/');
   if (signal.aborted) {

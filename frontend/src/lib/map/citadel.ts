@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { applyCitadelAppearance, type CitadelAppearance } from './citadel-appearance';
+import { sha256Hex } from './sha256';
 
 export type CitadelVariant = 'enhanced' | 'original' | 'scan-overview' | 'scan-detail' | 'scan-full';
 export type CitadelMetadata = {
@@ -70,9 +71,7 @@ export async function loadCitadel(
   const buffer = await asset.arrayBuffer();
   if (buffer.byteLength !== metadata.glb_bytes) throw new Error('Citadel asset size does not match metadata');
   if (metadata.sha256) {
-    const digest = await crypto.subtle.digest('SHA-256', buffer);
-    const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-    if (hash !== metadata.sha256) throw new Error('Citadel asset checksum does not match metadata');
+    if ((await sha256Hex(buffer)) !== metadata.sha256) throw new Error('Citadel asset checksum does not match metadata');
   }
   const gltf = await new GLTFLoader().parseAsync(buffer, '/citadel/');
   if (signal.aborted) {

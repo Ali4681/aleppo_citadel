@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import styles from './VoxelCity.module.css';
 import type { Group } from 'three';
 import type { CitadelMetadata, CitadelVariant } from '@/lib/map/citadel';
+import { sha256Hex } from '@/lib/map/sha256';
 import type { ReferenceManifest } from '@/lib/map/reference-frame';
 import type { MosqueMetadata } from '@/lib/map/grand-mosque';
 import ViewerIcon from './ViewerIcon';
@@ -1021,9 +1022,7 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
           const positions = mesh.geometry.getAttribute('position');
           if (span.start < 0 || span.count <= 0 || span.start + span.count > positions.count) throw new Error('Cafe geometry span is invalid');
           const bytes = new Uint8Array(positions.array.buffer, positions.array.byteOffset + span.start * 12, span.count * 12);
-          const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
-          const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-          if (hash !== span.sha256) throw new Error('Cafe source geometry changed; regenerate its placement');
+          if ((await sha256Hex(bytes)) !== span.sha256) throw new Error('Cafe source geometry changed; regenerate its placement');
           if (signal.aborted) return;
           const [dx, dy, dz] = cafePlacement.delta_scene;
           for (let i = span.start; i < span.start + span.count; i++)
@@ -1167,9 +1166,7 @@ export default function VoxelCity({ citadelSource, embed }: { citadelSource: 'le
           const positions = mesh.geometry.getAttribute('position');
           if (span.start < 0 || span.count <= 0 || span.start + span.count > positions.count) throw new Error('Invalid mosque geometry span');
           const bytes = new Uint8Array(positions.array.buffer, positions.array.byteOffset + span.start * 12, span.count * 12);
-          const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
-          if (Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('') !== span.sha256)
-            throw new Error('Mosque source geometry changed; regenerate its asset');
+          if ((await sha256Hex(bytes)) !== span.sha256) throw new Error('Mosque source geometry changed; regenerate its asset');
         }
         if (signal.aborted) {
           disposeMosque();

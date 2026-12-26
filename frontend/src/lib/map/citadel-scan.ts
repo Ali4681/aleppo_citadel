@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { disposeCitadel, type CitadelMetadata, type CitadelVariant } from './citadel';
+import { sha256Hex } from './sha256';
 
 export type ScanQuality = 'overview' | 'detail' | 'full';
 export type ScanFootprint = { mask: string; width: number; height: number; bounds_local: [number, number, number, number]; protected_neighbour_ids: string[] };
@@ -52,8 +53,7 @@ export async function loadLocalScan(origin: [number, number], signal: AbortSigna
     binary = await readScanBuffer(selected.file);
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   if (binary.byteLength !== selected.bytes) throw new Error('Local scan byte count mismatch');
-  const digest = await crypto.subtle.digest('SHA-256', binary);
-  if (Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('') !== selected.sha256) throw new Error('Local scan checksum mismatch');
+  if ((await sha256Hex(binary)) !== selected.sha256) throw new Error('Local scan checksum mismatch');
   const gltf = await new GLTFLoader().parseAsync(binary, '/citadel-scan/');
   if (signal.aborted) {
     disposeCitadel(gltf.scene);
